@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Assemble CloudDesk.html from source parts and run a syntax check on the JS bundle.
+set -e
+cd "$(dirname "$0")"
+OUT=/home/z/my-project/download/CloudDesk.html
+mkdir -p /home/z/my-project/download
+
+{
+  cat p01_head.html
+  cat p02_shellcss.html
+  cat p03_appscss.html
+  cat p04_body.html
+  echo '<script>'
+  cat p05_core.js
+  cat p06_db.js
+  cat p07_fszip.js
+  cat p08_auth.js
+  cat p08b_cloud.js
+  cat p09_wm.js
+  cat p10_shell.js
+  cat p11_explorer.js
+  cat p12_apps1.js
+  cat p13_office.js
+  cat p13b_editors.js
+  cat p14_apps2.js
+  cat p15_store.js
+  cat p16_boot.js
+  echo '</script>'
+  echo '</body>'
+  echo '</html>'
+} > "$OUT"
+
+cat p05_core.js p06_db.js p07_fszip.js p08_auth.js p08b_cloud.js p09_wm.js p10_shell.js \
+    p11_explorer.js p12_apps1.js p13_office.js p13b_editors.js p14_apps2.js p15_store.js p16_boot.js \
+    > /tmp/cd_check.js
+node --check /tmp/cd_check.js
+echo "BUILD OK -> $OUT ($(wc -c < "$OUT") bytes)"

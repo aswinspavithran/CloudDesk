@@ -1,0 +1,209 @@
+# CloudDesk
+
+**A Windows 11-inspired virtual desktop that runs entirely in your browser — now connected to Firebase for real cloud accounts and storage.**
+
+Open the app in any modern browser and you get a full desktop environment: a Start menu, taskbar, draggable windows, a persistent file system, and a suite of working productivity apps. Sign in with **email/password or Google** (Firebase Authentication) and every file you save is mirrored to **Firestore + Cloud Storage** and follows you to any device. Without a network it still works fully offline from the IndexedDB cache.
+
+---
+
+## 0. Firebase setup (required once)
+
+The app ships with this project's Firebase web config embedded (`cloud-desk-71703`). Two things must be done in the Firebase console before cloud sync works end-to-end:
+
+### 0.1 Publish the security rules
+
+The current Firestore rules deny everything (`allow read, write: if false`), so the app shows a "Cloud sync blocked by security rules" notice until you publish the new ones. Copy-paste:
+
+- **Firestore**: console → Firestore Database → Rules → replace everything with [`firestore.rules`](firestore.rules) → Publish
+- **Storage**: console → Storage → Rules → replace everything with [`storage.rules`](storage.rules) → Publish
+
+Both rules enforce per-user privacy: a signed-in user can only ever touch `users/{their-uid}`, `files` documents where `ownerId == their-uid`, and storage under `users/{their-uid}/…` (60 MB per-file cap).
+
+### 0.2 Authorise your domains
+
+Firebase blocks sign-in from unknown domains. Add your deployment domain under **Authentication → Settings → Authorized domains**:
+
+- `localhost` (already authorised by default — local testing works out of the box)
+- your Vercel domain, e.g. `clouddesk-xxxx.vercel.app` (add it after the first deploy)
+
+### 0.3 How the cloud sync works
+
+- **Sign-up / sign-in**: Firebase Authentication (email + password, Google popup, password-reset email). The lock screen is the sign-in page; a **Sign up** tab creates accounts.
+- **File contents** → Cloud Storage at `users/{uid}/files/{fileId}` (+ `…/versions/{vid}` for version history)
+- **File metadata, profile, settings, app state** → Firestore (`users/{uid}`, `users/{uid}/kv/{key}`, `files/{fileId}`, `files/{fileId}/versions/{vid}`)
+- **Every save is write-through**: local IndexedDB remains the offline cache; edits, renames, moves, trash, favourites, versions and deletions are mirrored automatically.
+- **On each sign-in a two-way merge runs**: remote-only files are downloaded, local-only files are uploaded, and conflicting copies are resolved by newer timestamp (never-synced local files are always uploaded). App state and settings sync the same way, so wallpaper, notes, history and installed apps follow you across devices.
+- **Deleting** a file permanently removes its metadata, version docs and storage objects.
+- If a Firebase operation fails (offline, rules not published), the desktop keeps working locally and shows one clear notice — nothing pretends to have synced.
+
+## 1. Quick start
+
+1. Open the deployed app (or `CloudDesk.html` locally — `localhost` is pre-authorised).
+2. On the sign-in screen, switch to **Sign up**, enter a display name, your email and a password (min 6 chars) — or click **Sign in with Google**.
+3. Your desktop opens with starter files; everything you save now syncs to Firebase.
+4. **Continue offline (this device only)** is available when you don't want to use an account — it keeps the legacy local-only mode.
+
+> **Why a single HTML file?** CloudDesk is delivered as a fully self-contained static web app — no build pipeline. The only external resources are the four Firebase SDK scripts from `gstatic.com`; if they cannot load (offline), the app falls back to local mode automatically.
+
+## 2. What's inside
+
+### Desktop environment
+- Windows 11-style UI: glassmorphism (blur + saturation), rounded corners, Fluent-style stroke icons, smooth animations
+- Desktop icons: open by double-click (single tap on touch), drag to rearrange on a grid, rename inline, drag files onto folders to move them
+- Right-click context menus everywhere (desktop, icons, files, taskbar, sort options, "Open with…" submenu)
+- Marquee selection, desktop refresh, "New folder / new text document" on the desktop itself
+- **Window manager**: move, resize (8 handles), minimise, maximise/restore, close, focus (z-order), double-click titlebar to maximise
+- **Window snapping**: drag to screen edges for halves, corners for quarters, top edge to maximise — with a live snap preview; Alt+Tab window switcher
+- **Taskbar**: centred (or left-aligned) pinned + running apps with running/active indicators, system tray (real network state, connection estimate, battery when the browser exposes it), clock, show-desktop
+- **Start menu**: pinned app grid, All apps, live search across apps *and* your files, Recommended (recent files), lock/sign-out/restart/shut-down power menu
+- **Quick settings**: theme, transparency, widgets, do-not-disturb, volume, brightness
+- **Notification centre**: persistent notifications + month calendar
+- **Desktop widgets**: clock, storage usage (with real browser quota), recent files
+- Light/dark themes, 6 built-in wallpaper gradients + custom wallpaper upload (auto-resized), 7 accent colours
+
+### File Explorer (persistent virtual file system)
+- Folders and files stored per-user in IndexedDB; **per-file size limit 60 MB, per-user quota 250 MB** with live usage bars
+- Create / rename / copy / cut / paste / move / delete, drag-and-drop (including dragging files in from your real desktop)
+- Upload & download, **Recycle Bin** with restore, permanent delete, empty-bin and 30-day auto-purge
+- Search, sort by name/date/type/size, grid & list views, breadcrumbs, back/forward/up history
+- **Previews**: images, audio, video, PDF (browser-native viewer), text/code, ZIP contents
+- Favourites (star), Recent files, properties dialog with path/dates and **version history** (editors keep the last 9 versions of each document; restore or download any version)
+- Storage page with per-type breakdown and real browser quota (Storage API)
+- **ZIP support**: CloudDesk has its own ZIP engine (CRC-32 + `CompressionStream`/`DecompressionStream`) — extract any .zip into folders, and the office exporters produce real .docx/.xlsx/.pptx archives with it
+
+### Built-in applications (all functional)
+| App | Highlights |
+|---|---|
+| **Notepad** | autosave, find & replace (match-case), word/char/line count, monospace mode, open/save TXT |
+| **Calculator** | standard + scientific (trig, log/ln, sqrt, powers, factorial, constants), DEG/RAD, expression parser (no `eval`), persisted history |
+| **Document Editor** | rich text (fonts, sizes, bold/italic/underline/strike, headings, lists, alignment), tables, images, links · **Import .docx** (paragraphs, formatting, tables) · **Export .docx** (verified with python-docx) · native `.cddoc` format keeps full fidelity |
+| **Spreadsheet** | 26×100 grid, formula engine (`=SUM/AVERAGE/MIN/MAX/COUNT/ABS/ROUND/SQRT`, `+ - * / ^`, ranges `A1:B9`, cycle detection), formula bar · **Import/export XLSX** (validated with openpyxl) and CSV · native `.cdsheet` keeps formulas |
+| **Presentation** | draggable/resizable text & image boxes, slide thumbnails, slide colour, present mode (fullscreen, arrow keys) · **Import .pptx** · **Export .pptx** (with master/layout/theme parts; validated with python-pptx) · native `.cdslides` |
+| **PDF Tools** | PDF viewer (browser engine), **Text → PDF** and **Image → PDF** converters (own minimal PDF writer, validated with pypdf) · Merge/Split/Compress are honestly marked *pending* (see §8) |
+| **Paint** | brush, eraser, line, rectangle, ellipse, flood fill, colour picker, palette, size slider, undo, open image, save PNG to Pictures |
+| **Photos** | zoom (wheel/buttons), rotate, flip H/V, mono/sepia/invert/blur filters, brightness & contrast, save edited copy |
+| **Media Player** | audio + video from your storage, playlist of all media files, seek/volume/speed/fullscreen, auto-advance |
+| **Code Editor** | HTML/CSS/JS/JSON with syntax highlighting, line numbers, Ctrl+S, **live sandboxed preview** (`allow-scripts`, no same-origin) |
+| **CloudDesk Browser** | tabs, per-tab history, bookmarks bar, start page; honest about embedded-browser limits with an "open externally" fallback (many sites send X-Frame-Options) |
+| **Terminal** | real shell over the virtual FS: `ls cd cat mkdir touch echo > >> rm mv cp du open neofetch help` … |
+| **System Monitor** | **only real, browser-reported data**: logical cores, device memory (if exposed), JS heap (Chromium), storage usage + quota, network type/downlink, open windows with "End task" — clearly labelled, no fake hardware stats |
+
+### CloudDesk App Store
+A dedicated marketplace (no Google Play branding): categories, search, featured hero, install / open / uninstall, version + rating metadata, "My apps" view. Store apps — **Sticky Notes**, **Clock** (clock/stopwatch/timer/world), **Terminal**, **2048** (keyboard + swipe) — install to your desktop & Start menu. Also listed: **Remote Windows Desktop**, marked *Coming soon* with its integration plan (§8).
+
+### Accounts & "cloud" storage (local edition)
+- Multi-user accounts on the device: sign-up, login, lock screen, sign out, password change, **security-question password reset**
+- Passwords salted + SHA-256 hashed via WebCrypto (demo-grade; see §8 for the production path)
+- **Private storage per user** — every file-system query is filtered by owner, so users cannot see each other's files
+- **File sharing** without a backend: export any file as a `.cdshare` package, import it on another account/device
+- **Backup / restore**: export the whole account as `.cdbackup`, import on any device (Settings → Accounts, or Explorer → Storage)
+- Autosave in editors, conflict dialog when a file changed elsewhere since you opened it
+- Cross-device sync is **active with Firebase** (§0): write-through to Firestore + Cloud Storage, two-way merge on sign-in
+
+## 3. Architecture (source in `src/`)
+
+```
+src/
+├── build.sh          # assembles the final CloudDesk.html + runs node --check
+├── p01_head.html     # design tokens, lock screen, desktop, window, taskbar CSS
+├── p02_shellcss.html # start menu, quick settings, notifications, menus, modals
+├── p03_appscss.html  # per-app CSS + responsive/mobile rules
+├── p04_body.html     # static markup shell
+├── p05_core.js       # utils, Fluent-style icon set, formatters
+├── p06_db.js         # IndexedDB wrapper, KV store, settings & wallpapers
+├── p07_fszip.js      # virtual file system, ZIP engine, .cdshare/.cdbackup
+├── p08_auth.js       # accounts, lock screen, seeding
+├── p09_wm.js         # window manager (drag/resize/snap) + taskbar
+├── p10_shell.js      # modals, context menus, notifications, app registry,
+│                     # desktop icons, start menu, quick settings, widgets
+├── p11_explorer.js   # File Explorer, properties, previews, archive extraction
+├── p12_apps1.js      # Notepad, Calculator, Photos, Media Player, Paint
+├── p13_office.js     # OOXML (docx/xlsx/pptx) IO + minimal PDF writer
+├── p13b_editors.js   # Document / Spreadsheet / Presentation editors
+├── p14_apps2.js      # Code editor, Browser, PDF tools, Terminal, System Monitor
+├── p15_store.js      # App Store, Settings, Sticky Notes, Clock, 2048
+├── p16_boot.js       # boot, shortcuts, debug/test surface
+└── test_ooxml.mjs    # Node harness that generates Office/PDF files for validation
+```
+
+Build it yourself:
+
+```bash
+bash src/build.sh        # -> ../CloudDesk.html  (+ node --check of the JS bundle)
+node src/test_ooxml.mjs  # -> /tmp/ooxml/test.{docx,xlsx,pptx,pdf} for validation
+```
+
+**Persistence model**: one IndexedDB database `CloudDeskDB` with stores `users`, `files` (blob data + metadata, indexed by owner and owner+parent), `versions`, `appstore` and `kv` (per-user app state). Blobs are stored natively; text editors write through `FS.saveText`, which versions the previous content.
+
+**Security measures in this edition**: per-owner isolation on every query, upload whitelist + 60 MB cap, quota enforcement, salted password hashes, sandboxed iframes for user HTML (`allow-scripts` without same-origin), no `eval` anywhere, no external requests, secrets never leave the device.
+
+## 4. Environment variables example
+
+This static build has **no runtime environment variables** — there is no server and no client-side secret, by design (API keys must never ship in frontend code).
+
+When you adopt the cloud backend (§8), the canonical `.env.example` for the Next.js deployment is:
+
+```bash
+# Firebase (or equivalent) — server-side / admin only where possible
+NEXT_PUBLIC_FIREBASE_API_KEY=your-web-api-key      # safe to expose, restricted by referrer
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=clouddesk.example.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=clouddesk-prod
+FIREBASE_SERVICE_ACCOUNT_JSON=                     # server-only secret, NEVER in frontend
+FIREBASE_STORAGE_BUCKET=clouddesk-prod.appspot.com
+
+# Remote Windows desktop (optional feature)
+GUACAMOLE_GATEWAY_URL=https://rdp.example.com/guacamole
+GUACAMOLE_CLIENT_ID=                               # per-user, minted server-side
+```
+
+## 5. Database configuration (cloud roadmap)
+
+- **Firebase Authentication** — email/password + OAuth; replaces the local account store.
+- **Firestore** — collection layout mirroring this build: `users/{uid}` (profile, settings, quota), `files/{fileId}` (metadata: parentId, name, mime, size, versions[]), `apps/{uid}:{appId}`.
+- **Firebase Storage** (or S3/R2) — object per file at `files/{uid}/{fileId}/{version}`; clients upload via signed URLs, metadata written to Firestore.
+- **Security rules** must enforce: read/write only where `resource.ownerId == request.auth.uid`, size and content-type validation server-side, rate-limited share links. The local edition's owner-filtered queries are the exact shape these rules formalise.
+
+## 6. Deployment instructions
+
+**Static (this build)**
+- Any static host: GitHub Pages, Netlify, Vercel (drag-and-drop), nginx, or a plain USB stick.
+- Vercel: `vercel deploy` with no framework preset — it is a single HTML file.
+- No cookies, no telemetry, works fully offline after first load.
+
+**Cloud roadmap (Next.js)**
+1. `npx create-next-app@latest clouddesk --typescript --tailwind --app`
+2. Port the modules from `src/` — they were written dependency-free precisely so each `p*.js` maps cleanly to a component/service module (window manager → `components/wm/`, FS → `lib/fs/`, apps → `apps/<name>/`).
+3. Add Firebase (or Supabase) auth + storage per §5; keep IndexedDB as the offline cache layer and sync queue.
+4. Deploy on Vercel; configure storage CORS for the app domain; set the env vars from §4.
+
+## 7. Performance & compatibility
+
+- Targets ordinary hardware: no GPU requirements, lazy per-window app construction, no background timers when idle (System Monitor and Clock intervals stop on close), canvas/`willReadFrequently` where needed, images resized before storage.
+- Browsers: current Chrome, Edge, Firefox; Android mobile Chromium. Graceful fallbacks are detected at runtime (Settings → About shows a live capability report):
+  - no `CompressionStream` → ZIP extraction of deflated archives disabled with a clear message (stored archives still work)
+  - no `showSaveFilePicker` → falls back to normal downloads
+  - no Storage estimate / battery / connection APIs → those panels show "not exposed" instead of fake numbers
+  - < 768 px → windows become full-screen sheets, taskbar reflows, desktop icons become a touch grid
+
+## 8. Pending integrations (by design, not by accident)
+
+| Feature | Status | Why |
+|---|---|---|
+| PDF merge / split / compress | **Pending** | Needs the `pdf-lib` library; this offline build bundles no third-party code. The buttons explain this instead of pretending. |
+| ~~Cross-device cloud sync, server-side auth~~ | **Done (v2)** | Firebase Authentication + Firestore + Cloud Storage — see §0. Public share *links* (viewer permission) remain a roadmap item; `.cdshare` packages cover file hand-off meanwhile. |
+| Remote Windows desktop (.exe / RDP) | **Pending** | A browser cannot execute Windows binaries, and CloudDesk never fakes it. The designed path: provision a Windows VM + **Apache Guacamole** HTML5 gateway, embed its client as a *separate* app, fully isolated from this desktop. |
+| Legacy .doc/.xls/.ppt import | **Pending** | Binary Office formats need heavy parsers; the apps tell you to save as OOXML. |
+
+## 9. Verification performed
+
+- `node --check` on the full JS bundle (part of `build.sh`)
+- In-browser smoke test of all 17 apps opening without errors
+- ZIP create/extract round-trip incl. deflated + nested entries (`CloudDesk.testZipRoundtrip()`)
+- DOCX / XLSX / PPTX exports validated with **python-docx, openpyxl, python-pptx**; PDF validated with **pypdf**
+- Notepad save → full page reload → file content intact (IndexedDB persistence)
+- Trash → restore → purge cycle; per-user file isolation; install/uninstall from the App Store
+- 1280×800 and 375×812 rendering with no horizontal overlap or page-level scrolling
+
+## 10. License & credits
+
+Built with vanilla web platform APIs only — no frameworks, no CDNs, no trackers. Icon set is an original Fluent-style collection drawn for CloudDesk. Use it freely.
