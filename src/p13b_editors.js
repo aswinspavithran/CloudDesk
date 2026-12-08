@@ -31,10 +31,16 @@ Apps.register({
           <button class="ibtn" data-c="insertOrderedList" title="Numbered list">${ic('sort', 14)}</button>
           <button class="ibtn" data-a="al" title="Align left">${ic('list', 14)}</button>
           <button class="ibtn" data-a="ac" title="Center">${ic('list', 14)}</button>
+          <button class="ibtn" data-a="ar" title="Align right">≡→</button>
+          <button class="ibtn" data-a="aj" title="Justify">≡≡</button>
+          <input type="color" value="#1b2733" data-a="tcolor" title="Text colour" style="width:26px;height:26px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <input type="color" value="#fff3a3" data-a="hcolor" title="Highlight" style="width:26px;height:26px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <button class="ibtn" data-a="clearfmt" title="Clear formatting">⌫ᴀ</button>
           <span style="width:1px;height:20px;background:var(--stroke)"></span>
           <button class="ibtn" data-a="tbl" title="Insert table">${ic('table', 14)}</button>
           <button class="ibtn" data-a="img" title="Insert image">${ic('image', 14)}</button>
           <button class="ibtn" data-a="link" title="Insert link">${ic('link', 14)}</button>
+          <button class="ibtn" data-a="hr" title="Horizontal line">—</button>
           <span style="flex:1"></span>
           <span class="badge" data-a="status">New document</span>
         </div>
@@ -49,6 +55,12 @@ Apps.register({
     body.querySelector('[data-a=block]').addEventListener('change', e => e.target.value && fmt('formatBlock', '<' + e.target.value + '>'));
     body.querySelector('[data-a=al]').addEventListener('click', () => fmt('justifyLeft'));
     body.querySelector('[data-a=ac]').addEventListener('click', () => fmt('justifyCenter'));
+    body.querySelector('[data-a=ar]').addEventListener('click', () => fmt('justifyRight'));
+    body.querySelector('[data-a=aj]').addEventListener('click', () => fmt('justifyFull'));
+    body.querySelector('[data-a=tcolor]').addEventListener('input', e => fmt('foreColor', e.target.value));
+    body.querySelector('[data-a=hcolor]').addEventListener('input', e => fmt('hiliteColor', e.target.value));
+    body.querySelector('[data-a=clearfmt]').addEventListener('click', () => fmt('removeFormat'));
+    body.querySelector('[data-a=hr]').addEventListener('click', () => fmt('insertHorizontalRule'));
     body.querySelector('[data-a=tbl]').addEventListener('click', async () => {
       const v = await Modal.prompt('Insert table', 'Rows x columns (e.g. 3x4):', '3x4');
       if (!v) return;
@@ -155,6 +167,13 @@ Apps.register({
           <button class="btn sm" data-a="xlsx">${ic('download', 13)} XLSX</button>
           <button class="btn sm" data-a="csv">${ic('download', 13)} CSV</button>
           <button class="btn sm" data-a="import">${ic('upload', 13)} Import</button>
+          <span style="width:1px;height:20px;background:var(--stroke)"></span>
+          <button class="ibtn" data-a="sb" title="Bold selected cell">B</button>
+          <button class="ibtn" data-a="si" title="Italic selected cell"><i>I</i></button>
+          <input type="color" value="#1b2733" data-a="scolor" title="Text colour" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <input type="color" value="#fff3a3" data-a="sbg" title="Cell background" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <button class="ibtn" data-a="sal" title="Centre selected cell">≡</button>
+          <button class="ibtn" data-a="sclear" title="Clear style">⌫</button>
           <span style="flex:1"></span>
           <input class="input" data-a="fbar" placeholder="Value or =SUM(A1:A10)" style="width:min(320px,40%);padding:5px 10px;font-size:12.5px" spellcheck="false">
           <span class="badge" data-a="ref">A1</span>
@@ -222,9 +241,18 @@ Apps.register({
               MIN: () => nums.length ? Math.min(...nums) : 0,
               MAX: () => nums.length ? Math.max(...nums) : 0,
               COUNT: () => nums.length,
+              COUNTA: () => flat.filter(v => v !== '' && v !== null && v !== undefined).length,
+              PRODUCT: () => nums.reduce((a, b) => a * b, 1),
+              MEDIAN: () => { const s = nums.slice().sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; },
               ABS: () => Math.abs(nums[0] || 0),
-              ROUND: () => Math.round(nums[0] || 0),
+              ROUND: () => { const d = nums[1] != null ? nums[1] : 0; const f = Math.pow(10, d); return Math.round((nums[0] || 0) * f) / f; },
+              POWER: () => Math.pow(nums[0] || 0, nums[1] || 0),
               SQRT: () => Math.sqrt(nums[0] || 0),
+              FLOOR: () => Math.floor(nums[0] || 0),
+              CEILING: () => Math.ceil(nums[0] || 0),
+              LEN: () => String(flat[0] ?? '').length,
+              CONCAT: () => flat.map(v => String(v ?? '')).join(''),
+              CONCATENATE: () => flat.map(v => String(v ?? '')).join(''),
             };
             if (!fns[name]) throw new Error('#NAME?');
             return fns[name]();
@@ -257,6 +285,16 @@ Apps.register({
       return typeof v === 'number' ? v : (typeof v === 'string' && v !== '' && !isNaN(parseFloat(v)) ? parseFloat(v) : v);
     }
 
+    function cellStyle(st) {
+      if (!st) return '';
+      let s = '';
+      if (st.b) s += 'font-weight:700;';
+      if (st.i) s += 'font-style:italic;';
+      if (st.color) s += `color:${st.color};`;
+      if (st.bg) s += `background:${st.bg};`;
+      if (st.al) s += `text-align:${st.al === 'c' ? 'center' : st.al === 'r' ? 'right' : 'left'};`;
+      return s;
+    }
     /* ---- grid render ---- */
     function render() {
       let html = '<tr><th class="hcol"></th>' + Array.from({ length: COLS }, (_, c) => `<th>${colLetter(c)}</th>`).join('') + '</tr>';
@@ -266,7 +304,8 @@ Apps.register({
           const ref = colLetter(c) + r;
           const cell = cells[ref];
           const isCalc = cell && cell.f;
-          html += `<td data-ref="${ref}" class="${sel.r === r && sel.c === c ? 'sel' : ''}${isCalc ? ' calc' : ''}"><span>${esc(display(ref))}</span></td>`;
+          const stl = cellStyle(cell && cell.st);
+          html += `<td data-ref="${ref}" class="${sel.r === r && sel.c === c ? 'sel' : ''}${isCalc ? ' calc' : ''}"${stl ? ` style="${stl}"` : ''}><span>${esc(display(ref))}</span></td>`;
         }
         html += '</tr>';
       }
@@ -277,6 +316,22 @@ Apps.register({
       });
       updateStatus();
     }
+    function styleSelected(mut) {
+      const ref = colLetter(sel.c) + sel.r;
+      const cell = cells[ref] || {};
+      cell.st = cell.st || {};
+      mut(cell.st);
+      if (!Object.keys(cell.st).length) delete cell.st;
+      if (cell.v === undefined && cell.f === undefined && !cell.st) delete cells[ref];
+      else cells[ref] = cell;
+      dirty = true; render(); selectRef(ref);
+    }
+    body.querySelector('[data-a=sb]').addEventListener('click', () => styleSelected(st => { st.b = !st.b; }));
+    body.querySelector('[data-a=si]').addEventListener('click', () => styleSelected(st => { st.i = !st.i; }));
+    body.querySelector('[data-a=scolor]').addEventListener('input', e => styleSelected(st => { st.color = e.target.value; }));
+    body.querySelector('[data-a=sbg]').addEventListener('input', e => styleSelected(st => { st.bg = e.target.value; }));
+    body.querySelector('[data-a=sal]').addEventListener('click', () => styleSelected(st => { st.al = st.al === 'c' ? '' : 'c'; }));
+    body.querySelector('[data-a=sclear]').addEventListener('click', () => styleSelected(st => { for (const k of Object.keys(st)) delete st[k]; }));
     function selectRef(ref) {
       sel = { r: parseInt(ref.match(/\d+/)[0]), c: colNum(ref.match(/^[A-Z]+/)[0]) };
       tbl.querySelectorAll('td.sel').forEach(td => td.classList.remove('sel'));
@@ -374,10 +429,10 @@ Apps.register({
     });
     body.querySelector('[data-a=xlsx]').addEventListener('click', async () => {
       const computedCells = {};
-      for (const ref of Object.keys(cells)) computedCells[ref] = { v: valueOf(ref) };
+      for (const ref of Object.keys(cells)) computedCells[ref] = { v: valueOf(ref), st: cells[ref].st };
       const blob = await SheetIO.exportXlsx(computedCells);
       await saveViaPicker(blob, (meta ? meta.name.replace(/\.[^.]+$/, '') : 'Workbook') + '.xlsx', { accept: { '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, description: 'Excel workbook' });
-      Notify.toast('Exported', 'XLSX exported with computed values (formulas become results).', 'download');
+      Notify.toast('Exported', 'XLSX exported with computed values and cell formatting (bold, colours, alignment).', 'download');
     });
     body.querySelector('[data-a=csv]').addEventListener('click', async () => {
       let maxR = 0, maxC = 0;
@@ -427,6 +482,14 @@ Apps.register({
           <button class="btn sm" data-a="addtext">${ic('file-text', 13)} Text</button>
           <button class="btn sm" data-a="addimg">${ic('image', 13)} Image</button>
           <button class="btn sm" data-a="bg">${ic('palette', 13)} Slide colour</button>
+          <select data-a="trans" title="Slide transition" style="padding:5px 8px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+            <option value="none">Transition: none</option>
+            <option value="fade">Transition: fade</option>
+            <option value="push">Transition: push</option>
+            <option value="wipe">Transition: wipe</option>
+            <option value="zoom">Transition: zoom</option>
+            <option value="reveal">Transition: reveal</option>
+          </select>
           <button class="btn sm" data-a="addslide">${ic('plus', 13)} Slide</button>
           <span style="flex:1"></span>
           <button class="ibtn" data-a="fsz-" title="Smaller text">A-</button>
@@ -469,6 +532,8 @@ Apps.register({
       canvas.innerHTML = `<div class="pr-bg" style="${sl.bg ? `background:${sl.bg}` : ''}"></div>` + sl.boxes.map(b => boxHtml(b, true)).join('');
       bindCanvas();
       body.querySelector('[data-a=slidenum]').textContent = `Slide ${cur + 1} / ${slides.length}`;
+      const ts = body.querySelector('[data-a=trans]');
+      if (ts) ts.value = sl.trans || 'none';
       renderList();
     }
     function renderList() {
@@ -576,6 +641,8 @@ Apps.register({
       if (c && !slides[cur].bg) Notify.toast('Background', 'Colour must be a 6-digit hex value.', 'alert');
       dirty = true; renderStage();
     });
+    const transSel = body.querySelector('[data-a=trans]');
+    transSel.addEventListener('change', () => { slides[cur].trans = transSel.value; dirty = true; renderStage(); });
     body.querySelector('[data-a="fsz-"]').addEventListener('click', () => { if (selBox && selBox.type === 'text') { selBox.fontSize = Math.max(8, (selBox.fontSize || 18) - 2); dirty = true; renderStage(); } });
     body.querySelector('[data-a="fsz+"]').addEventListener('click', () => { if (selBox && selBox.type === 'text') { selBox.fontSize = Math.min(72, (selBox.fontSize || 18) + 2); dirty = true; renderStage(); } });
     body.querySelector('[data-a=bold]').addEventListener('click', () => { if (selBox && selBox.type === 'text') { selBox.bold = !selBox.bold; dirty = true; renderStage(); } });
@@ -596,10 +663,21 @@ Apps.register({
       if (slides.length <= 1) { Notify.toast('Presentation', 'A deck needs at least one slide.', 'info'); return; }
       if (await Modal.confirm('Delete slide', `Delete slide ${cur + 1}?`, true)) { slides.splice(cur, 1); cur = clamp(cur, 0, slides.length - 1); dirty = true; renderStage(); }
     });
-    /* present mode */
+    /* present mode — with slide transitions + staggered entrance animations */
     function renderPresent() {
       const sl = slides[cur];
+      pslide.className = 'pslide';
       pslide.innerHTML = `<div class="pr-bg" style="${sl.bg ? `background:${sl.bg}` : ''}"></div>` + sl.boxes.map(b => boxHtml(b, false)).join('');
+      // transition for the slide being shown
+      if (sl.trans && sl.trans !== 'none') {
+        void pslide.offsetWidth; // restart animation
+        pslide.classList.add('ptrans-' + sl.trans);
+      }
+      // staggered entrance for boxes
+      pslide.querySelectorAll('.pr-box').forEach((pb, i) => {
+        pb.style.animationDelay = Math.min(i * 120, 900) + 'ms';
+        pb.classList.add('pbox-in');
+      });
     }
     body.querySelector('[data-a=play]').addEventListener('click', () => { cur = cur; renderPresent(); pov.classList.add('show'); });
     pov.addEventListener('click', e => {

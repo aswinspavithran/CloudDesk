@@ -17,7 +17,7 @@
 .side-row svg{width:15px;height:15px;color:var(--accent)}
 .side-row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-row .c{font-size:10.5px;color:var(--text-3)}
-.app-main{flex:1;min-width:0;overflow:auto;position:relative}
+.app-main{flex:1;min-width:0;overflow:auto;position:relative;outline:none}
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-3);padding:40px 20px;text-align:center}
 .empty svg{width:38px;height:38px;opacity:.5}
 .empty b{color:var(--text-2);font-size:14px;font-weight:600}
@@ -355,4 +355,39 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
   #tb-clock{padding:0 4px}
   .st-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
 }
+
+/* ============ v2.1 — unified storage, Win11 fidelity, office animations ============ */
+/* Windows 11 window chrome: 8px corners + active top light */
+.win{border-radius:8px}
+.win.active::before{content:"";position:absolute;left:12px;right:12px;top:0;height:1px;z-index:7;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 80%,#fff),transparent)}
+/* Explorer Home (storage locations) */
+.home-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;padding:14px}
+.home-card{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:10px;border:1px solid var(--stroke);background:var(--hover);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.home-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-win)}
+.home-card .hi{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;flex:none}
+.home-card b{font-size:13px}
+.home-card p{font-size:11.5px;color:var(--text-2);margin-top:3px;line-height:1.4}
+.side-row{position:relative}
+.side-row .dot{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#94a3b8;opacity:.35}
+.side-row .dot.ok{background:#16a34a;opacity:1;box-shadow:0 0 6px rgba(22,163,74,.7)}
+/* Storage manager + transfer warnings */
+.st-card .kv{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px dashed var(--stroke);font-size:12.5px}
+.st-card .kv span{color:var(--text-2);flex:none}
+.st-card .kv b{text-align:right;word-break:break-word}
+.sm-warn{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.4);border-radius:8px;padding:8px 11px;font-size:12px;margin-top:8px}
+.sm-warn.full{background:rgba(220,38,38,.14);border-color:rgba(220,38,38,.45)}
+/* Presentation: slide transitions (present mode) + staggered box entrances */
+.ptrans-fade{animation:ptrans-fade .5s ease}
+@keyframes ptrans-fade{from{opacity:0}to{opacity:1}}
+.ptrans-push{animation:ptrans-push .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes ptrans-push{from{transform:translateY(100%)}to{transform:none}}
+.ptrans-wipe{animation:ptrans-wipe .5s ease}
+@keyframes ptrans-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.ptrans-zoom{animation:ptrans-zoom .5s ease}
+@keyframes ptrans-zoom{from{transform:scale(.62);opacity:0}to{transform:none;opacity:1}}
+.ptrans-reveal{animation:ptrans-reveal .55s ease}
+@keyframes ptrans-reveal{from{clip-path:inset(0 0 0 50%);opacity:.3}to{clip-path:inset(0 0 0 0);opacity:1}}
+.pbox-in{animation:pbox-in .4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pbox-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 </style>

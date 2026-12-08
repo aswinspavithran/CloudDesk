@@ -3,7 +3,7 @@
    ================================================================== */
 const FS = (() => {
   const TRASH = '__trash';
-  const ROOTS = ['Desktop', 'Documents', 'Pictures', 'Music', 'Videos'];
+  const ROOTS = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Videos'];
   const uid2 = uid;
 
   function owner() { if (!State.user) throw new Error('not signed in'); return State.user.id; }

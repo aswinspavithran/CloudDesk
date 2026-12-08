@@ -16,13 +16,16 @@ mkdir -p /home/z/my-project/download
   cat p07_fszip.js
   cat p08_auth.js
   cat p08b_cloud.js
+  cat p08c_drive.js
   cat p09_wm.js
   cat p10_shell.js
+  cat p11b_store.js
   cat p11_explorer.js
   cat p12_apps1.js
   cat p13_office.js
   cat p13b_editors.js
   cat p14_apps2.js
+  cat p14b_apps3.js
   cat p15_store.js
   cat p16_boot.js
   echo '</script>'
@@ -30,8 +33,8 @@ mkdir -p /home/z/my-project/download
   echo '</html>'
 } > "$OUT"
 
-cat p05_core.js p06_db.js p07_fszip.js p08_auth.js p08b_cloud.js p09_wm.js p10_shell.js \
-    p11_explorer.js p12_apps1.js p13_office.js p13b_editors.js p14_apps2.js p15_store.js p16_boot.js \
+cat p05_core.js p06_db.js p07_fszip.js p08_auth.js p08b_cloud.js p08c_drive.js p09_wm.js p10_shell.js \
+    p11b_store.js p11_explorer.js p12_apps1.js p13_office.js p13b_editors.js p14_apps2.js p14b_apps3.js p15_store.js p16_boot.js \
     > /tmp/cd_check.js
 node --check /tmp/cd_check.js
 echo "BUILD OK -> $OUT ($(wc -c < "$OUT") bytes)"

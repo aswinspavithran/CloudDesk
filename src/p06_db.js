@@ -3,8 +3,8 @@
    ================================================================== */
 const DB = (() => {
   let dbp = null;
-  const NAME = 'CloudDeskDB', VERSION = 1;
-  const STORES = ['users', 'files', 'versions', 'appstore', 'kv'];
+  const NAME = 'CloudDeskDB', VERSION = 2;
+  const STORES = ['users', 'files', 'versions', 'appstore', 'kv', 'device', 'handles'];
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
@@ -23,6 +23,12 @@ const DB = (() => {
         }
         if (!d.objectStoreNames.contains('appstore')) d.createObjectStore('appstore', { keyPath: 'id' });
         if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv', { keyPath: 'key' });
+        if (!d.objectStoreNames.contains('device')) {
+          const dv = d.createObjectStore('device', { keyPath: 'id' });
+          dv.createIndex('parent', ['ownerId', 'parentId']);
+        }
+        // handles: persisted FileSystemDirectoryHandles (structured-cloneable) for "This device" access
+        if (!d.objectStoreNames.contains('handles')) d.createObjectStore('handles', { keyPath: 'id' });
       };
       rq.onsuccess = () => res(rq.result);
       rq.onerror = () => rej(rq.error);

@@ -36,6 +36,19 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 - **Deleting** a file permanently removes its metadata, version docs and storage objects.
 - If a Firebase operation fails (offline, rules not published), the desktop keeps working locally and shows one clear notice — nothing pretends to have synced.
 
+### 0.4 Unified storage system (This Device + CloudDesk Storage + Google Drive)
+
+The File Explorer is now one window into three storage providers. Home shows every location with a live connection dot; the sidebar lists **This Device**, **Google Drive**, **Shared Files** and the CloudDesk Storage roots (Desktop, Documents, Downloads, Pictures, Music, Videos).
+
+- **This Device** — real device folders via the **File System Access API** (Chrome/Edge): an explicit folder picker grants access (never silent), the permission state is shown, the folder is remembered and re-granted on request, and Disconnect revokes it. Browsers without folder access fall back to staging the files you explicitly pick. CloudDesk touches **only** the chosen folder — never "the whole disk".
+- **CloudDesk Storage** — Firebase (see §0.3). Free-tier quota is now **1 GiB per user** (Cloud Storage free allowance is 5 GB/project; Firestore metadata uses its separate 1 GiB free tier). Existing accounts are upgraded automatically on sign-in. At 85% you get a warning; at 100% cloud uploads stop with a clear message, existing files are preserved, and This Device + Drive keep working.
+- **Google Drive** — official **Drive API v3** with OAuth 2.0 via Google Identity Services, least-privilege **drive.file** scope (CloudDesk only sees files it created or that you open through it — never your whole Drive). Browse, search, upload (resumable, chunked with progress), download (with progress), create folders, rename, delete (to Drive trash), preview, open Google Docs files (exported to .docx/.xlsx/.pptx/PDF). Expired tokens re-authenticate silently; rate limits, revoked permissions and connection failures surface as clear messages. **Drive files stay in Drive** — nothing is copied to Firebase unless you transfer it. No client secrets live in the app.
+- **Transfers** — right-click any file → **Send a copy to** (or drag between providers): works in all six directions. The **Transfers** app shows source, destination, size, progress, phase (reading/writing/verifying), errors and retry. Copies are **verified by size** before the source is offered for deletion — and the original is **never** deleted automatically or on failure.
+- **Storage Manager** — a dashboard with real numbers only: per-provider usage bars, file counts, type breakdown, quota warnings, connection status and connect/disconnect controls. Google's account-level storage figures are hidden by the drive.file scope and are shown as unavailable rather than fabricated.
+- **Shared Files** is an honest empty state: sharing infrastructure is not part of this free build, so the location explains itself instead of faking content.
+
+**One-time Google Drive setup (free):** Google Cloud Console → enable *Google Drive API* → OAuth consent screen (add the `drive.file` scope and yourself as test user) → create an OAuth *Web* Client ID with your JavaScript origins (`http://localhost:4173` for local testing, your deployed domain later) → paste the Client ID into the setup dialog (or into `GOOGLE_CLIENT_ID` in `src/p08c_drive.js`). The Client ID is a public identifier — it is not a secret.
+
 ## 1. Quick start
 
 1. Open the deployed app (or `CloudDesk.html` locally — `localhost` is pre-authorised).
