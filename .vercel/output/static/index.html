@@ -385,7 +385,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 .side-row svg{width:15px;height:15px;color:var(--accent)}
 .side-row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-row .c{font-size:10.5px;color:var(--text-3)}
-.app-main{flex:1;min-width:0;overflow:auto;position:relative}
+.app-main{flex:1;min-width:0;overflow:auto;position:relative;outline:none}
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-3);padding:40px 20px;text-align:center}
 .empty svg{width:38px;height:38px;opacity:.5}
 .empty b{color:var(--text-2);font-size:14px;font-weight:600}
@@ -723,6 +723,41 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
   #tb-clock{padding:0 4px}
   .st-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
 }
+
+/* ============ v2.1 — unified storage, Win11 fidelity, office animations ============ */
+/* Windows 11 window chrome: 8px corners + active top light */
+.win{border-radius:8px}
+.win.active::before{content:"";position:absolute;left:12px;right:12px;top:0;height:1px;z-index:7;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 80%,#fff),transparent)}
+/* Explorer Home (storage locations) */
+.home-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;padding:14px}
+.home-card{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:10px;border:1px solid var(--stroke);background:var(--hover);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.home-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-win)}
+.home-card .hi{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;flex:none}
+.home-card b{font-size:13px}
+.home-card p{font-size:11.5px;color:var(--text-2);margin-top:3px;line-height:1.4}
+.side-row{position:relative}
+.side-row .dot{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#94a3b8;opacity:.35}
+.side-row .dot.ok{background:#16a34a;opacity:1;box-shadow:0 0 6px rgba(22,163,74,.7)}
+/* Storage manager + transfer warnings */
+.st-card .kv{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px dashed var(--stroke);font-size:12.5px}
+.st-card .kv span{color:var(--text-2);flex:none}
+.st-card .kv b{text-align:right;word-break:break-word}
+.sm-warn{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.4);border-radius:8px;padding:8px 11px;font-size:12px;margin-top:8px}
+.sm-warn.full{background:rgba(220,38,38,.14);border-color:rgba(220,38,38,.45)}
+/* Presentation: slide transitions (present mode) + staggered box entrances */
+.ptrans-fade{animation:ptrans-fade .5s ease}
+@keyframes ptrans-fade{from{opacity:0}to{opacity:1}}
+.ptrans-push{animation:ptrans-push .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes ptrans-push{from{transform:translateY(100%)}to{transform:none}}
+.ptrans-wipe{animation:ptrans-wipe .5s ease}
+@keyframes ptrans-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.ptrans-zoom{animation:ptrans-zoom .5s ease}
+@keyframes ptrans-zoom{from{transform:scale(.62);opacity:0}to{transform:none;opacity:1}}
+.ptrans-reveal{animation:ptrans-reveal .55s ease}
+@keyframes ptrans-reveal{from{clip-path:inset(0 0 0 50%);opacity:.3}to{clip-path:inset(0 0 0 0);opacity:1}}
+.pbox-in{animation:pbox-in .4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pbox-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 </style>
 <body data-theme="light">
 
@@ -1057,8 +1092,8 @@ async function bytesFromBlob(b) { return new Uint8Array(await b.arrayBuffer()); 
    ================================================================== */
 const DB = (() => {
   let dbp = null;
-  const NAME = 'CloudDeskDB', VERSION = 1;
-  const STORES = ['users', 'files', 'versions', 'appstore', 'kv'];
+  const NAME = 'CloudDeskDB', VERSION = 2;
+  const STORES = ['users', 'files', 'versions', 'appstore', 'kv', 'device', 'handles'];
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
@@ -1077,6 +1112,12 @@ const DB = (() => {
         }
         if (!d.objectStoreNames.contains('appstore')) d.createObjectStore('appstore', { keyPath: 'id' });
         if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv', { keyPath: 'key' });
+        if (!d.objectStoreNames.contains('device')) {
+          const dv = d.createObjectStore('device', { keyPath: 'id' });
+          dv.createIndex('parent', ['ownerId', 'parentId']);
+        }
+        // handles: persisted FileSystemDirectoryHandles (structured-cloneable) for "This device" access
+        if (!d.objectStoreNames.contains('handles')) d.createObjectStore('handles', { keyPath: 'id' });
       };
       rq.onsuccess = () => res(rq.result);
       rq.onerror = () => rej(rq.error);
@@ -1176,7 +1217,7 @@ async function storageEstimate() {
    ================================================================== */
 const FS = (() => {
   const TRASH = '__trash';
-  const ROOTS = ['Desktop', 'Documents', 'Pictures', 'Music', 'Videos'];
+  const ROOTS = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Videos'];
   const uid2 = uid;
 
   function owner() { if (!State.user) throw new Error('not signed in'); return State.user.id; }
@@ -1861,6 +1902,10 @@ const Cloud = {
   fbUser: null,
   auth: null, db: null, storage: null,
   _kvTimers: {}, _profTimer: null, _rulesWarned: false,
+  /* Free-tier optimisation: Cloud Storage free allowance is 5 GB per
+     project (shared by all users). 1 GiB per user keeps headroom —
+     Firestore metadata uses its separate 1 GiB free tier. No billing. */
+  FREE_QUOTA: 1024 * 1024 * 1024,
 
   state() {
     if (this.mode === 'available' && this.fbUser) return 'signed-in';
@@ -1924,17 +1969,42 @@ const Cloud = {
   },
   async signInGoogle() {
     const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     try {
       const cred = await this.auth.signInWithPopup(provider);
       return cred.user;
     } catch (e) {
-      if (String(e.code || '').includes('POPUP_BLOCKED') || String(e.code || '').includes('popup-blocked') ||
-          String(e.code || '').includes('operation-not-supported')) {
-        await this.auth.signInWithRedirect(provider);
-        return null; // page redirects; onAuthStateChanged continues after reload
+      const c = String(e.code || '');
+      // any popup failure other than an explicit user cancel → seamless redirect fallback
+      if (!c.includes('popup-closed-by-user') && !c.includes('cancelled-popup-request')) {
+        try {
+          await this.auth.signInWithRedirect(provider);
+          return null; // page redirects; onAuthStateChanged continues after reload
+        } catch (e2) {
+          e = e2;
+        }
       }
+      // actionable help for the two common console misconfigurations
+      const cc = String(e.code || '');
+      if (cc.includes('unauthorized-domain') || cc.includes('operation-not-allowed')) this.googleFixModal(cc);
       throw e;
     }
+  },
+
+  googleFixModal(code) {
+    const domain = location.hostname;
+    Modal.open({
+      title: 'Fix Google sign-in', wide: true, body: `
+      <p>The popup failed because of <code>${esc(code || 'auth error')}</code>. This is a one-time switch in the Firebase console (free):</p>
+      <ol style="font-size:12.5px;line-height:1.9;margin-left:18px">
+        <li><b>Enable the provider:</b> Firebase console → Authentication → Sign-in method → <b>Google</b> → Enable → set a support email → Save.</li>
+        <li><b>Authorise this domain:</b> Authentication → Settings → <b>Authorized domains</b> → Add domain → <code>${esc(domain || 'your-domain')}</code><br>
+        <span style="font-size:11.5px;color:var(--text-2)">localhost is pre-authorised; also add your deployed domain (e.g. clouddesk-xxxx.vercel.app) after the first deploy.</span></li>
+        <li>Reload CloudDesk and click <b>Sign in with Google</b> again.</li>
+      </ol>
+      <p style="font-size:11.5px;color:var(--text-2)">If Google sign-in still fails, email/password sign-up always works — Google is a separate switch in the console.</p>`,
+      buttons: [{ label: 'Got it' }],
+    });
   },
   async sendReset(email) { await this.auth.sendPasswordResetEmail(email.trim()); },
 
@@ -1958,7 +2028,7 @@ const Cloud = {
       displayName: fbUser.displayName || (fbUser.email || 'User').split('@')[0],
       photoURL: fbUser.photoURL || null,
       avatarHue: this.hueFrom(fbUser.uid),
-      quotaBytes: 250 * 1024 * 1024,
+      quotaBytes: this.FREE_QUOTA,
       settings: { ...DEFAULT_SETTINGS },
       createdAt: Date.now(),
       cloud: true,
@@ -1981,7 +2051,7 @@ const Cloud = {
         displayName: State.user.displayName,
         photoURL: fbUser.photoURL || null,
         settings: State.settings,
-        quotaBytes: State.user.quotaBytes,
+        quotaBytes: this.FREE_QUOTA,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }, { merge: true });
@@ -1991,6 +2061,8 @@ const Cloud = {
     const locals = await DB.byIndex('files', 'owner', State.user.id);
     if (!locals.some(f => f.kind === 'file' && !f.trashed)) { try { await seedUserFiles(State.user); } catch (e) { console.warn(e); } }
     LockScreen.hide();
+    const bootEl = $('#boot');
+    if (bootEl) bootEl.style.display = 'none';   // boot-resume path: LockScreen.show() never ran
     DesktopUI.render();
     Taskbar.render();
     Widgets.render();
@@ -2054,7 +2126,9 @@ const Cloud = {
       }
       const udoc = await this.db.collection('users').doc(uid2).get();
       if (udoc.exists && udoc.data().quotaBytes) {
-        State.user.quotaBytes = udoc.data().quotaBytes;
+        // free-tier upgrade path: raise stored quotas below the current allowance
+        State.user.quotaBytes = Math.max(udoc.data().quotaBytes, this.FREE_QUOTA);
+        if (State.user.quotaBytes !== udoc.data().quotaBytes) this.pushProfile();
         if (udoc.data().settings) State.settings = Object.assign({}, DEFAULT_SETTINGS, udoc.data().settings);
         applySettings();
       }
@@ -2191,7 +2265,7 @@ const Cloud = {
         displayName: u.displayName,
         photoURL: this.fbUser && this.fbUser.photoURL ? this.fbUser.photoURL : null,
         settings: State.settings,
-        quotaBytes: u.quotaBytes,
+        quotaBytes: this.FREE_QUOTA,
         updatedAt: Date.now(),
       }, { merge: true }).catch(e => this._syncError(e, true));
     }, 1000);
@@ -2382,6 +2456,313 @@ const Cloud = {
     return _avatarCss(u);
   };
 })();
+/* ==================================================================
+   CloudDesk — Google Drive provider
+   Official Drive API v3 over REST + Google Identity Services (GIS)
+   OAuth 2.0 token client. Least privilege: scope = drive.file only
+   (per-file access created/opened by CloudDesk — never full-drive
+   read of every file unless the user grants it via the picker-less
+   listing of folders CloudDesk itself created/opened).
+   No client secrets in frontend code: only the public OAuth Client ID.
+   ================================================================== */
+const GOOGLE_CLIENT_ID = ''; // ← set your OAuth 2.0 Web Client ID here (see README §Drive)
+
+const Drive = {
+  SCOPE: 'https://www.googleapis.com/auth/drive.file',
+  DISCOVERY: 'https://www.googleapis.com/drive/v3',
+  UPLOAD: 'https://www.googleapis.com/upload/drive/v3',
+  token: null,          // { access_token, expires_at }
+  tokenClient: null,
+  connected: false,     // user intent (persisted); token may need (re)acquire
+  _authing: null,
+
+  available() { return typeof google !== 'undefined' && google.accounts && google.accounts.oauth2; },
+  statusText() {
+    if (!this.configured()) return 'Setup needed';
+    if (this.token && Date.now() < this.token.expires_at) return 'Connected';
+    if (this.connected) return 'Signed in — reconnect';
+    return 'Not connected';
+  },
+
+  async init() {
+    if (!State.user) return;
+    this.connected = !!(await KV.get('driveConnected', false));
+  },
+
+  /* ---------------- OAuth ---------------- */
+  ensureScript() {
+    if (this.available()) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true; s.defer = true;
+      s.onload = () => setTimeout(res, 200);
+      s.onerror = () => rej(new Error('Could not load Google Identity Services (offline?)'));
+      document.head.appendChild(s);
+    });
+  },
+
+  async connect() {
+    await this.ensureScript();
+    if (!this.configured()) { this.setupModal(); return false; }
+    try {
+      await this.acquireToken(true);
+      this.connected = true;
+      await KV.set('driveConnected', true);
+      Notify.toast('Google Drive connected', 'drive.file scope — CloudDesk only sees files it created or that you open through it.', 'cloud');
+      document.dispatchEvent(new CustomEvent('cd-drive-changed'));
+      return true;
+    } catch (e) {
+      this.connected = false;
+      await KV.set('driveConnected', false);
+      Notify.toast('Google Drive not connected', esc(this.friendlyError(e)), 'alert');
+      return false;
+    }
+  },
+
+  acquireToken(interactive) {
+    if (this._authing) return this._authing;
+    this._authing = new Promise((res, rej) => {
+      try {
+        this.tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: this.SCOPE,
+          callback: resp => {
+            this._authing = null;
+            if (resp.error) { rej(Object.assign(new Error(resp.error_description || resp.error), { code: resp.error })); return; }
+            this.token = { access_token: resp.access_token, expires_at: Date.now() + (parseInt(resp.expires_in || '3600') - 60) * 1000 };
+            res(this.token);
+          },
+          error_callback: err => { this._authing = null; rej(Object.assign(new Error(err.message || err.type), { code: err.type })); },
+        });
+        this.tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+      } catch (e) { this._authing = null; rej(e); }
+    });
+    return this._authing;
+  },
+
+  async auth(force) {
+    if (!this.configured()) { this.setupModal(); throw new Error('Drive is not configured — add your OAuth Client ID (README §Drive).'); }
+    if (!this.token || force || Date.now() >= this.token.expires_at) await this.acquireToken(!force && this.connected ? false : true);
+    return this.token.access_token;
+  },
+
+  async disconnect() {
+    if (this.token) {
+      try { google.accounts.oauth2.revoke(this.token.access_token, () => {}); } catch (e) { /* already gone */ }
+    }
+    this.token = null;
+    this.connected = false;
+    await KV.set('driveConnected', false);
+    Notify.toast('Google Drive disconnected', 'The access token was revoked.', 'cloud');
+    document.dispatchEvent(new CustomEvent('cd-drive-changed'));
+  },
+
+  setupModal() {
+    Modal.open({
+      title: 'Connect Google Drive — one-time setup', wide: true, body: `
+      <p>CloudDesk talks to Google Drive with the official <b>Drive API v3</b> and OAuth 2.0 using the least-privilege <b>drive.file</b> scope. No client secrets live in the app — you only need a free OAuth <i>Client ID</i>:</p>
+      <ol style="font-size:12.5px;line-height:1.8;margin:8px 0 8px 18px">
+        <li>Open <b>console.cloud.google.com</b> → create/select a project (free).</li>
+        <li><b>APIs &amp; Services → Library</b> → enable <b>Google Drive API</b>.</li>
+        <li><b>APIs &amp; Services → OAuth consent screen</b> → External → fill app name/support email → add scope <code>.../auth/drive.file</code> → add yourself as a test user.</li>
+        <li><b>Credentials → Create credentials → OAuth client ID</b> → type <b>Web application</b>.</li>
+        <li>Add <b>Authorized JavaScript origins</b> for every domain you use CloudDesk from:<br>
+        <code>http://localhost:4173</code> (local testing) and your deployed domain, e.g. <code>https://clouddesk-xxxx.vercel.app</code>.</li>
+        <li>Copy the Client ID and paste it below (it is not a secret — it protects nothing on its own):</li>
+      </ol>
+      <input class="input" id="gdrive-cid" placeholder="xxxxxxxx.apps.googleusercontent.com" style="margin-bottom:8px">
+      <p style="font-size:11.5px;color:var(--text-2)">Stored in your browser only (localStorage) and sent to Google's token endpoint as the public client identifier. This is the standard, secret-free way web apps use Drive.</p>`,
+      buttons: [
+        { label: 'Cancel' },
+        { label: 'Save & connect', primary: true, onClick: async close => {
+          const v = document.querySelector('#gdrive-cid').value.trim();
+          if (!/\.apps\.googleusercontent\.com$/.test(v)) { Notify.toast('Invalid Client ID', 'It should end with .apps.googleusercontent.com', 'alert'); return; }
+          try { localStorage.setItem('cd:gdriveClientId', v); } catch (e) { /* private mode */ }
+          close();
+          this.connect();
+        } },
+      ],
+    });
+  },
+
+  clientId() {
+    if (GOOGLE_CLIENT_ID) return GOOGLE_CLIENT_ID;
+    try { return localStorage.getItem('cd:gdriveClientId') || ''; } catch (e) { return ''; }
+  },
+  configured() { return !!GOOGLE_CLIENT_ID || !!this.clientId(); },
+
+  friendlyError(e) {
+    const c = String(e && (e.code || e.message || ''));
+    if (c.includes('popup_closed') || c.includes('popup_failed')) return 'The Google popup was closed before finishing.';
+    if (c.includes('access_denied')) return 'Access denied — Google Drive connection was not granted.';
+    if (c.includes('origin_mismatch') || c.includes('client_id')) return 'The OAuth Client ID does not allow this domain. Add it under Authorized JavaScript origins.';
+    if (c.includes('Invalid API key') || c.includes('API not enabled')) return 'Enable the Google Drive API for your Google Cloud project first.';
+    if (c.includes('rate') || c.includes('Rate')) return 'Google Drive rate limit hit — wait a moment and retry.';
+    if (c.includes('network')) return 'Network error — check your connection.';
+    return (e && e.message) || 'Google Drive error.';
+  },
+
+  /* ---------------- REST core ---------------- */
+  async call(path, opts = {}, baseUrl) {
+    const tk = await this.auth();
+    const r = await fetch((baseUrl || this.DISCOVERY) + path, {
+      ...opts,
+      headers: Object.assign({ Authorization: 'Bearer ' + tk }, opts.headers || {}),
+    });
+    if (r.status === 401) {                       // expired token → one silent re-auth then retry
+      this.token = null;
+      const tk2 = await this.auth(true);
+      const r2 = await fetch((baseUrl || this.DISCOVERY) + path, {
+        ...opts, headers: Object.assign({ Authorization: 'Bearer ' + tk2 }, opts.headers || {}),
+      });
+      return this._check(r2);
+    }
+    return this._check(r);
+  },
+  async _check(r) {
+    if (r.ok) return r;
+    let msg = 'Drive request failed (' + r.status + ')';
+    try { const j = await r.json(); msg = (j.error && j.error.message) || msg; } catch (e) { /* keep default */ }
+    throw Object.assign(new Error(msg), { code: 'http' + r.status, status: r.status });
+  },
+
+  /* ---------------- Operations ---------------- */
+  async list(dirId = 'root', q = null) {
+    const conds = [`'${dirId === 'root' ? 'root' : dirId}' in parents`, 'trashed = false'];
+    if (q) conds.push(`name contains '${q.replace(/'/g, "\\'")}'`);
+    const rows = [];
+    let pageToken = '';
+    do {
+      const params = new URLSearchParams({
+        q: conds.join(' and '),
+        fields: 'nextPageToken, files(id, name, mimeType, size, modifiedTime, iconLink)',
+        pageSize: '100', orderBy: 'folder,name_natural',
+        ...(pageToken ? { pageToken } : {}),
+      });
+      const r = await this.call('/files?' + params.toString());
+      const j = await r.json();
+      rows.push(...(j.files || []));
+      pageToken = j.nextPageToken || '';
+    } while (pageToken && rows.length < 500);
+    return rows.map(f => ({
+      id: f.id, providerId: 'drive', parentId: dirId,
+      name: f.name, kind: f.mimeType === 'application/vnd.google-apps.folder' ? 'folder' : 'file',
+      mime: f.mimeType, ext: extOf(f.name), size: f.size ? parseInt(f.size) : 0,
+      updatedAt: new Date(f.modifiedTime).getTime(), raw: f,
+      isGoogleDoc: f.mimeType && f.mimeType.startsWith('application/vnd.google-apps.'),
+    }));
+  },
+
+  async getBlob(item, onProgress) {
+    const isDoc = item.isGoogleDoc;
+    const url = isDoc
+      ? `/files/${item.id}/export?mimeType=${encodeURIComponent(this.exportMime(item.mime))}`
+      : `/files/${item.id}?alt=media`;
+    const tk = await this.auth();
+    const r = await fetch(this.DISCOVERY + url, { headers: { Authorization: 'Bearer ' + tk } });
+    if (r.status === 401) {
+      this.token = null;
+      return this.getBlob(item, onProgress);
+    }
+    if (!r.ok) throw await this._check(r).catch(e => e);
+    if (!r.body || !onProgress) return await r.blob();
+    const reader = r.body.getReader();
+    const total = parseInt(r.headers.get('content-length') || '0') || (item.size || 0);
+    const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      onProgress(got, total);
+    }
+    return new Blob(chunks, { type: isDoc ? this.exportMime(item.mime) : (item.mime || 'application/octet-stream') });
+  },
+
+  exportMime(mime) {
+    const map = {
+      'application/vnd.google-apps.document': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.google-apps.spreadsheet': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.google-apps.presentation': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    };
+    return map[mime] || 'application/pdf';
+  },
+
+  async putBlob(parentId, name, blob, onProgress) {
+    const meta = { name, mimeType: blob.type || mimeOf(name), ...(parentId && parentId !== 'root' ? { parents: [parentId] } : {}) };
+    const init = await this.call('/files?uploadType=resumable&fields=id,size', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || mimeOf(name), 'X-Upload-Content-Length': String(blob.size) },
+      body: JSON.stringify(meta),
+    }, this.UPLOAD);
+    const loc = init.headers.get('Location');
+    if (!loc) throw new Error('Drive did not return an upload session URL');
+    // chunked resumable upload with progress (256 KiB * 4)
+    const CH = 1024 * 1024;
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let offset = 0;
+    const tk = await this.auth();
+    for (;;) {
+      const end = Math.min(offset + CH, buf.length);
+      const chunk = buf.subarray(offset, end);
+      const resp = await fetch(loc, {
+        method: 'PUT',
+        headers: {
+          Authorization: 'Bearer ' + tk,
+          'Content-Length': String(end - offset),
+          'Content-Range': `bytes ${offset}-${end - 1}/${buf.length}`,
+        },
+        body: chunk,
+      });
+      if (resp.status === 401) { this.token = null; return this.putBlob(parentId, name, blob, onProgress); }
+      if (!resp.ok && resp.status !== 308) {
+        if (resp.status >= 500 || resp.status === 429) { await new Promise(rs => setTimeout(rs, 1500)); continue; } // retry chunk
+        throw await this._check(resp).catch(e => e);
+      }
+      offset = end;
+      if (onProgress) onProgress(offset, buf.length);
+      if (offset >= buf.length) {
+        const j = resp.status === 200 ? await resp.json() : {};
+        return { id: j.id, providerId: 'drive', parentId, name, kind: 'file', mime: blob.type || mimeOf(name), ext: extOf(name), size: blob.size, updatedAt: Date.now(), raw: j };
+      }
+    }
+  },
+
+  async mkdir(parentId, name) {
+    const r = await this.call('/files?fields=id', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', ...(parentId && parentId !== 'root' ? { parents: [parentId] } : {}) }),
+    });
+    const j = await r.json();
+    return { id: j.id, providerId: 'drive', parentId, name, kind: 'folder', ext: '', size: 0, updatedAt: Date.now() };
+  },
+
+  async rename(item, name) {
+    await this.call(`/files/${item.id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    return true;
+  },
+
+  async trash(item) {
+    await this.call(`/files/${item.id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+    return true;
+  },
+  async deleteForever(item) {
+    await this.call(`/files/${item.id}`, { method: 'DELETE' });
+    return true;
+  },
+
+  async about() {
+    try {
+      const r = await this.call('/about?fields=storageQuota,user');
+      const j = await r.json();
+      const q = j.storageQuota || {};
+      return { limit: q.limit ? parseInt(q.limit) : null, usage: q.usage ? parseInt(q.usage) : null, usageInDrive: q.usageInDrive ? parseInt(q.usageInDrive) : null, user: j.user && j.user.emailAddress };
+    } catch (e) {
+      if (String(e.status) === '403') return null; // not permitted with drive.file — UI shows honest note
+      throw e;
+    }
+  },
+};
 /* ==================================================================
    CloudDesk — Window Manager
    Drag, resize (8 handles), snap (halves/quarters/maximize),
@@ -3388,6 +3769,407 @@ async function openFile(f) {
   (route[kind] || route.other)();
 }
 /* ==================================================================
+   CloudDesk — Unified storage layer
+   StoreCore: three providers behind one interface
+     • cloud  — CloudDesk Storage (Firestore metadata + Cloud Storage blobs, existing FS cache)
+     • device — the user's actual device (File System Access API, staged-file fallback)
+     • drive  — Google Drive (Drive module, OAuth drive.file)
+   Transfers: queued, streamed with progress, verified by size, retry,
+   and the source is NEVER deleted automatically.
+   ================================================================== */
+const StoreCore = {
+  events: 'cd-store-changed',
+
+  /* =============== CloudDesk Storage provider (wraps existing FS) =============== */
+  cloud: {
+    id: 'cloud', name: 'CloudDesk Storage', icon: 'cloud', color: 'linear-gradient(135deg,#59c2ff,#2f6feb)',
+    cap: { browse: 1, mkdir: 1, rename: 1, remove: 1, upload: 1, download: 1, preview: 1, open: 1 },
+    status() { return { ok: !!State.user, detail: State.user ? (Cloud.ok() ? 'Firebase connected' : 'local cache (cloud offline)') : 'not signed in' }; },
+    async list(dirId) { return (await FS.list(dirId === 'root' ? 'root' : dirId)).map(f => ({ ...f, providerId: 'cloud' })); },
+    async pathOf(dirId) { return dirId === 'root' ? [] : (await FS.pathOf(dirId)).map(p => ({ id: p.id, name: p.name })); },
+    async getBlob(item, onProgress) {
+      if (!item.data) {
+        const fresh = await FS.get(item.id);
+        if (!fresh || !fresh.data) throw new Error('File content not available locally');
+        item.data = fresh.data;
+      }
+      if (onProgress) { onProgress(item.data.size, item.data.size); }
+      return item.data;
+    },
+    async putBlob(dirId, name, blob, onProgress) {
+      const fid = dirId === 'root' ? (await FS.ensureRoots()).Documents : dirId;
+      return { ...(await FS.addFile(fid, name, blob, { skipWhitelist: true })), providerId: 'cloud' };
+    },
+    async mkdir(dirId, name) { const fid = dirId === 'root' ? 'root' : dirId; return { ...(await FS.mkdir(fid, name)), providerId: 'cloud' }; },
+    async rename(item, name) { await FS.rename(item.id, name); return true; },
+    async remove(item) { await FS.trash(item.id); return true; },   // goes to Recycle Bin first
+    async removeForever(item) { await FS.purge(item.id); return true; },
+    async open(item) { openFile(await FS.get(item.id)); },
+    async preview(item) { previewFile(await FS.get(item.id)); },
+  },
+
+  /* =============== This Device provider =============== */
+  device: {
+    id: 'device', name: 'This Device', icon: 'monitor', color: 'linear-gradient(135deg,#a3b1c6,#64748b)',
+    cap: { browse: 1, mkdir: 1, rename: 1, remove: 1, upload: 1, download: 1, preview: 1, open: 0 },
+    mode: null,           // 'fsaccess' | 'staging'
+    rootHandle: null, rootName: '',
+    handleCache: new Map(), _seq: 0,
+    _restored: false,
+
+    status() {
+      const supported = typeof window.showDirectoryPicker === 'function';
+      if (this.mode === 'fsaccess' && this.rootHandle) return { ok: true, detail: `folder access granted: ${this.rootName}` };
+      if (this.mode === 'staging') return { ok: true, detail: 'staged files mode (fallback browser)' };
+      return { ok: false, detail: supported ? 'no folder connected' : 'folder picking unsupported — use staged files' };
+    },
+    supported() { return typeof window.showDirectoryPicker === 'function'; },
+
+    async _saveHandle(handle, name) {
+      try { await DB.put('handles', { id: 'dir:' + (State.user ? State.user.id : 'anon'), handle, name, ts: Date.now() }); } catch (e) { /* private mode */ }
+    },
+    async restoreSaved() {
+      if (this._restored || !this.supported()) return false;
+      this._restored = true;
+      const rec = await DB.get('handles', 'dir:' + (State.user ? State.user.id : 'anon')).catch(() => null);
+      if (!rec || !rec.handle) return false;
+      try {
+        const perm = await rec.handle.queryPermission({ mode: 'readwrite' });
+        if (perm === 'granted') { await this.attach(rec.handle, rec.name); return true; }
+        this.rootHandle = null; this.rootName = rec.name; // remembered, waiting for user gesture
+        this.mode = 'fsaccess-pending';
+        return true;
+      } catch (e) { return false; }
+    },
+    pendingPermission() { return this.mode === 'fsaccess-pending' && this.rootName && !this.rootHandle; },
+    async requestPendingPermission() {
+      const rec = await DB.get('handles', 'dir:' + (State.user ? State.user.id : 'anon')).catch(() => null);
+      if (!rec || !rec.handle) return false;
+      try {
+        const p = await rec.handle.requestPermission({ mode: 'readwrite' });
+        if (p !== 'granted') { Notify.toast('Permission denied', 'Folder access stays off until you grant it.', 'alert'); return false; }
+        await this.attach(rec.handle, rec.name);
+        return true;
+      } catch (e) { Notify.toast('Permission', esc(e.message || String(e)), 'alert'); return false; }
+    },
+
+    async attach(handle, name) {
+      this.rootHandle = handle; this.rootName = name || handle.name; this.mode = 'fsaccess';
+      this.handleCache = new Map([['h0', handle]]); this._seq = 0;
+      await this._saveHandle(handle, this.rootName);
+      document.dispatchEvent(new CustomEvent(StoreCore.events));
+    },
+    async connect() {
+      if (!this.supported()) { this.connectStaged(); return true; }
+      let handle;
+      try { handle = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+      catch (e) { if (e && e.name === 'AbortError') return false; Notify.toast('This Device', esc(e.message || String(e)), 'alert'); return false; }
+      await this.attach(handle, handle.name);
+      Notify.toast('This Device connected', `Browsing "${handle.name}" with your explicit permission. CloudDesk only touches this folder.`, 'monitor');
+      return true;
+    },
+    async disconnect() {
+      try { await DB.del('handles', 'dir:' + (State.user ? State.user.id : 'anon')); } catch (e) { /* fine */ }
+      this.rootHandle = null; this.rootName = ''; this.mode = null; this.handleCache = new Map();
+      document.dispatchEvent(new CustomEvent(StoreCore.events));
+    },
+
+    /* fallback: staged copies of picked files (explicit user selection via <input>) */
+    stagingOwner() { return 'local:' + (State.user ? State.user.id : 'anon'); },
+    connectStaged() {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.multiple = true;
+      inp.addEventListener('change', async () => {
+        let n = 0, bytes = 0;
+        for (const f of inp.files) {
+          await DB.put('device', { id: 'd' + uid(), ownerId: this.stagingOwner(), parentId: 'root', name: f.name, kind: 'file', mime: f.type || mimeOf(f.name), ext: extOf(f.name), size: f.size, data: f, updatedAt: f.lastModified || Date.now() });
+          n++; bytes += f.size;
+        }
+        this.mode = 'staging';
+        Notify.toast('Staged for this session', `${n} file(s) (${fmtBytes(bytes)}) copied into CloudDesk's local workspace with your permission.`, 'monitor');
+        document.dispatchEvent(new CustomEvent(StoreCore.events));
+      });
+      inp.click();
+    },
+
+    async list(dirId) {
+      if (this.mode === 'staging') {
+        const rows = await DB.byIndex('device', 'parent', [this.stagingOwner(), dirId === 'root' ? 'root' : dirId]);
+        return rows.map(f => ({ ...f, providerId: 'device', data: undefined }));
+      }
+      if (!this.rootHandle) return [];
+      const dir = dirId === 'root' ? this.rootHandle : this.handleCache.get(dirId);
+      if (!dir) return [];
+      const out = [];
+      try {
+        for await (const [name, handle] of dir.entries()) {
+          if (handle.kind === 'directory') {
+            const id = 'h' + (++this._seq);
+            this.handleCache.set(id, handle);
+            out.push({ id, providerId: 'device', parentId: dirId, name, kind: 'folder', ext: '', size: 0, updatedAt: Date.now() });
+          } else {
+            let file;
+            try { file = await handle.getFile(); } catch (e) { continue; }
+            const id = 'h' + (++this._seq);
+            this.handleCache.set(id, handle);
+            out.push({ id, providerId: 'device', parentId: dirId, name, kind: 'file', mime: file.type || mimeOf(name), ext: extOf(name), size: file.size, updatedAt: file.lastModified, data: undefined });
+          }
+        }
+      } catch (e) { Notify.toast('This Device', esc(e.message), 'alert'); }
+      return out;
+    },
+    async pathOf(dirId) {
+      if (this.mode === 'staging') {
+        const chain = [];
+        let cur = dirId;
+        while (cur && cur !== 'root') { const rec = await DB.get('device', cur); if (!rec) break; chain.unshift({ id: cur, name: rec.name }); cur = rec.parentId; }
+        return chain;
+      }
+      // fsaccess: resolve by walking cache parents (ids are hierarchical by construction)
+      return [];
+    },
+    async getBlob(item, onProgress) {
+      if (this.mode === 'staging' || String(item.id).startsWith('d')) {
+        const rec = await DB.get('device', item.id);
+        if (!rec || !rec.data) throw new Error('Staged file is gone');
+        if (onProgress) onProgress(rec.size || rec.data.size, rec.data.size);
+        return rec.data;
+      }
+      const fh = this.handleCache.get(item.id);
+      if (!fh) throw new Error('This folder connection was reset — reconnect This Device.');
+      const file = await fh.getFile();
+      if (!onProgress) return file;
+      const reader = file.stream().getReader();
+      const chunks = []; let got = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; onProgress(got, file.size); }
+      return new Blob(chunks, { type: file.type || mimeOf(file.name) });
+    },
+    async putBlob(dirId, name, blob, onProgress) {
+      if (this.mode === 'staging' || String(dirId).startsWith('d')) {
+        const rec = { id: 'd' + uid(), ownerId: this.stagingOwner(), parentId: dirId === 'root' ? 'root' : dirId, name, kind: 'file', mime: blob.type || mimeOf(name), ext: extOf(name), size: blob.size, data: blob, updatedAt: Date.now() };
+        await DB.put('device', rec);
+        if (onProgress) onProgress(blob.size, blob.size);
+        return { ...rec, data: undefined, providerId: 'device' };
+      }
+      const dir = dirId === 'root' ? this.rootHandle : this.handleCache.get(dirId);
+      if (!dir) throw new Error('This folder connection was reset — reconnect This Device.');
+      const fh = await dir.getFileHandle(name, { create: true });
+      const w = await fh.createWritable();
+      // stream the blob in slices so huge files don't balloon memory
+      const reader = blob.stream().getReader();
+      let written = 0;
+      if (onProgress) onProgress(0, blob.size);
+      for (;;) { const { done, value } = await reader.read(); if (done) break; await w.write(value); written += value.length; if (onProgress) onProgress(written, blob.size); }
+      await w.close();
+      const file = await fh.getFile();
+      const id = 'h' + (++this._seq);
+      this.handleCache.set(id, fh);
+      return { id, providerId: 'device', parentId: dirId, name, kind: 'file', mime: file.type || mimeOf(name), ext: extOf(name), size: file.size, updatedAt: file.lastModified };
+    },
+    async mkdir(dirId, name) {
+      if (this.mode === 'staging' || String(dirId).startsWith('d')) {
+        const rec = { id: 'd' + uid(), ownerId: this.stagingOwner(), parentId: dirId === 'root' ? 'root' : dirId, name, kind: 'folder', mime: '', ext: '', size: 0, updatedAt: Date.now() };
+        await DB.put('device', rec);
+        return { ...rec, providerId: 'device' };
+      }
+      const dir = dirId === 'root' ? this.rootHandle : this.handleCache.get(dirId);
+      if (!dir) throw new Error('This folder connection was reset — reconnect This Device.');
+      const h = await dir.getDirectoryHandle(name, { create: true });
+      const id = 'h' + (++this._seq);
+      this.handleCache.set(id, h);
+      return { id, providerId: 'device', parentId: dirId, name, kind: 'folder', ext: '', size: 0, updatedAt: Date.now() };
+    },
+    async rename(item, name) {
+      if (this.mode === 'staging' || String(item.id).startsWith('d')) {
+        const rec = await DB.get('device', item.id);
+        if (!rec) throw new Error('Not found');
+        rec.name = name; rec.updatedAt = Date.now();
+        await DB.put('device', rec);
+        return true;
+      }
+      const fh = this.handleCache.get(item.id);
+      if (!fh) throw new Error('This folder connection was reset — reconnect This Device.');
+      if (typeof fh.move !== 'function') throw new Error('This browser cannot rename in-place — copy instead, or use Chrome/Edge.');
+      await fh.move(name);
+      return true;
+    },
+    async remove(item) { return this.removeForever(item); },
+    async removeForever(item) {
+      if (this.mode === 'staging' || String(item.id).startsWith('d')) {
+        // recursive for staged folders
+        const rows = await DB.byIndex('device', 'parent', [this.stagingOwner(), item.id]);
+        for (const r of rows) await this.removeForever(r);
+        await DB.del('device', item.id);
+        return true;
+      }
+      const parent = item.parentId === 'root' ? this.rootHandle : this.handleCache.get(item.parentId);
+      if (!parent) throw new Error('This folder connection was reset — reconnect This Device.');
+      await parent.removeEntry(item.name, { recursive: true });
+      return true;
+    },
+    async preview(item) {
+      let blob;
+      try { blob = await this.getBlob(item); } catch (e) { Notify.toast('Preview', esc(e.message), 'alert'); return; }
+      StoreCore.previewBlob(blob, item);
+    },
+  },
+
+  /* =============== Google Drive provider =============== */
+  drive: {
+    id: 'drive', name: 'Google Drive', icon: 'globe', color: 'linear-gradient(135deg,#34a853,#1a73e8)',
+    cap: { browse: 1, mkdir: 1, rename: 1, remove: 1, upload: 1, download: 1, preview: 1, open: 0 },
+    status() {
+      if (!Drive.configured()) return { ok: false, detail: 'setup needed (OAuth Client ID)' };
+      if (Drive.token && Date.now() < Drive.token.expires_at) return { ok: true, detail: 'connected (drive.file scope)' };
+      if (Drive.connected) return { ok: true, detail: 'signed in — will reconnect on next use' };
+      return { ok: false, detail: 'not connected' };
+    },
+    async connect() { return Drive.connect(); },
+    async disconnect() { await Drive.disconnect(); },
+    async ensure() {
+      if (!Drive.token || Date.now() >= Drive.token.expires_at) await Drive.connect();
+      if (!Drive.token) throw new Error('Google Drive is not connected');
+    },
+    async list(dirId) {
+      await this.ensure();
+      return Drive.list(dirId === 'root' ? 'root' : dirId);
+    },
+    async pathOf() { return []; },
+    async getBlob(item, onProgress) { await this.ensure(); return Drive.getBlob(item, onProgress); },
+    async putBlob(dirId, name, blob, onProgress) { await this.ensure(); return Drive.putBlob(dirId === 'root' ? 'root' : dirId, name, blob, onProgress); },
+    async mkdir(dirId, name) { await this.ensure(); return Drive.mkdir(dirId === 'root' ? 'root' : dirId, name); },
+    async rename(item, name) { await this.ensure(); return Drive.rename(item, name); },
+    async remove(item) { await this.ensure(); return Drive.trash(item); },   // Drive trash, recoverable
+    async removeForever(item) { await this.ensure(); return Drive.deleteForever(item); },
+    async preview(item) {
+      try {
+        const blob = await this.getBlob(item, () => {});
+        StoreCore.previewBlob(blob, { ...item, name: item.name.replace(/\.[^.]+$/, '') + (item.isGoogleDoc ? StoreCore.exportExt(item.mime) : extOf(item.name)) });
+      } catch (e) { Notify.toast('Preview failed', esc(Drive.friendlyError(e) || e.message), 'alert'); }
+    },
+  },
+
+  exportExt(mime) {
+    return { 'application/vnd.google-apps.document': '.docx', 'application/vnd.google-apps.spreadsheet': '.xlsx', 'application/vnd.google-apps.presentation': '.pptx' }[mime] || '.pdf';
+  },
+
+  /* preview any provider blob with the standard modal */
+  previewBlob(blob, item) {
+    const kind = kindOfExt(extOf(item.name));
+    const url = URL.createObjectURL(blob);
+    let body = '';
+    if (kind === 'image') body = `<div class="pv-body"><img src="${url}" alt=""></div>`;
+    else if (kind === 'pdf') body = `<div class="pv-body"><iframe src="${url}" title="PDF preview"></iframe></div>`;
+    else if (kind === 'audio') body = `<div class="pv-body"><audio controls src="${url}"></audio></div>`;
+    else if (kind === 'video') body = `<div class="pv-body"><video controls src="${url}"></video></div>`;
+    else body = `<div class="pv-body"><iframe src="${url}" title="preview"></iframe></div>`;
+    Modal.open({
+      title: item.name, wide: true, body,
+      buttons: [{ label: 'Close' }, { label: 'Download', primary: true, onClick: () => downloadBlob(blob, item.name) }],
+    });
+  },
+
+  /* =============== Transfers =============== */
+  transfers: {
+    jobs: [], seq: 0, running: false,
+    labelOf(provId, dirId) {
+      const p = StoreCore.providers[provId];
+      return p ? p.name : provId;
+    },
+    async add(fromProv, fromItem, toProv, toDirId, toLabel) {
+      if (toProv === 'cloud') {
+        // hard quota guard before starting anything
+        const q = State.user && State.user.quotaBytes ? State.user.quotaBytes : 0;
+        if (q && (await FS.usage()) + (fromItem.size || 0) > q) {
+          Notify.toast('CloudDesk Storage full', `Free quota (${fmtBytes(q)}) is exhausted. The file was not transferred. Existing files are untouched — you can still use This Device and Google Drive.`, 'alert');
+          return null;
+        }
+      }
+      const job = {
+        id: 't' + (++this.seq), name: fromItem.name, size: fromItem.size || 0,
+        from: { provider: fromProv, label: this.labelOf(fromProv), itemId: fromItem.id, itemName: fromItem.name, rawItem: fromItem },
+        to: { provider: toProv, dirId: toDirId, label: toLabel || this.labelOf(toProv) },
+        status: 'queued', bytes: 0, pct: 0, phase: 'waiting', error: null, attempts: 0,
+        verified: null, deleteOffered: false, ts: Date.now(),
+      };
+      this.jobs.push(job);
+      this._persist();
+      document.dispatchEvent(new CustomEvent('cd-transfer-changed'));
+      this._run();
+      return job.id;
+    },
+    async _run() {
+      if (this.running) return;
+      this.running = true;
+      for (;;) {
+        const job = this.jobs.find(j => j.status === 'queued');
+        if (!job) break;
+        await this._exec(job);
+      }
+      this.running = false;
+      this._persist();
+      document.dispatchEvent(new CustomEvent('cd-transfer-changed'));
+    },
+    async _exec(job) {
+      const fromProv = StoreCore.providers[job.from.provider];
+      const toProv = StoreCore.providers[job.to.provider];
+      job.status = 'running'; job.attempts++;
+      job.phase = 'reading'; job.bytes = 0; job.pct = 0; job.error = null;
+      this._tick();
+      try {
+        const blob = await fromProv.getBlob(job.from.rawItem, (g, t) => { job.bytes = g; if (t) job.total = t; job.phase = 'reading'; job.pct = t ? Math.round(g / t * 60) : 30; this._tick(job); });
+        job.total = blob.size;
+        job.phase = 'writing';
+        const dest = await toProv.putBlob(job.to.dirId, job.name, blob, (g, t) => { job.bytes = g; job.total = t || blob.size; job.pct = 60 + Math.round(g / (t || blob.size) * 40); this._tick(job); });
+        // verify: destination reports same byte size
+        job.phase = 'verifying';
+        let destSize = null;
+        try {
+          const vb = dest && (dest.size ?? (dest.raw && dest.raw.size));
+          destSize = vb != null ? parseInt(vb) : null;
+        } catch (e) { destSize = null; }
+        job.verified = destSize != null ? destSize === blob.size : null;
+        if (job.verified === false) throw new Error('Verification failed — destination size differs. The original was NOT deleted.');
+        job.status = 'done'; job.pct = 100; job.phase = 'done';
+        job.destItem = dest;
+        Notify.toast('Transfer complete', `${job.name} → ${job.to.label}${job.verified ? ' (verified)' : ''}`, 'check');
+        document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+      } catch (e) {
+        job.status = 'error';
+        job.error = (job.from.provider === 'drive' || job.to.provider === 'drive') ? Drive.friendlyError(e) : (e.message || String(e));
+        job.phase = 'failed';
+        Notify.toast('Transfer failed', `${job.name}: ${esc(job.error)} — the original is safe.`, 'alert');
+      }
+      this._tick();
+    },
+    _tick(job) { document.dispatchEvent(new CustomEvent('cd-transfer-changed')); },
+    retry(id) {
+      const j = this.jobs.find(x => x.id === id);
+      if (!j) return;
+      j.status = 'queued'; j.error = null; j.phase = 'waiting'; j.pct = 0;
+      document.dispatchEvent(new CustomEvent('cd-transfer-changed'));
+      this._run();
+    },
+    removeJob(id) {
+      this.jobs = this.jobs.filter(j => j.id !== id);
+      this._persist();
+      document.dispatchEvent(new CustomEvent('cd-transfer-changed'));
+    },
+    _persist() {
+      const hist = this.jobs.slice(-20).map(j => ({ name: j.name, from: j.from.label, to: j.to.label, size: j.total, status: j.status, ts: j.ts }));
+      KV.set('transferHistory', hist).catch(() => {});
+    },
+  },
+
+  providers: null, // filled below (object literal referencing the definitions above)
+
+  /* cross-provider convenience used by menus */
+  sendTo(fromItem, fromProvId, toProvId, toDirId, toLabel) {
+    return this.transfers.add(fromProvId, fromItem, toProvId, toDirId, toLabel);
+  },
+};
+StoreCore.providers = { cloud: StoreCore.cloud, device: StoreCore.device, drive: StoreCore.drive };
+/* ==================================================================
    CloudDesk — File Explorer
    ================================================================== */
 /* global hint helper shared with the desktop shell */
@@ -3441,12 +4223,17 @@ function fileMenu(x, y, f, onDone) {
       { icon: 'trash', label: 'Delete permanently', onClick: async () => { if (await Modal.confirm('Delete permanently', `Permanently delete "${esc(f.name)}"? This cannot be undone.`, true)) { await FS.purge(f.id); onDone && onDone(); DesktopUI.render(); } } },
     );
   } else {
+    const sendTo = [
+      { icon: 'globe', label: Drive.configured() ? 'Google Drive (My Drive)' : 'Google Drive (setup needed)', disabled: !Drive.configured(), onClick: () => StoreCore.sendTo(f, 'cloud', 'drive', 'root', 'Google Drive') },
+      { icon: 'monitor', label: StoreCore.device.mode ? 'This Device (connected folder)' : 'This Device (connect first)', disabled: !StoreCore.device.mode, onClick: () => StoreCore.sendTo(f, 'cloud', 'device', 'root', 'This Device') },
+    ];
     items.push({ icon: 'zap', label: 'Open', onClick: () => openFile(f) });
     if (!['folder'].includes(f.kind)) items.push({ icon: 'eye', label: 'Preview', onClick: () => previewFile(f) });
     items.push({ icon: 'chevron', label: 'Open with', children: openWithSub });
     items.push({ sep: true });
     items.push(
       { icon: 'download', label: 'Download', onClick: () => downloadFile(f) },
+      { icon: 'share', label: 'Send a copy to', children: sendTo },
       { icon: 'edit', label: 'Rename', key: 'F2', onClick: () => { if (typeof onRenameInline === 'function') onRenameInline(f.id, f.name); } },
       { icon: 'copy', label: 'Copy', key: 'Ctrl+C', onClick: () => { Expl.clipboard = { mode: 'copy', ids: [f.id] }; hint('Copied to clipboard'); } },
       { icon: 'cut', label: 'Cut', key: 'Ctrl+X', onClick: () => { Expl.clipboard = { mode: 'cut', ids: [f.id] }; hint('Cut to clipboard'); } },
@@ -3593,16 +4380,21 @@ async function previewArchive(f) {
 function ExplorerFactory(body, win, args) {
   const roots = { p: FS.ensureRoots() };
   const st = {
-    cur: { type: 'folder', id: null },   // folder | recent | fav | trash | storage | search
+    cur: { type: 'folder', id: null },   // folder | recent | fav | trash | storage | search | home | device | drive | shared
     hist: [], hIdx: -1,
     view: 'grid', sort: 'name', sel: new Set(),
     query: '', lastFolderId: null,
   };
   (async () => {
     const r = await roots.p;
+    await StoreCore.device.restoreSaved();
+    await Drive.init();
     if (args.view === 'trash') st.cur = { type: 'trash' };
+    else if (args.loc === 'device') st.cur = { type: 'device', id: 'root' };
+    else if (args.loc === 'drive') st.cur = { type: 'drive', id: 'root' };
+    else if (args.loc === 'home') st.cur = { type: 'home' };
     else if (args.folderId) st.cur = { type: 'folder', id: args.folderId };
-    else st.cur = { type: 'folder', id: r.Desktop };
+    else st.cur = { type: 'home' };
     nav(st.cur, true);
   })();
 
@@ -3626,10 +4418,13 @@ function ExplorerFactory(body, win, args) {
           <div class="side-row on" data-nav="home">${ic('home', 15)}<span class="n">Home</span></div>
           <div class="side-row" data-nav="recent">${ic('clock', 15)}<span class="n">Recent</span></div>
           <div class="side-row" data-nav="fav">${ic('star', 15)}<span class="n">Favourites</span></div>
-          <div class="sec">Folders</div>
+          <div class="sec">Storage locations</div>
+          <div class="side-row" data-nav="device">${ic('monitor', 15)}<span class="n">This Device</span><i class="dot ${StoreCore.device.mode ? 'ok' : ''}" data-dot="device"></i></div>
+          <div class="side-row" data-nav="drive">${ic('globe', 15)}<span class="n">Google Drive</span><i class="dot ${Drive.token ? 'ok' : ''}" data-dot="drive"></i></div>
+          <div class="side-row" data-nav="shared">${ic('user', 15)}<span class="n">Shared Files</span></div>
+          <div class="sec">CloudDesk Storage</div>
           <div data-a="roots"></div>
-          <div class="sec">This device</div>
-          <div class="side-row" data-nav="storage">${ic('hard-drive', 15)}<span class="n">Storage</span></div>
+          <div class="sec"></div>
           <div class="side-row" data-nav="trash">${ic('trash', 15)}<span class="n">Recycle Bin</span></div>
           <div style="margin-top:auto;padding:12px 8px 4px" data-a="usage"></div>
         </div>
@@ -3643,11 +4438,12 @@ function ExplorerFactory(body, win, args) {
   const statusEls = body.querySelectorAll('[data-a=status] span');
 
   async function usageBar() {
+    if (st.cur.type === 'home') { body.querySelector('[data-a=usage]').innerHTML = ''; return; }
     const used = await FS.usage();
-    const quota = State.user.quotaBytes || 250 * 1024 * 1024;
+    const quota = State.user.quotaBytes || 1024 * 1024 * 1024;
     const pct = Math.min(100, Math.round(used / quota * 100));
     body.querySelector('[data-a=usage]').innerHTML = `
-      <div style="font-size:11px;color:var(--text-2);margin-bottom:5px">Storage — ${fmtBytes(used)} / ${fmtBytes(quota)}</div>
+      <div style="font-size:11px;color:var(--text-2);margin-bottom:5px">CloudDesk Storage — ${fmtBytes(used)} / ${fmtBytes(quota)}${pct >= 85 ? ' (nearly full)' : ''}</div>
       <div class="progress"><i style="width:${pct}%"></i></div>`;
   }
 
@@ -3665,7 +4461,17 @@ function ExplorerFactory(body, win, args) {
     if (st.cur.type === 'fav') return FS.favList();
     if (st.cur.type === 'trash') return FS.trashList();
     if (st.cur.type === 'search') return FS.search(st.query);
+    if (st.cur.type === 'device') return StoreCore.device.mode ? StoreCore.device.list(st.cur.id || 'root') : [];
+    if (st.cur.type === 'drive') {
+      if (!Drive.configured()) return [];
+      try { return await StoreCore.drive.list(st.cur.id || 'root'); }
+      catch (e) { st._driveErr = Drive.friendlyError(e); return []; }
+    }
     return [];
+  }
+
+  function providerOf() {
+    return { folder: 'cloud', recent: 'cloud', fav: 'cloud', trash: 'cloud', search: 'cloud', device: 'device', drive: 'drive', shared: null, home: null, storage: 'cloud' }[st.cur.type];
   }
 
   function sortItems(rows) {
@@ -3683,32 +4489,43 @@ function ExplorerFactory(body, win, args) {
     const r = await roots.p;
     // sidebar highlights
     body.querySelectorAll('.side-row').forEach(s => s.classList.remove('on'));
-    const map = { folder: st.cur.id === r.Desktop ? 'root:' + r.Desktop : null };
     const curBtn = body.querySelector(`.side-row[data-nav="${st.cur.type}"]`);
     if (curBtn) curBtn.classList.add('on');
     const rootBtn = body.querySelector(`.side-row[data-root="${st.cur.id}"]`);
     if (rootBtn) rootBtn.classList.add('on');
-    // roots list
+    const d = body.querySelector('[data-dot=device]'), g = body.querySelector('[data-dot=drive]');
+    if (d) d.classList.toggle('ok', !!StoreCore.device.mode);
+    if (g) g.classList.toggle('ok', !!(Drive.token && Date.now() < Drive.token.expires_at));
+    // roots list (CloudDesk Storage)
     const rootsHost = body.querySelector('[data-a=roots]');
     rootsHost.innerHTML = FS.ROOTS.map(n => `<div class="side-row" data-root="${r[n]}" data-nav-folder="${r[n]}">${ic(n === 'Desktop' ? 'monitor' : n === 'Pictures' ? 'image' : n === 'Music' ? 'music' : n === 'Videos' ? 'video' : 'folder', 15)}<span class="n">${n}</span></div>`).join('');
     rootsHost.querySelectorAll('[data-nav-folder]').forEach(s => s.addEventListener('click', () => nav({ type: 'folder', id: s.dataset.navFolder })));
     rootsHost.querySelectorAll('[data-root]').forEach(s => { if (s.dataset.root === st.cur.id) s.classList.add('on'); });
-    // breadcrumb
-    let crumbs = '<span style="cursor:default">CloudDesk</span>';
-    if (st.cur.type === 'folder' && st.cur.id !== 'root') {
-      const path = await FS.pathOf(st.cur.id);
-      crumbs = `<span class="crumb" data-c="root">CloudDesk</span>` + path.map(p => `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb" data-c="${p.id}">${esc(p.name)}</span>`).join('');
-    } else if (st.cur.type === 'trash') crumbs += `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb">Recycle Bin</span>`;
-    else if (st.cur.type === 'recent') crumbs += `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb">Recent</span>`;
-    else if (st.cur.type === 'fav') crumbs += `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb">Favourites</span>`;
-    else if (st.cur.type === 'storage') crumbs += `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb">Storage</span>`;
-    else if (st.cur.type === 'search') crumbs += `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb">Search: ${esc(st.query)}</span>`;
-    crumb.innerHTML = crumbs;
-    crumb.querySelectorAll('[data-c]').forEach(c => c.addEventListener('click', () => c.dataset.c === 'root' ? nav({ type: 'folder', id: 'root' }) : nav({ type: 'folder', id: c.dataset.c })));
 
     // main
+    if (st.cur.type === 'home') return renderHome();
     if (st.cur.type === 'storage') return renderStorage();
+    // breadcrumb
+    const prov = providerOf();
+    let crumbs = `<span class="crumb" data-c="__home">Home</span>`;
+    const provName = { folder: 'CloudDesk Storage', recent: 'Recent', fav: 'Favourites', trash: 'Recycle Bin', search: 'Search', device: 'This Device', drive: 'Google Drive', shared: 'Shared Files' }[st.cur.type];
+    crumbs += `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb" data-c="__${st.cur.type}">${provName}</span>`;
+    if (st.cur.type === 'folder' && st.cur.id !== 'root') {
+      const path = await FS.pathOf(st.cur.id);
+      crumbs += path.map(p => `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span class="crumb" data-c="${p.id}">${esc(p.name)}</span>`).join('');
+    } else if (st.cur.type === 'device' && StoreCore.device.mode === 'fsaccess' && StoreCore.device.rootName) {
+      crumbs += `<svg class="sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span style="cursor:default">${esc(StoreCore.device.rootName)}</span>`;
+    } else if (st.cur.type === 'search') crumbs = crumbs.replace('Search', `Search: ${esc(st.query)}`);
+    crumb.innerHTML = crumbs;
+    crumb.querySelectorAll('[data-c]').forEach(c => c.addEventListener('click', () => {
+      const v = c.dataset.c;
+      if (v === '__home') nav({ type: 'home' });
+      else if (v === '__folder' || v === '__recent' || v === '__fav' || v === '__trash' || v === '__device' || v === '__drive' || v === '__shared') nav({ type: v.slice(2), id: (v === '__device' || v === '__drive') ? 'root' : undefined });
+      else nav({ type: 'folder', id: v });
+    }));
+
     const rows = sortItems(await items());
+    _rows = rows;
     const isTrash = st.cur.type === 'trash';
     if (st.view === 'grid') {
       main.innerHTML = `<div class="ex-grid">${rows.map(rowHtml).join('') || emptyHtml()}</div>`;
@@ -3717,6 +4534,12 @@ function ExplorerFactory(body, win, args) {
         <div class="lrow head"><div>Name</div><div>Date modified</div><div>Type</div><div>Size</div></div>
         ${rows.map(rowHtmlList).join('') || emptyHtml()}</div>`;
     }
+    // provider connect prompts / shared honest state
+    if (st.cur.type === 'device' && !StoreCore.device.mode) main.innerHTML = connectHtml('device');
+    if (st.cur.type === 'drive' && !Drive.configured()) main.innerHTML = connectHtml('drive-setup');
+    else if (st.cur.type === 'drive' && !rows.length && !st._driveErr && !Drive.token) main.innerHTML = connectHtml('drive-connect');
+    else if (st.cur.type === 'drive' && st._driveErr && !rows.length) main.innerHTML = `<div class="empty">${ic('alert', 34)}<b>Google Drive error</b><p>${esc(st._driveErr)}</p></div>`;
+    st._driveErr = null;
     // empty trash action button
     if (isTrash && rows.length) {
       const btn = el('button', 'btn danger sm', `${ic('trash', 12)} Empty Recycle Bin`);
@@ -3727,15 +4550,60 @@ function ExplorerFactory(body, win, args) {
     }
     bindRows();
     statusEls[0].textContent = `${rows.length} item${rows.length === 1 ? '' : 's'}`;
-    statusEls[1].textContent = st.sel.size ? `${st.sel.size} selected` : (st.cur.type === 'trash' ? 'Deleted files are kept until you empty the bin' : '');
+    statusEls[1].textContent = st.sel.size ? `${st.sel.size} selected` : (st.cur.type === 'trash' ? 'Deleted files are kept until you empty the bin' : (prov && StoreCore.providers[prov].status().detail));
     body.querySelector('[data-a=vgrid]').classList.toggle('on', st.view === 'grid');
     body.querySelector('[data-a=vlist]').classList.toggle('on', st.view === 'list');
     await usageBar();
-    WinMan.setTitle(win, st.cur.type === 'folder' ? (st.cur.id === 'root' ? 'CloudDesk' : (await FS.get(st.cur.id))?.name || 'Explorer') : { recent: 'Recent files', fav: 'Favourites', trash: 'Recycle Bin', storage: 'Storage', search: 'Search' }[st.cur.type]);
+    const titles = { folder: st.cur.id === 'root' ? 'CloudDesk Storage' : (await FS.get(st.cur.id))?.name || 'Explorer', recent: 'Recent files', fav: 'Favourites', trash: 'Recycle Bin', storage: 'Storage', search: 'Search', home: 'Home', device: 'This Device', drive: 'Google Drive', shared: 'Shared Files' };
+    WinMan.setTitle(win, titles[st.cur.type]);
+  }
+
+  function connectHtml(which) {
+    if (which === 'device') return `<div class="empty" style="width:100%">${ic('monitor', 38)}<b>This Device</b>
+      <p>Browse a folder on your real device with your explicit permission (never silently).<br>${StoreCore.device.supported() ? 'Uses the File System Access API — you pick the folder and can revoke access any time.' : 'This browser does not support folder access — files you pick through Upload are staged instead.'}</p>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn primary" data-c="conn">${ic('monitor', 13)} Connect a folder…</button>
+        ${StoreCore.device.pendingPermission() ? `<button class="btn" data-c="grant">Grant access to "${esc(StoreCore.device.rootName)}"</button>` : ''}
+      </div></div>`;
+    if (which === 'drive-setup') return `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Google Drive</b>
+      <p>Connect your Drive with the official API and least-privilege OAuth (drive.file scope).<br>A free Google OAuth Client ID is required once — no secrets are stored in the app.</p>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-c="setup">Set up Google Drive…</button></div></div>`;
+    return `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Google Drive</b>
+      <p>Connect your Drive to browse its files here. Files stay in Drive — nothing is copied to Firebase unless you transfer them.</p>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-c="conn">Connect Google Drive…</button></div></div>`;
+  }
+
+  function renderHome() {
+    const cards = [
+      { t: 'device', icon: 'monitor', name: 'This Device', desc: StoreCore.device.status().detail, on: !!StoreCore.device.mode },
+      { t: 'folder', icon: 'cloud', name: 'CloudDesk Storage', desc: StoreCore.cloud.status().detail, on: true, act: () => nav({ type: 'folder', id: 'root' }) },
+      { t: 'drive', icon: 'globe', name: 'Google Drive', desc: Drive.statusText(), on: !!(Drive.token && Date.now() < Drive.token.expires_at) },
+      { t: 'recent', icon: 'clock', name: 'Recent files', desc: 'What you opened lately', on: true },
+      { t: 'fav', icon: 'star', name: 'Favourites', desc: 'Starred files', on: true },
+      { t: 'trash', icon: 'trash', name: 'Recycle Bin', desc: 'Deleted cloud files', on: true },
+      { t: 'shared', icon: 'user', name: 'Shared Files', desc: 'Files shared with you (sharing is not enabled in this build)', on: false },
+    ];
+    main.innerHTML = `<div class="home-grid">${cards.map(c => `
+      <div class="home-card ${c.on ? 'on' : ''}" data-h="${c.t}">
+        <div class="hi" style="${StoreCore.providers[c.t] ? `background:${StoreCore.providers[c.t].color}` : 'background:linear-gradient(135deg,#94a3b8,#64748b)'}">${ic(c.icon, 22)}</div>
+        <div><b>${c.name}</b><p>${esc(c.desc)}</p></div>
+      </div>`).join('')}
+    </div>
+    <div style="padding:0 6px 8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn sm" data-h-app="storagemgr">${ic('hard-drive', 12)} Storage Manager</button>
+      <button class="btn sm" data-h-app="transfers">${ic('upload', 12)} Transfers</button>
+    </div>`;
+    main.querySelectorAll('.home-card').forEach(card => card.addEventListener('click', () => {
+      const t = card.dataset.h;
+      if (t === 'folder') nav({ type: 'folder', id: 'root' });
+      else nav({ type: t, id: (t === 'device' || t === 'drive') ? 'root' : undefined });
+    }));
+    main.querySelectorAll('[data-h-app]').forEach(b => b.addEventListener('click', () => Apps.open(b.dataset.hApp)));
+    statusEls[0].textContent = ''; statusEls[1].textContent = '';
   }
 
   function emptyHtml() {
-    const msgs = { trash: ['Recycle Bin is empty', 'Deleted files appear here before permanent removal'], recent: ['No recent files', 'Files you open will show up here'], fav: ['No favourites', 'Star a file to pin it here'], search: ['No results', 'Try a different search term'], folder: ['This folder is empty', 'Use Upload or right-click to add files'] };
+    const msgs = { trash: ['Recycle Bin is empty', 'Deleted files appear here before permanent removal'], recent: ['No recent files', 'Files you open will show up here'], fav: ['No favourites', 'Star a file to pin it here'], search: ['No results', 'Try a different search term'], folder: ['This folder is empty', 'Use Upload or right-click to add files'], device: ['Folder is empty', 'This connected device folder has no files'], drive: ['Folder is empty', 'No Drive files in this folder'], shared: ['Nothing shared yet', 'File sharing is not enabled in this free build — nothing is faked here'] };
     const m = msgs[st.cur.type] || msgs.folder;
     return `<div class="empty" style="width:100%">${ic('folder', 38)}<b>${m[0]}</b><p>${m[1]}</p></div>`;
   }
@@ -3768,22 +4636,33 @@ function ExplorerFactory(body, win, args) {
         syncSel();
       });
       row.addEventListener('dblclick', async () => {
-        const f = await FS.get(id);
-        if (!f) return;
-        if (st.cur.type === 'trash') return Properties.file(f);
-        if (f.kind === 'folder') nav({ type: 'folder', id: f.id });
-        else openFile(f);
+        const item = rowItem(id);
+        if (!item) return;
+        if (item.providerId === 'cloud') {
+          const f = await FS.get(id);
+          if (!f) return;
+          if (st.cur.type === 'trash') return Properties.file(f);
+          if (f.kind === 'folder') nav({ type: 'folder', id: f.id });
+          else openFile(f);
+        } else {
+          if (item.kind === 'folder') nav({ type: item.providerId, id: item.id });
+          else StoreCore.providers[item.providerId].preview(item);
+        }
       });
-      row.addEventListener('contextmenu', async e => {
+      row.addEventListener('contextmenu', e => {
         e.preventDefault(); e.stopPropagation();
         st.sel.clear(); st.sel.add(id); syncSel();
-        const f = await FS.get(id);
-        fileMenu(e.clientX, e.clientY, f, () => { render(); });
+        const item = rowItem(id);
+        if (!item) return;
+        if (item.providerId === 'cloud') FS.get(id).then(f => f && fileMenu(e.clientX, e.clientY, f, () => { render(); }));
+        else providerMenu(e.clientX, e.clientY, item, () => { render(); });
       });
       row.addEventListener('dragstart', e => {
         const ids = st.sel.has(id) ? [...st.sel] : [id];
+        const items2 = ids.map(x => rowItem(x)).filter(Boolean);
         e.dataTransfer.setData('text/cd-ids', JSON.stringify(ids));
-        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/cd-items', JSON.stringify(items2.map(i => ({ id: i.id, name: i.name, size: i.size || 0, providerId: i.providerId, kind: i.kind, parentId: i.parentId || null, mime: i.mime || '', ext: i.ext || '', updatedAt: i.updatedAt || Date.now(), isGoogleDoc: !!i.isGoogleDoc }))));
+        e.dataTransfer.effectAllowed = 'copyMove';
       });
       if (row.dataset.folder === '1') {
         row.addEventListener('dragover', e => { e.preventDefault(); row.classList.add('drop-target'); });
@@ -3791,28 +4670,91 @@ function ExplorerFactory(body, win, args) {
         row.addEventListener('drop', async e => {
           e.preventDefault(); e.stopPropagation();
           row.classList.remove('drop-target');
-          const ids = JSON.parse(e.dataTransfer.getData('text/cd-ids') || '[]');
-          for (const fid of ids) { if (fid !== id) try { await FS.move(fid, id); } catch (er) { Notify.toast('Move failed', esc(er.message), 'alert'); } }
-          if (ids.length) { render(); DesktopUI.render(); }
-          if (e.dataTransfer.files && e.dataTransfer.files.length) {
-            for (const fl of e.dataTransfer.files) { try { await FS.addFile(id, fl.name, fl); } catch (er) { Notify.toast('Upload failed', esc(er.message), 'alert'); } }
-            render();
-          }
+          const dropped = await dropInto(e, st.cur.type === 'folder' ? id : st.cur.id, providerOf(), rowItem(id));
+          if (dropped) { render(); DesktopUI.render(); }
         });
       }
     });
-    // external file drops
-    main.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+    // external file drops (route to the current location's provider)
+    main.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('text/cd-items')) e.preventDefault(); });
     main.addEventListener('drop', async e => {
-      if (!e.dataTransfer.files || !e.dataTransfer.files.length || st.cur.type !== 'folder') return;
+      if (st.cur.type !== 'folder' && st.cur.type !== 'device' && st.cur.type !== 'drive') return;
+      if (e.target.closest('[data-id]')) return; // folder rows handle their own drops
       e.preventDefault();
-      let n = 0;
-      for (const fl of e.dataTransfer.files) {
-        try { await FS.addFile(st.cur.id, fl.name, fl); n++; } catch (er) { Notify.toast('Upload failed', esc(er.message), 'alert'); }
-      }
-      if (n) Notify.toast('Upload complete', `${n} file${n > 1 ? 's' : ''} uploaded.`, 'upload');
-      render();
+      const dropped = await dropInto(e, st.cur.type === 'folder' ? (st.cur.id === 'root' ? 'root' : st.cur.id) : (st.cur.id || 'root'), providerOf(), null);
+      if (dropped) render();
     });
+  }
+
+  // snapshot of the currently rendered rows (provider-aware)
+  let _rows = [];
+  function rowItem(id) { return _rows.find(x => x.id === id); }
+
+  /* unify drops: OS files, internal cloud moves, cross-provider transfers */
+  async function dropInto(e, targetDirId, targetProvider, folderItem) {
+    let acted = false;
+    // 1) real OS files dropped from outside the app
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      for (const fl of e.dataTransfer.files) {
+        try {
+          if (targetProvider === 'cloud') await FS.addFile(targetDirId === 'root' ? 'root' : targetDirId, fl.name, fl);
+          else if (targetProvider === 'device') await StoreCore.device.putBlob(targetDirId || 'root', fl.name, fl);
+          else if (targetProvider === 'drive') { if (!Drive.token) { Notify.toast('Google Drive', 'Connect Drive first.', 'alert'); continue; } await Drive.putBlob(targetDirId === 'root' ? 'root' : targetDirId, fl.name, fl); }
+          acted = true;
+        } catch (er) { Notify.toast('Upload failed', esc(er.message), 'alert'); }
+      }
+      if (acted) Notify.toast('Upload complete', `Files added to ${targetProvider === 'cloud' ? 'CloudDesk Storage' : targetProvider === 'device' ? 'This Device' : 'Google Drive'}.`, 'upload');
+      return acted;
+    }
+    // 2) items dragged from CloudDesk rows (same or cross provider)
+    const raw = e.dataTransfer.getData('text/cd-items');
+    if (!raw) return false;
+    const items = JSON.parse(raw);
+    for (const item of items) {
+      if (item.providerId === 'cloud' && targetProvider === 'cloud' && folderItem) {
+        try { await FS.move(item.id, folderItem.id); acted = true; } catch (er) { Notify.toast('Move failed', esc(er.message), 'alert'); }
+      } else if (item.providerId !== targetProvider || (folderItem && item.parentId !== folderItem.id)) {
+        if (item.providerId === targetProvider && folderItem && item.parentId === folderItem.id) continue;
+        StoreCore.sendTo(item, item.providerId, targetProvider, targetDirId, (StoreCore.providers[targetProvider] || {}).name);
+        acted = true;
+      }
+    }
+    return acted;
+  }
+
+  /* context menu for device/drive rows */
+  function providerMenu(x, y, item, onDone) {
+    const prov = StoreCore.providers[item.providerId];
+    const sendToItems = [
+      item.providerId !== 'cloud' ? { icon: 'cloud', label: 'CloudDesk Storage (Documents)', onClick: async () => { const r = await FS.ensureRoots(); StoreCore.sendTo(item, item.providerId, 'cloud', r.Documents, 'CloudDesk Storage'); } } : null,
+      item.providerId !== 'drive' && Drive.configured() ? { icon: 'globe', label: 'Google Drive (My Drive)', onClick: () => StoreCore.sendTo(item, item.providerId, 'drive', 'root', 'Google Drive') } : null,
+      item.providerId !== 'device' ? { icon: 'monitor', label: StoreCore.device.mode ? 'This Device (connected folder)' : 'This Device (connect first)', disabled: !StoreCore.device.mode, onClick: () => StoreCore.sendTo(item, item.providerId, 'device', 'root', 'This Device') } : null,
+    ].filter(Boolean);
+    Ctx.menu(x, y, [
+      ...(item.kind === 'file' ? [{ icon: 'eye', label: 'Preview', onClick: () => prov.preview(item) }] : []),
+      { icon: 'download', label: 'Download to device', onClick: async () => {
+        try { const blob = await prov.getBlob(item, () => {}); downloadBlob(blob, item.name); } catch (e) { Notify.toast('Download failed', esc(e.message), 'alert'); }
+      } },
+      { icon: 'share', label: 'Send a copy to', children: sendToItems },
+      { sep: true },
+      ...(item.providerId === 'drive' && item.isGoogleDoc ? [{ icon: 'external', label: 'Open in Google (new tab)', onClick: () => window.open('https://docs.google.com/document/d/' + item.id + '/edit', '_blank') }] : []),
+      ...(prov.cap.rename ? [{ icon: 'edit', label: 'Rename', onClick: async () => {
+        const v = await Modal.prompt('Rename', 'New name:', item.name);
+        if (v && v !== item.name) { try { await prov.rename(item, v); onDone && onDone(); } catch (e) { Notify.toast('Rename failed', esc(e.message), 'alert'); } }
+      } }] : []),
+      { icon: 'trash', label: 'Delete', onClick: async () => {
+        if (!(await Modal.confirm('Delete', `Delete "${esc(item.name)}"${item.providerId === 'drive' ? ' (moves to Drive trash)' : item.providerId === 'cloud' ? '' : ' permanently from your device'}?`, true))) return;
+        try { await prov.remove(item); onDone && onDone(); Notify.toast('Deleted', esc(item.name), 'trash'); } catch (e) { Notify.toast('Delete failed', esc(e.message), 'alert'); }
+      } },
+      { icon: 'info', label: 'Properties', onClick: () => Modal.open({
+          title: item.name + ' — properties', body: `
+            <div class="kv"><span>Location</span><b>${esc(prov.name)}</b></div>
+            <div class="kv"><span>Type</span><b>${item.kind === 'folder' ? 'Folder' : (item.ext ? '.' + item.ext.toUpperCase() + ' file' : 'File')}${item.isGoogleDoc ? ' (Google Docs file)' : ''}</b></div>
+            <div class="kv"><span>Size</span><b>${item.kind === 'folder' ? '—' : fmtBytes(item.size || 0)}</b></div>
+            <div class="kv"><span>Modified</span><b>${fmtDate(item.updatedAt)}</b></div>
+            <div class="kv"><span>ID</span><b style="font-size:11px;word-break:break-all">${esc(item.id)}</b></div>` }),
+      },
+    ]);
   }
   function syncSel() {
     main.querySelectorAll('[data-id]').forEach(row => row.classList.toggle('sel', st.sel.has(row.dataset.id)));
@@ -3879,16 +4821,40 @@ function ExplorerFactory(body, win, args) {
     nav({ type: 'folder', id: f?.parentId || 'root' });
   });
   body.querySelector('[data-a=newdir]').addEventListener('click', async () => {
+    if (st.cur.type === 'device' || st.cur.type === 'drive') {
+      const prov = StoreCore.providers[st.cur.type];
+      const v = await Modal.prompt('New folder', `Folder name in ${prov.name}:`, 'New folder');
+      if (v) { try { await prov.mkdir(st.cur.id === 'root' ? 'root' : st.cur.id, v); render(); } catch (e) { Notify.toast('New folder', esc(e.message), 'alert'); } }
+      return;
+    }
     if (st.cur.type !== 'folder') { Notify.toast('New folder', 'Navigate to a folder first.', 'info'); return; }
     const f = await FS.mkdir(st.cur.id === 'root' ? 'root' : st.cur.id);
     render(); if (st.cur.id === (await roots.p).Desktop) DesktopUI.render();
     setTimeout(() => inlineRename(f.id, f.name), 60);
   });
   body.querySelector('[data-a=upload]').addEventListener('click', () => {
+    if (st.cur.type === 'device' || st.cur.type === 'drive') { uploadToProvider(st.cur.type, st.cur.id === 'root' ? 'root' : st.cur.id); return; }
     if (st.cur.type !== 'folder') { Notify.toast('Upload', 'Navigate to a folder first.', 'info'); return; }
     Expl.uploadTo(st.cur.id === 'root' ? 'root' : st.cur.id);
     setTimeout(render, 600);
   });
+  function uploadToProvider(provId, dirId) {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.multiple = true;
+    inp.addEventListener('change', async () => {
+      let n = 0;
+      for (const fl of inp.files) {
+        try {
+          if (provId === 'device') await StoreCore.device.putBlob(dirId, fl.name, fl);
+          else if (provId === 'drive') { if (!Drive.token) { Notify.toast('Google Drive', 'Connect Drive first.', 'alert'); break; } await Drive.putBlob(dirId === 'root' ? 'root' : dirId, fl.name, fl); }
+          n++;
+        } catch (e) { Notify.toast('Upload failed', esc(e.message), 'alert'); }
+      }
+      if (n) Notify.toast('Upload complete', `${n} file(s) uploaded to ${provId === 'device' ? 'This Device' : 'Google Drive'}.`, 'upload');
+      render();
+    });
+    inp.click();
+  }
   body.querySelector('[data-a=vgrid]').addEventListener('click', () => { st.view = 'grid'; render(); });
   body.querySelector('[data-a=vlist]').addEventListener('click', () => { st.view = 'list'; render(); });
   body.querySelector('[data-a=sort]').addEventListener('click', e => {
@@ -3910,8 +4876,7 @@ function ExplorerFactory(body, win, args) {
   }, 250));
   body.querySelectorAll('.side-row[data-nav]').forEach(s => s.addEventListener('click', () => {
     const t = s.dataset.nav;
-    if (t === 'home') nav({ type: 'folder', id: 'root' });
-    else nav({ type: t });
+    nav({ type: t, id: (t === 'device' || t === 'drive') ? 'root' : undefined });
   }));
   // sidebar toggle (mobile)
   const side = body.querySelector('[data-a=side]');
@@ -3946,13 +4911,30 @@ function ExplorerFactory(body, win, args) {
         { icon: 'paste', label: 'Paste', disabled: !Expl.clipboard.ids.length, onClick: () => { Expl.pasteTo(st.cur.id === 'root' ? 'root' : st.cur.id); setTimeout(render, 300); } },
         { icon: 'refresh', label: 'Refresh', onClick: render },
       ]);
+    } else if (st.cur.type === 'device' || st.cur.type === 'drive') {
+      const t = st.cur.type, prov = StoreCore.providers[t];
+      Ctx.menu(e.clientX, e.clientY, [
+        { icon: 'folder-plus', label: 'New folder', onClick: async () => {
+            const v = await Modal.prompt('New folder', `Folder name in ${prov.name}:`, 'New folder');
+            if (v) { try { await prov.mkdir(st.cur.id === 'root' ? 'root' : st.cur.id, v); render(); } catch (er) { Notify.toast('New folder', esc(er.message), 'alert'); } }
+          } },
+        { icon: 'upload', label: 'Upload files', onClick: () => uploadToProvider(t, st.cur.id === 'root' ? 'root' : st.cur.id) },
+        { sep: true },
+        { icon: 'refresh', label: 'Refresh', onClick: render },
+        ...(t === 'device' ? [{ icon: 'x', label: 'Disconnect This Device', onClick: () => StoreCore.device.disconnect() }] : [{ icon: 'x', label: 'Disconnect Drive', onClick: () => StoreCore.drive.disconnect() }]),
+      ]);
     }
   });
 
   main.addEventListener('keydown', async e => {
     if (e.key === 'Delete' && st.sel.size) {
       if (st.cur.type === 'trash') { if (await Modal.confirm('Delete permanently', `Permanently delete ${st.sel.size} item(s)?`, true)) { for (const id of st.sel) await FS.purge(id); render(); DesktopUI.render(); } }
-      else { for (const id of st.sel) await FS.trash(id); Notify.toast('Moved to Recycle Bin', `${st.sel.size} item(s)`, 'trash'); render(); DesktopUI.render(); }
+      else if (st.cur.type === 'folder' || st.cur.type === 'recent' || st.cur.type === 'fav' || st.cur.type === 'search') { for (const id of st.sel) await FS.trash(id); Notify.toast('Moved to Recycle Bin', `${st.sel.size} item(s)`, 'trash'); render(); DesktopUI.render(); }
+      else if (st.cur.type === 'device' || st.cur.type === 'drive') {
+        if (!(await Modal.confirm('Delete', `Delete ${st.sel.size} item(s) from ${st.cur.type === 'device' ? 'your device (permanent!)' : 'Google Drive (moves to Drive trash)'}?`, true))) return;
+        for (const id of st.sel) { const item = rowItem(id); if (item) { try { await StoreCore.providers[item.providerId].remove(item); } catch (er) { Notify.toast('Delete failed', esc(er.message), 'alert'); } } }
+        render();
+      }
     }
     if (e.key === 'F2' && st.sel.size === 1) { const id = [...st.sel][0]; const f = await FS.get(id); inlineRename(id, f.name); }
     if (e.key === 'Backspace') body.querySelector('[data-a=up]').click();
@@ -3967,10 +4949,26 @@ function ExplorerFactory(body, win, args) {
   });
   main.focus();
 
-  // keep in sync with external changes (uploads, saves from editors)
+  // keep in sync with external changes (uploads, saves from editors, provider events)
   const onFsChange = () => { render(); };
   document.addEventListener('cd-fs-changed', onFsChange);
-  win.onClose = () => document.removeEventListener('cd-fs-changed', onFsChange);
+  document.addEventListener('cd-store-changed', onFsChange);
+  document.addEventListener('cd-drive-changed', onFsChange);
+  // connect/setup buttons inside empty-state panels (delegated — survives re-renders)
+  main.addEventListener('click', e => {
+    const b = e.target.closest('[data-c]');
+    if (!b) return;
+    const a = b.dataset.c;
+    if (a === 'conn' && st.cur.type === 'device') StoreCore.device.connect().then(ok => { render(); });
+    else if (a === 'conn' && st.cur.type === 'drive') StoreCore.drive.connect().then(ok => { render(); });
+    else if (a === 'grant') StoreCore.device.requestPendingPermission().then(ok => { if (ok) render(); });
+    else if (a === 'setup') Drive.setupModal();
+  });
+  win.onClose = () => {
+    document.removeEventListener('cd-fs-changed', onFsChange);
+    document.removeEventListener('cd-store-changed', onFsChange);
+    document.removeEventListener('cd-drive-changed', onFsChange);
+  };
 }
 /* ==================================================================
    CloudDesk — built-in apps: Explorer, Notepad, Calculator, Photos,
@@ -4608,7 +5606,9 @@ const DocIO = {
         if (fmt.i) p.push('<w:i/>');
         if (fmt.u) p.push('<w:u w:val="single"/>');
         if (fmt.s) p.push('<w:strike/>');
+        if (fmt.face) p.push(`<w:rFonts w:ascii="${xesc(fmt.face)}" w:hAnsi="${xesc(fmt.face)}"/>`);
         if (fmt.color) p.push(`<w:color w:val="${fmt.color}"/>`);
+        if (fmt.hl) p.push(`<w:shd w:val="clear" w:color="auto" w:fill="${fmt.hl}"/>`);
         if (fmt.size) p.push(`<w:sz w:val="${fmt.size}"/>`);
         out += `<w:r>${p.length ? '<w:rPr>' + p.join('') + '</w:rPr>' : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
       } else if (ch.nodeType === 1) {
@@ -4619,10 +5619,13 @@ const DocIO = {
         if (tag === 'I' || tag === 'EM') nf.i = true;
         if (tag === 'U') nf.u = true;
         if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') nf.s = true;
-        if (tag === 'SPAN' || tag === 'FONT' || tag === 'A') {
+        if (tag === 'SPAN' || tag === 'FONT' || tag === 'A' || tag === 'MARK') {
           const st = ch.getAttribute('style') || '';
           const cm = st.match(/color:\s*([^;]+)/i); if (cm) nf.color = cm[1].trim().replace('#', '').toUpperCase();
           const fs = st.match(/font-size:\s*(\d+(?:\.\d+)?)px/i); if (fs) nf.size = Math.round(parseFloat(fs[1]) * 2);
+          const bm = st.match(/background(?:-color)?:\s*([^;]+)/i); if (bm) nf.hl = bm[1].trim().replace('#', '').toUpperCase();
+          const face = ch.getAttribute && (ch.getAttribute('face') || (st.match(/font-family:\s*([^;]+)/i) || [])[1]);
+          if (face) nf.face = face.trim().split(',')[0].replace(/["']/g, '');
           if (tag === 'A') { nf.color = nf.color || '2F6FEB'; nf.u = true; }
         }
         out += this.runsFrom(ch, nf);
@@ -4673,6 +5676,29 @@ const DocIO = {
     return xml + '</w:tbl>';
   },
   async exportDocx(rootEl) {
+    // images are embedded as real media parts (universally readable in Word/Docs)
+    const media = []; const imgRels = [];
+    const dataUrlToEntry = (src, idx) => {
+      const m = src.match(/^data:([^;]+);base64,(.*)$/);
+      if (!m) return null;
+      const mime = m[1], bytes = dataURLToBytes(src);
+      const ext = mime.includes('jpeg') ? 'jpeg' : mime.includes('gif') ? 'gif' : mime.includes('webp') ? 'png' : mime.split('/')[1] || 'png';
+      return { name: `word/media/image${idx}.${ext}`, bytes, mime, ext };
+    };
+    const imgXml = async node => {
+      const src = node.getAttribute('src') || '';
+      const entry = dataUrlToEntry(src, media.length + 1);
+      if (!entry) return '<w:p/>';
+      media.push(entry);
+      const rid = 'rIdImg' + media.length;
+      let w = 480, h = 320;
+      try { const bmp = await createImageBitmap(new Blob([entry.bytes], { type: entry.mime })); w = bmp.width; h = bmp.height; } catch (e) { /* keep defaults */ }
+      const maxW = 600;
+      if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+      const cx = Math.round(w * 9525), cy = Math.round(h * 9525);
+      imgRels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${media.length}.${entry.ext}"/>`);
+      return `<w:p><w:jc w:val="center"/><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${media.length}" name="Image ${media.length}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${media.length}" name="Image ${media.length}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    };
     let body = '';
     for (const node of rootEl.childNodes) {
       if (node.nodeType === 3) { if (node.nodeValue.trim()) body += `<w:p><w:r><w:t xml:space="preserve">${xesc(node.nodeValue)}</w:t></w:r></w:p>`; continue; }
@@ -4680,18 +5706,22 @@ const DocIO = {
       const tag = node.tagName;
       if (tag === 'TABLE') body += this.tableXml(node);
       else if (['UL', 'OL'].includes(tag)) { for (const li of node.children) body += this.paraXml(li); }
-      else if (tag === 'IMG') { /* images are not exported (documented limitation) */ }
+      else if (tag === 'IMG') body += await imgXml(node);
+      else if (tag === 'HR') body += '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:color="B9C2CF"/></w:pBdr></w:pPr></w:p>';
       else body += this.paraXml(node);
     }
     const doc = XML_HDR +
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>' + body +
       '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/></w:sectPr>' +
       '</w:body></w:document>';
-    return Zip.create([
-      { name: '[Content_Types].xml', data: new TextEncoder().encode(this.CT) },
+    const entries = [
+      { name: '[Content_Types].xml', data: new TextEncoder().encode(this.CT.replace('</Types>', '<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/></Types>')) },
       { name: '_rels/.rels', data: new TextEncoder().encode(this.RELS) },
       { name: 'word/document.xml', data: new TextEncoder().encode(doc) },
-    ]);
+      { name: 'word/_rels/document.xml.rels', data: new TextEncoder().encode(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + imgRels.join('') + '</Relationships>') },
+      ...media.map(m2 => ({ name: m2.name, data: m2.bytes })),
+    ];
+    return Zip.create(entries);
   },
   async importDocx(blob) {
     const entries = await Zip.extract(blob);
@@ -4796,7 +5826,32 @@ const SheetIO = {
     }).join(',')).join('\r\n');
   },
   async exportXlsx(cells, sheetName = 'Sheet1') {
-    // cells: { 'A1': {v} | {f} } -> use computed values
+    // cells: { 'A1': {v, st:{b,i,color,bg,al}} } -> computed values + basic formatting
+    // dynamic style registry → styles.xml (fonts, fills, alignment)
+    const styleKeys = [];
+    const styleIdx = new Map();
+    const keyOf = st => st ? ['b', 'i', 'color', 'bg', 'al'].map(k => st[k] || '').join('|') : '';
+    for (const cell of Object.values(cells)) {
+      const k = keyOf(cell.st);
+      if (cell.st && k && !styleIdx.has(k)) { styleIdx.set(k, styleKeys.length); styleKeys.push(cell.st); }
+    }
+    const fonts = ['<font><sz val="11"/><name val="Calibri"/></font>'];
+    const fills = ['<patternFill patternType="none"/>', '<patternFill patternType="gray125"/>'];
+    const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+    const styleOf = st => {
+      let fontId = 0, fillId = 0, al = '';
+      if (st) {
+        const b = st.b ? '<b/>' : '', i2 = st.i ? '<i/>' : '';
+        const col = st.color ? `<color rgb="FF${String(st.color).replace('#', '').toUpperCase()}"/>` : '';
+        fontId = fonts.length;
+        fonts.push(`<font>${b}${i2}${col}<sz val="11"/><name val="Calibri"/></font>`);
+        if (st.bg) { fillId = fills.length; fills.push(`<patternFill patternType="solid"><fgColor rgb="FF${String(st.bg).replace('#', '').toUpperCase()}"/><bgColor indexed="64"/></patternFill>`); }
+        if (st.al) al = `<alignment horizontal="${st.al === 'c' ? 'center' : st.al === 'r' ? 'right' : 'left'}"/>`;
+      }
+      xfs.push(`<xf numFmtId="0" fontId="${fontId}" fillId="${fillId}" borderId="0" xfId="0"${st && (st.b || st.i || st.color) ? ' applyFont="1"' : ''}${st && st.bg ? ' applyFill="1"' : ''}${al ? ' applyAlignment="1"' : ''}>${al}</xf>`);
+      return xfs.length - 1;
+    };
+    const stIdx = styleKeys.map(st => styleOf(st));
     const byRow = {};
     for (const [ref, cell] of Object.entries(cells)) {
       const m = ref.match(/^([A-Z]+)([0-9]+)$/);
@@ -4807,23 +5862,28 @@ const SheetIO = {
     const rowsXml = Object.entries(byRow).sort((a, b) => a[0] - b[0]).map(([r, list]) => {
       const cs = list.sort((a, b) => a.col - b.col).map(({ ref, cell }) => {
         const val = cell.v;
+        const k = keyOf(cell.st);
+        const sAttr = cell.st && k && styleIdx.has(k) ? ` s="${styleIdx.get(k) + 1}"` : '';
         if (val === '' || val === undefined || val === null) return '';
-        if (typeof val === 'number' && isFinite(val)) return `<c r="${ref}"><v>${val}</v></c>`;
-        return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xesc(String(val))}</t></is></c>`;
+        if (typeof val === 'number' && isFinite(val)) return `<c r="${ref}"${sAttr}><v>${val}</v></c>`;
+        return `<c r="${ref}" t="inlineStr"${sAttr}><is><t xml:space="preserve">${xesc(String(val))}</t></is></c>`;
       }).join('');
       return `<row r="${r}">${cs}</row>`;
     }).join('');
     const sheet = XML_HDR + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rowsXml}</sheetData></worksheet>`;
     const wb = XML_HDR + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xesc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
     const wbRels = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
-    const ct = XML_HDR + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
+    const styles = XML_HDR + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs></styleSheet>`;
+    const ct = XML_HDR + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
     const rels = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    const wbRels2 = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
     return Zip.create([
       { name: '[Content_Types].xml', data: new TextEncoder().encode(ct) },
       { name: '_rels/.rels', data: new TextEncoder().encode(rels) },
       { name: 'xl/workbook.xml', data: new TextEncoder().encode(wb) },
-      { name: 'xl/_rels/workbook.xml.rels', data: new TextEncoder().encode(wbRels) },
+      { name: 'xl/_rels/workbook.xml.rels', data: new TextEncoder().encode(wbRels2) },
       { name: 'xl/worksheets/sheet1.xml', data: new TextEncoder().encode(sheet) },
+      { name: 'xl/styles.xml', data: new TextEncoder().encode(styles) },
     ]);
   },
   async importXlsx(blob) {
@@ -4833,6 +5893,34 @@ const SheetIO = {
     if (ss) {
       const xml = new DOMParser().parseFromString(new TextDecoder().decode(ss.bytes), 'application/xml');
       for (const si of xml.getElementsByTagName('si')) shared.push(si.textContent);
+    }
+    // styles for basic formatting (bold / colour / fill)
+    const styleList = [];
+    const stylesEntry = entries.find(e => e.name === 'xl/styles.xml');
+    if (stylesEntry) {
+      const sx = new DOMParser().parseFromString(new TextDecoder().decode(stylesEntry.bytes), 'application/xml');
+      const fonts = [...sx.getElementsByTagName('font')];
+      const fills = [...sx.getElementsByTagName('fill')];
+      for (const xf of sx.getElementsByTagName('cellXfs')[0]?.getElementsByTagName('xf') || sx.getElementsByTagName('xf')) {
+        const st = {};
+        const fId = parseInt(xf.getAttribute('fontId') || '0');
+        const font = fonts[fId];
+        if (font) {
+          if ([...font.getElementsByTagName('b')].length) st.b = true;
+          if ([...font.getElementsByTagName('i')].length) st.i = true;
+          const c = font.getElementsByTagName('color')[0];
+          if (c && c.getAttribute('rgb')) st.color = '#' + c.getAttribute('rgb').replace(/^FF/i, '').toUpperCase();
+        }
+        const fillId = parseInt(xf.getAttribute('fillId') || '0');
+        const fill = fills[fillId];
+        if (fill) {
+          const fg = fill.getElementsByTagName('fgColor')[0];
+          if (fg && fg.getAttribute('rgb')) st.bg = '#' + fg.getAttribute('rgb').replace(/^FF/i, '').toUpperCase();
+        }
+        const al = xf.getElementsByTagName('alignment')[0];
+        if (al) { const h = al.getAttribute('horizontal'); if (h === 'center') st.al = 'c'; else if (h === 'right') st.al = 'r'; }
+        styleList.push(st);
+      }
     }
     const wbXml = entries.find(e => e.name === 'xl/workbook.xml');
     let sheetTarget = 'xl/worksheets/sheet1.xml';
@@ -4864,7 +5952,8 @@ const SheetIO = {
         else if (t === 'inlineStr' && isEl) val = isEl.textContent;
         else if (t === 'str' && vEl) val = vEl.textContent;
         else if (vEl) { const n = parseFloat(vEl.textContent); val = isNaN(n) ? vEl.textContent : n; }
-        cells[ref] = { v: val };
+        const st = styleList[parseInt(c.getAttribute('s') || '0')] || null;
+        cells[ref] = { v: val, ...(st && Object.keys(st).length ? { st } : {}) };
       }
     }
     return cells;
@@ -4905,7 +5994,8 @@ const SlideIO = {
         }
       }
       const bg = sl.bg ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${sl.bg.replace('#', '').toUpperCase()}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
-      const slide = XML_HDR + `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapesXml.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+      const trans = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', reveal: '<p:reveal thruBlk="0" dir="horz"/>' }[sl.trans || 'none'] || '';
+      const slide = XML_HDR + `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapesXml.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans ? `<p:transition spd="med">${trans}</p:transition>` : ''}</p:sld>`;
       entries.push({ name: `ppt/slides/slide${si + 1}.xml`, data: enc(slide) });
       entries.push({ name: `ppt/slides/_rels/slide${si + 1}.xml.rels`, data: enc(XML_HDR + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`) });
       slideRels.push(`<Relationship Id="rId${si + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${si + 1}.xml"/>`);
@@ -4971,11 +6061,16 @@ const SlideIO = {
         const relXml = new DOMParser().parseFromString(new TextDecoder().decode(relEntry.bytes), 'application/xml');
         for (const r of relXml.getElementsByTagName('Relationship')) relMap[r.getAttribute('Id')] = r.getAttribute('Target');
       }
-      const sl = { bg: null, boxes: [] };
+      const sl = { bg: null, boxes: [], trans: 'none' };
       const bgPr = xml.getElementsByTagName('p:bgPr')[0] || xml.getElementsByTagName('bgPr')[0];
       if (bgPr) {
         const c = bgPr.getElementsByTagName('a:srgbClr')[0] || bgPr.getElementsByTagName('srgbClr')[0];
         if (c) sl.bg = '#' + c.getAttribute('val');
+      }
+      const tr = xml.getElementsByTagName('p:transition')[0] || xml.getElementsByTagName('transition')[0];
+      if (tr) {
+        const kind = [...tr.children].find(ch => ['fade', 'push', 'wipe', 'zoom', 'reveal'].includes(ch.localName));
+        if (kind) sl.trans = kind.localName;
       }
       let bid = 0;
       for (const sp of [...xml.getElementsByTagName('p:sp'), ...xml.getElementsByTagName('sp')]) {
@@ -5149,10 +6244,16 @@ Apps.register({
           <button class="ibtn" data-c="insertOrderedList" title="Numbered list">${ic('sort', 14)}</button>
           <button class="ibtn" data-a="al" title="Align left">${ic('list', 14)}</button>
           <button class="ibtn" data-a="ac" title="Center">${ic('list', 14)}</button>
+          <button class="ibtn" data-a="ar" title="Align right">≡→</button>
+          <button class="ibtn" data-a="aj" title="Justify">≡≡</button>
+          <input type="color" value="#1b2733" data-a="tcolor" title="Text colour" style="width:26px;height:26px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <input type="color" value="#fff3a3" data-a="hcolor" title="Highlight" style="width:26px;height:26px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <button class="ibtn" data-a="clearfmt" title="Clear formatting">⌫ᴀ</button>
           <span style="width:1px;height:20px;background:var(--stroke)"></span>
           <button class="ibtn" data-a="tbl" title="Insert table">${ic('table', 14)}</button>
           <button class="ibtn" data-a="img" title="Insert image">${ic('image', 14)}</button>
           <button class="ibtn" data-a="link" title="Insert link">${ic('link', 14)}</button>
+          <button class="ibtn" data-a="hr" title="Horizontal line">—</button>
           <span style="flex:1"></span>
           <span class="badge" data-a="status">New document</span>
         </div>
@@ -5167,6 +6268,12 @@ Apps.register({
     body.querySelector('[data-a=block]').addEventListener('change', e => e.target.value && fmt('formatBlock', '<' + e.target.value + '>'));
     body.querySelector('[data-a=al]').addEventListener('click', () => fmt('justifyLeft'));
     body.querySelector('[data-a=ac]').addEventListener('click', () => fmt('justifyCenter'));
+    body.querySelector('[data-a=ar]').addEventListener('click', () => fmt('justifyRight'));
+    body.querySelector('[data-a=aj]').addEventListener('click', () => fmt('justifyFull'));
+    body.querySelector('[data-a=tcolor]').addEventListener('input', e => fmt('foreColor', e.target.value));
+    body.querySelector('[data-a=hcolor]').addEventListener('input', e => fmt('hiliteColor', e.target.value));
+    body.querySelector('[data-a=clearfmt]').addEventListener('click', () => fmt('removeFormat'));
+    body.querySelector('[data-a=hr]').addEventListener('click', () => fmt('insertHorizontalRule'));
     body.querySelector('[data-a=tbl]').addEventListener('click', async () => {
       const v = await Modal.prompt('Insert table', 'Rows x columns (e.g. 3x4):', '3x4');
       if (!v) return;
@@ -5273,6 +6380,13 @@ Apps.register({
           <button class="btn sm" data-a="xlsx">${ic('download', 13)} XLSX</button>
           <button class="btn sm" data-a="csv">${ic('download', 13)} CSV</button>
           <button class="btn sm" data-a="import">${ic('upload', 13)} Import</button>
+          <span style="width:1px;height:20px;background:var(--stroke)"></span>
+          <button class="ibtn" data-a="sb" title="Bold selected cell">B</button>
+          <button class="ibtn" data-a="si" title="Italic selected cell"><i>I</i></button>
+          <input type="color" value="#1b2733" data-a="scolor" title="Text colour" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <input type="color" value="#fff3a3" data-a="sbg" title="Cell background" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
+          <button class="ibtn" data-a="sal" title="Centre selected cell">≡</button>
+          <button class="ibtn" data-a="sclear" title="Clear style">⌫</button>
           <span style="flex:1"></span>
           <input class="input" data-a="fbar" placeholder="Value or =SUM(A1:A10)" style="width:min(320px,40%);padding:5px 10px;font-size:12.5px" spellcheck="false">
           <span class="badge" data-a="ref">A1</span>
@@ -5340,9 +6454,18 @@ Apps.register({
               MIN: () => nums.length ? Math.min(...nums) : 0,
               MAX: () => nums.length ? Math.max(...nums) : 0,
               COUNT: () => nums.length,
+              COUNTA: () => flat.filter(v => v !== '' && v !== null && v !== undefined).length,
+              PRODUCT: () => nums.reduce((a, b) => a * b, 1),
+              MEDIAN: () => { const s = nums.slice().sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; },
               ABS: () => Math.abs(nums[0] || 0),
-              ROUND: () => Math.round(nums[0] || 0),
+              ROUND: () => { const d = nums[1] != null ? nums[1] : 0; const f = Math.pow(10, d); return Math.round((nums[0] || 0) * f) / f; },
+              POWER: () => Math.pow(nums[0] || 0, nums[1] || 0),
               SQRT: () => Math.sqrt(nums[0] || 0),
+              FLOOR: () => Math.floor(nums[0] || 0),
+              CEILING: () => Math.ceil(nums[0] || 0),
+              LEN: () => String(flat[0] ?? '').length,
+              CONCAT: () => flat.map(v => String(v ?? '')).join(''),
+              CONCATENATE: () => flat.map(v => String(v ?? '')).join(''),
             };
             if (!fns[name]) throw new Error('#NAME?');
             return fns[name]();
@@ -5375,6 +6498,16 @@ Apps.register({
       return typeof v === 'number' ? v : (typeof v === 'string' && v !== '' && !isNaN(parseFloat(v)) ? parseFloat(v) : v);
     }
 
+    function cellStyle(st) {
+      if (!st) return '';
+      let s = '';
+      if (st.b) s += 'font-weight:700;';
+      if (st.i) s += 'font-style:italic;';
+      if (st.color) s += `color:${st.color};`;
+      if (st.bg) s += `background:${st.bg};`;
+      if (st.al) s += `text-align:${st.al === 'c' ? 'center' : st.al === 'r' ? 'right' : 'left'};`;
+      return s;
+    }
     /* ---- grid render ---- */
     function render() {
       let html = '<tr><th class="hcol"></th>' + Array.from({ length: COLS }, (_, c) => `<th>${colLetter(c)}</th>`).join('') + '</tr>';
@@ -5384,7 +6517,8 @@ Apps.register({
           const ref = colLetter(c) + r;
           const cell = cells[ref];
           const isCalc = cell && cell.f;
-          html += `<td data-ref="${ref}" class="${sel.r === r && sel.c === c ? 'sel' : ''}${isCalc ? ' calc' : ''}"><span>${esc(display(ref))}</span></td>`;
+          const stl = cellStyle(cell && cell.st);
+          html += `<td data-ref="${ref}" class="${sel.r === r && sel.c === c ? 'sel' : ''}${isCalc ? ' calc' : ''}"${stl ? ` style="${stl}"` : ''}><span>${esc(display(ref))}</span></td>`;
         }
         html += '</tr>';
       }
@@ -5395,6 +6529,22 @@ Apps.register({
       });
       updateStatus();
     }
+    function styleSelected(mut) {
+      const ref = colLetter(sel.c) + sel.r;
+      const cell = cells[ref] || {};
+      cell.st = cell.st || {};
+      mut(cell.st);
+      if (!Object.keys(cell.st).length) delete cell.st;
+      if (cell.v === undefined && cell.f === undefined && !cell.st) delete cells[ref];
+      else cells[ref] = cell;
+      dirty = true; render(); selectRef(ref);
+    }
+    body.querySelector('[data-a=sb]').addEventListener('click', () => styleSelected(st => { st.b = !st.b; }));
+    body.querySelector('[data-a=si]').addEventListener('click', () => styleSelected(st => { st.i = !st.i; }));
+    body.querySelector('[data-a=scolor]').addEventListener('input', e => styleSelected(st => { st.color = e.target.value; }));
+    body.querySelector('[data-a=sbg]').addEventListener('input', e => styleSelected(st => { st.bg = e.target.value; }));
+    body.querySelector('[data-a=sal]').addEventListener('click', () => styleSelected(st => { st.al = st.al === 'c' ? '' : 'c'; }));
+    body.querySelector('[data-a=sclear]').addEventListener('click', () => styleSelected(st => { for (const k of Object.keys(st)) delete st[k]; }));
     function selectRef(ref) {
       sel = { r: parseInt(ref.match(/\d+/)[0]), c: colNum(ref.match(/^[A-Z]+/)[0]) };
       tbl.querySelectorAll('td.sel').forEach(td => td.classList.remove('sel'));
@@ -5492,10 +6642,10 @@ Apps.register({
     });
     body.querySelector('[data-a=xlsx]').addEventListener('click', async () => {
       const computedCells = {};
-      for (const ref of Object.keys(cells)) computedCells[ref] = { v: valueOf(ref) };
+      for (const ref of Object.keys(cells)) computedCells[ref] = { v: valueOf(ref), st: cells[ref].st };
       const blob = await SheetIO.exportXlsx(computedCells);
       await saveViaPicker(blob, (meta ? meta.name.replace(/\.[^.]+$/, '') : 'Workbook') + '.xlsx', { accept: { '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, description: 'Excel workbook' });
-      Notify.toast('Exported', 'XLSX exported with computed values (formulas become results).', 'download');
+      Notify.toast('Exported', 'XLSX exported with computed values and cell formatting (bold, colours, alignment).', 'download');
     });
     body.querySelector('[data-a=csv]').addEventListener('click', async () => {
       let maxR = 0, maxC = 0;
@@ -5545,6 +6695,14 @@ Apps.register({
           <button class="btn sm" data-a="addtext">${ic('file-text', 13)} Text</button>
           <button class="btn sm" data-a="addimg">${ic('image', 13)} Image</button>
           <button class="btn sm" data-a="bg">${ic('palette', 13)} Slide colour</button>
+          <select data-a="trans" title="Slide transition" style="padding:5px 8px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+            <option value="none">Transition: none</option>
+            <option value="fade">Transition: fade</option>
+            <option value="push">Transition: push</option>
+            <option value="wipe">Transition: wipe</option>
+            <option value="zoom">Transition: zoom</option>
+            <option value="reveal">Transition: reveal</option>
+          </select>
           <button class="btn sm" data-a="addslide">${ic('plus', 13)} Slide</button>
           <span style="flex:1"></span>
           <button class="ibtn" data-a="fsz-" title="Smaller text">A-</button>
@@ -5587,6 +6745,8 @@ Apps.register({
       canvas.innerHTML = `<div class="pr-bg" style="${sl.bg ? `background:${sl.bg}` : ''}"></div>` + sl.boxes.map(b => boxHtml(b, true)).join('');
       bindCanvas();
       body.querySelector('[data-a=slidenum]').textContent = `Slide ${cur + 1} / ${slides.length}`;
+      const ts = body.querySelector('[data-a=trans]');
+      if (ts) ts.value = sl.trans || 'none';
       renderList();
     }
     function renderList() {
@@ -5694,6 +6854,8 @@ Apps.register({
       if (c && !slides[cur].bg) Notify.toast('Background', 'Colour must be a 6-digit hex value.', 'alert');
       dirty = true; renderStage();
     });
+    const transSel = body.querySelector('[data-a=trans]');
+    transSel.addEventListener('change', () => { slides[cur].trans = transSel.value; dirty = true; renderStage(); });
     body.querySelector('[data-a="fsz-"]').addEventListener('click', () => { if (selBox && selBox.type === 'text') { selBox.fontSize = Math.max(8, (selBox.fontSize || 18) - 2); dirty = true; renderStage(); } });
     body.querySelector('[data-a="fsz+"]').addEventListener('click', () => { if (selBox && selBox.type === 'text') { selBox.fontSize = Math.min(72, (selBox.fontSize || 18) + 2); dirty = true; renderStage(); } });
     body.querySelector('[data-a=bold]').addEventListener('click', () => { if (selBox && selBox.type === 'text') { selBox.bold = !selBox.bold; dirty = true; renderStage(); } });
@@ -5714,10 +6876,21 @@ Apps.register({
       if (slides.length <= 1) { Notify.toast('Presentation', 'A deck needs at least one slide.', 'info'); return; }
       if (await Modal.confirm('Delete slide', `Delete slide ${cur + 1}?`, true)) { slides.splice(cur, 1); cur = clamp(cur, 0, slides.length - 1); dirty = true; renderStage(); }
     });
-    /* present mode */
+    /* present mode — with slide transitions + staggered entrance animations */
     function renderPresent() {
       const sl = slides[cur];
+      pslide.className = 'pslide';
       pslide.innerHTML = `<div class="pr-bg" style="${sl.bg ? `background:${sl.bg}` : ''}"></div>` + sl.boxes.map(b => boxHtml(b, false)).join('');
+      // transition for the slide being shown
+      if (sl.trans && sl.trans !== 'none') {
+        void pslide.offsetWidth; // restart animation
+        pslide.classList.add('ptrans-' + sl.trans);
+      }
+      // staggered entrance for boxes
+      pslide.querySelectorAll('.pr-box').forEach((pb, i) => {
+        pb.style.animationDelay = Math.min(i * 120, 900) + 'ms';
+        pb.classList.add('pbox-in');
+      });
     }
     body.querySelector('[data-a=play]').addEventListener('click', () => { cur = cur; renderPresent(); pov.classList.add('show'); });
     pov.addEventListener('click', e => {
@@ -5957,16 +7130,15 @@ Apps.register({
       .l{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:560px;padding:0 16px}
       .l a{color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:8px 18px;border-radius:99px;font-size:13px}
       .l a:hover{background:rgba(255,255,255,.25)}
-      .n{font-size:11.5px;opacity:.55;max-width:520px;text-align:center;line-height:1.6;padding:0 16px}
+      .n{font-size:11.5px;opacity:.55;max-width:540px;text-align:center;line-height:1.6;padding:0 16px}
       </style></head><body>
       <div class="b">CloudDesk Browser</div>
       <div class="l">
         <a href="https://example.com">example.com</a>
-        <a href="https://www.wikipedia.org">Wikipedia</a>
-        <a href="https://openstreetmap.org">OpenStreetMap</a>
-        <a href="https://developer.mozilla.org">MDN</a>
+        <a href="https://www.openstreetmap.org/export/embed.html?bbox=-0.35,51.42,0.1,51.6">OpenStreetMap</a>
+        <a href="https://en.m.wikipedia.org/wiki/Main_Page">Wikipedia (mobile)</a>
       </div>
-      <div class="n">Type an address above to navigate. Note: many sites send X-Frame-Options and refuse to load inside any embedded browser — if a page stays blank, use the “open externally” button (arrow icon) in the toolbar.</div>
+      <div class="n">Type words in the address bar to search (opens in a real tab — search engines refuse embedding), or a full URL to open inside CloudDesk. Sites that send X-Frame-Options can only be opened externally — CloudDesk tells you when.</div>
       </body></html>`;
     }
     function normalize(input) {
@@ -5975,11 +7147,11 @@ Apps.register({
       if (input === 'start' || input.startsWith('clouddesk://')) return START;
       if (/^https?:\/\//i.test(input)) return input;
       if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input)) return 'https://' + input;
-      // treat as search — note: engines block framing, so we route through a search URL the user can open externally
-      return 'https://duckduckgo.com/?q=' + encodeURIComponent(input) + '&ia=web';
+      // search query — engines never allow framing, so open a real tab directly
+      return 'SEARCH:' + input;
     }
     function newTab(url = START) {
-      tabs.push({ url, hist: [url], idx: 0, id: ++seq });
+      tabs.push({ url, hist: [url], idx: 0, id: ++seq, loaded: false });
       active = tabs.length - 1;
       render();
     }
@@ -5991,7 +7163,7 @@ Apps.register({
     }
     function render() {
       tabsEl.innerHTML = tabs.map((t, i) => `<div class="br-tab ${i === active ? 'on' : ''}" data-i="${i}">
-        ${ic('globe', 13)}<span class="tt">${esc(t.url === START ? 'Start page' : t.url.replace(/^https?:\/\//, '').slice(0, 40))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
+        ${ic('globe', 13)}<span class="tt">${esc(t.url === START ? 'Start page' : t.url.startsWith('SEARCH:') ? 'Search: ' + t.url.slice(7, 32) : t.url.replace(/^https?:\/\//, '').slice(0, 40))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
         + `<button class="br-tab" data-new style="min-width:34px;justify-content:center">${ic('plus', 13)}</button>`;
       tabsEl.querySelectorAll('.br-tab[data-i]').forEach(tb => {
         tb.addEventListener('click', e => { if (e.target.closest('[data-x]')) return; active = +tb.dataset.i; render(); });
@@ -6005,14 +7177,36 @@ Apps.register({
     }
     function renderView() {
       const t = tabs[active];
+      t.loaded = false;
       if (t.url === START) {
         view.innerHTML = `<iframe sandbox="allow-top-navigation-by-user-activation" srcdoc="${esc(startHtml())}" title="start"></iframe>`;
+      } else if (t.url.startsWith('SEARCH:')) {
+        const q = t.url.slice(7);
+        view.innerHTML = `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Search: ${esc(q)}</b>
+          <p>Search engines (Google, Bing, DuckDuckGo) block embedding for security — CloudDesk opens the results in a real browser tab instead.</p>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn primary" data-s="google">Search with Google</button>
+            <button class="btn" data-s="ddg">DuckDuckGo</button>
+            <button class="btn" data-s="bing">Bing</button>
+          </div></div>`;
+        view.querySelector('[data-s=google]').addEventListener('click', () => window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank'));
+        view.querySelector('[data-s=ddg]').addEventListener('click', () => window.open('https://duckduckgo.com/?q=' + encodeURIComponent(q), '_blank'));
+        view.querySelector('[data-s=bing]').addEventListener('click', () => window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank'));
       } else {
         view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" src="${esc(t.url)}" title="page"></iframe>
-          <div class="br-note">${ic('alert', 15)}<div style="flex:1">Page not loading? Many sites (search engines, social media) refuse to be embedded. Try the external-open button.</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button><button class="btn sm" data-hide>Hide</button></div>`;
+          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Page not loading? Many sites (search engines, social media) refuse to be embedded. Try the external-open button.</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button><button class="btn sm" data-hide>Hide</button></div>`;
         view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank'));
-        view.querySelector('[data-hide]').addEventListener('click', () => view.querySelector('.br-note').remove());
-        setTimeout(() => { const n = view.querySelector('.br-note'); if (n) n.style.opacity = '0.9'; }, 50);
+        view.querySelector('[data-hide]').addEventListener('click', () => view.querySelector('[data-note]').remove());
+        const frame = view.querySelector('iframe');
+        frame.addEventListener('load', () => { t.loaded = true; const n = view.querySelector('[data-note-t]'); if (n) n.textContent = 'Loaded. If this page looks wrong, the site may block embedding — use "Open externally".'; });
+        setTimeout(() => {
+          if (!t.loaded && tabs[active] === t) {
+            const n = view.querySelector('[data-note-t]');
+            if (n) n.innerHTML = `<b>${esc(t.url.replace(/^https?:\/\//, '').slice(0, 48))}</b> probably refuses embedding (X-Frame-Options). CloudDesk cannot bypass that security header — open it in a real tab.`;
+            const nn = view.querySelector('[data-note]');
+            if (nn) nn.style.background = 'rgba(220,38,38,.25)';
+          }
+        }, 4000);
       }
     }
     function nav(u) {
@@ -6319,6 +7513,189 @@ Apps.register({
     render();
     timer = setInterval(render, 3000);
     win.onClose = () => clearInterval(timer);
+  },
+});
+/* ==================================================================
+   CloudDesk — Storage Manager (dashboard) & Transfer Manager apps
+   Real numbers only: every value shown comes from the actual provider.
+   ================================================================== */
+
+/* ---------------- Storage Manager ---------------- */
+Apps.register({
+  id: 'storagemgr', name: 'Storage Manager', icon: 'hard-drive', color: 'linear-gradient(135deg,#34d399,#0f766e)',
+  cat: 'System', desc: 'Unified dashboard for This Device, CloudDesk Storage and Google Drive — real usage, quotas and connection status.', w: 900, h: 600, core: true,
+  factory(body, win) {
+    body.innerHTML = `<div class="app"><div class="sm-host" data-a="host" style="overflow:auto;padding:14px"></div></div>`;
+    const host = body.querySelector('[data-a=host]');
+    let alive = true;
+    const bar = (pct, color) => `<div class="progress" style="height:9px"><i style="width:${clamp(pct || 0, 0, 100)}%;${color ? 'background:' + color : ''}"></i></div>`;
+    const warn = (pct) => pct >= 100 ? '<div class="sm-warn full">Quota reached — new cloud uploads are blocked. Existing files are untouched. Local device and Google Drive keep working.</div>'
+      : pct >= 85 ? '<div class="sm-warn">Storage is nearly full — clean up or move files to Google Drive / This Device.</div>' : '';
+
+    async function render() {
+      if (!alive) return;
+      host.innerHTML = '<div class="nc-empty">Loading real provider data…</div>';
+      const sec = [];
+      /* ---- CloudDesk Storage (Firebase) ---- */
+      const used = await FS.usage();
+      const quota = (State.user && State.user.quotaBytes) || 1024 * 1024 * 1024;
+      const rows = await DB.byIndex('files', 'owner', State.user ? State.user.id : 'anon');
+      const files = rows.filter(f => f.kind === 'file' && !f.trashed);
+      const byKind = {};
+      for (const f of files) { const k = kindOfExt(f.ext); byKind[k] = (byKind[k] || 0) + (f.size || 0); }
+      const breakdown = Object.entries(byKind).sort((a, b) => b[1] - a[1]);
+      const pct = quota ? Math.round(used / quota * 100) : 0;
+      const cloudSt = StoreCore.cloud.status();
+      sec.push(`
+        <div class="st-card">
+          <h3>${ic('cloud', 15)} CloudDesk Storage (Firebase) <span class="badge" style="margin-left:8px">${cloudSt.detail}</span></h3>
+          ${bar(pct)}
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-top:7px">
+            <span><b>${fmtBytes(used)}</b> used</span><span>${fmtBytes(Math.max(0, quota - used))} free of ${fmtBytes(quota)} (${pct}%)</span>
+          </div>
+          ${warn(pct)}
+          <div class="kv" style="margin-top:10px"><span>Files stored</span><b>${files.length}</b></div>
+          <div class="kv"><span>Free tier</span><b>Firestore 1 GiB metadata · Cloud Storage 5 GB/project shared — separate quotas</b></div>
+          ${breakdown.length ? `<div style="margin-top:8px">${breakdown.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${fmtBytes(v)}</b></div>`).join('')}</div>` : '<div class="nc-empty" style="margin-top:8px">No files yet</div>'}
+        </div>`);
+      /* ---- This Device ---- */
+      const dSt = StoreCore.device.status();
+      let deviceExtra = '';
+      if (StoreCore.device.mode === 'fsaccess' && StoreCore.device.rootHandle) {
+        let n = 0, bytes = 0;
+        try {
+          for await (const [name, h] of StoreCore.device.rootHandle.entries()) {
+            if (h.kind === 'file') { try { const f = await h.getFile(); n++; bytes += f.size; } catch (e) { /* unreadable */ } }
+            else if (h.kind === 'directory') { n++; }
+          }
+        } catch (e) { /* permission dropped */ }
+        deviceExtra = `<div class="kv"><span>Connected folder</span><b>${esc(StoreCore.device.rootName)}</b></div>
+          <div class="kv"><span>Top-level entries</span><b>${n} (${fmtBytes(bytes)} of files at top level)</b></div>`;
+      } else if (StoreCore.device.mode === 'staging') {
+        const stg = await DB.byIndex('device', 'parent', [StoreCore.device.stagingOwner(), 'root']);
+        const tot = stg.reduce((a, f) => a + (f.size || 0), 0);
+        deviceExtra = `<div class="kv"><span>Staged files (fallback mode)</span><b>${stg.filter(f => f.kind === 'file').length} files · ${fmtBytes(tot)}</b></div>`;
+      } else if (StoreCore.device.pendingPermission()) {
+        deviceExtra = `<div class="sm-warn">Folder "${esc(StoreCore.device.rootName)}" was remembered from last time — grant access again to browse it.</div>`;
+      }
+      const est = await storageEstimate();
+      sec.push(`
+        <div class="st-card">
+          <h3>${ic('monitor', 15)} This Device <span class="badge" style="margin-left:8px">${dSt.detail}</span></h3>
+          ${deviceExtra || '<div class="nc-empty" style="margin:6px 0">No folder connected — CloudDesk never reads your device silently.</div>'}
+          ${est ? `<div class="kv" style="margin-top:8px"><span>Browser storage used by CloudDesk (cache)</span><b>${fmtBytes(est.usage || 0)}</b></div>
+          <div class="kv"><span>Browser storage quota reported</span><b>${fmtBytes(est.quota || 0)}</b></div>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            ${StoreCore.device.pendingPermission()
+              ? '<button class="btn primary" data-d="grant">Grant access to remembered folder</button>'
+              : StoreCore.device.mode ? '<button class="btn danger" data-d="disc">Disconnect folder</button>'
+              : '<button class="btn primary" data-d="conn">Connect a folder…</button>'}
+          </div>
+          <p style="font-size:11.5px;color:var(--text-2);margin-top:8px">Access uses the browser's File System Access API (Chrome/Edge) with an explicit folder picker — you choose the folder, you can revoke it anytime. Other browsers fall back to staging files you pick.</p>
+        </div>`);
+      /* ---- Google Drive ---- */
+      const gSt = StoreCore.drive.status();
+      let driveExtra = '';
+      if (Drive.configured() && (Drive.token || Drive.connected)) {
+        try {
+          const about = await Drive.about();
+          if (about && about.limit) {
+            const dp = Math.round((about.usageInDrive || about.usage || 0) / about.limit * 100);
+            driveExtra = `${bar(dp, 'linear-gradient(90deg,#34a853,#1a73e8)')}
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-top:7px">
+                <span><b>${fmtBytes(about.usageInDrive || about.usage || 0)}</b> used</span><span>${fmtBytes(Math.max(0, about.limit - (about.usageInDrive || about.usage || 0)))} free of ${fmtBytes(about.limit)}</span>
+              </div>
+              <div class="kv" style="margin-top:8px"><span>Google account</span><b>${esc(about.user || '')}</b></div>`;
+          } else {
+            driveExtra = '<div class="nc-empty">Google does not expose account storage numbers with the least-privilege drive.file scope — file operations still work normally.</div>';
+          }
+        } catch (e) { driveExtra = `<div class="sm-warn">Could not read Drive account info: ${esc(e.message)}</div>`; }
+      }
+      sec.push(`
+        <div class="st-card">
+          <h3>${ic('globe', 15)} Google Drive <span class="badge" style="margin-left:8px">${gSt.detail}</span></h3>
+          ${driveExtra || '<div class="nc-empty" style="margin:6px 0">Not connected.</div>'}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            ${!Drive.configured() ? '<button class="btn primary" data-g="setup">Set up Google Drive…</button>'
+              : (Drive.connected ? '<button class="btn danger" data-g="disc">Disconnect</button>' : '<button class="btn primary" data-g="conn">Connect Google Drive…</button>')}
+            <button class="btn" data-g="open">Browse Drive in Explorer</button>
+          </div>
+        </div>`);
+      host.innerHTML = sec.join('');
+      const q = s => host.querySelector(s);
+      if (q('[data-d=conn]')) q('[data-d=conn]').addEventListener('click', () => StoreCore.device.connect().then(render));
+      if (q('[data-d=disc]')) q('[data-d=disc]').addEventListener('click', () => StoreCore.device.disconnect().then(render));
+      if (q('[data-d=grant]')) q('[data-d=grant]').addEventListener('click', async () => { await StoreCore.device.requestPendingPermission(); render(); });
+      if (q('[data-g=setup]')) q('[data-g=setup]').addEventListener('click', () => Drive.setupModal());
+      if (q('[data-g=conn]')) q('[data-g=conn]').addEventListener('click', async () => { await StoreCore.drive.connect(); render(); });
+      if (q('[data-g=disc]')) q('[data-g=disc]').addEventListener('click', async () => { await StoreCore.drive.disconnect(); render(); });
+      if (q('[data-g=open]')) q('[data-g=open]').addEventListener('click', () => Apps.open('explorer', { loc: 'drive' }));
+    }
+    render();
+    const onChange = () => render();
+    document.addEventListener('cd-store-changed', onChange);
+    document.addEventListener('cd-drive-changed', onChange);
+    win.onClose = () => { alive = false; document.removeEventListener('cd-store-changed', onChange); document.removeEventListener('cd-drive-changed', onChange); };
+  },
+});
+
+/* ---------------- Transfer Manager ---------------- */
+Apps.register({
+  id: 'transfers', name: 'Transfers', icon: 'upload', color: 'linear-gradient(135deg,#818cf8,#4f46e5)',
+  cat: 'System', desc: 'Copy/move files between This Device, CloudDesk Storage and Google Drive with progress, verification and retry.', w: 880, h: 540, core: true,
+  factory(body, win) {
+    body.innerHTML = `<div class="app"><div class="tm-host" data-a="host" style="overflow:auto;padding:14px"></div></div>`;
+    const host = body.querySelector('[data-a=host]');
+    let alive = true;
+    const statusBadge = j => {
+      const map = { queued: 'Queued', running: j.phase || 'Running', done: 'Done', error: 'Failed' };
+      return map[j.status] || j.status;
+    };
+    function render() {
+      if (!alive) return;
+      const jobs = StoreCore.transfers.jobs.slice().reverse();
+      host.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <b style="font-size:14px">Transfers between storage locations</b>
+          <span style="flex:1"></span>
+          <span style="font-size:11.5px;color:var(--text-2)">Copies are verified by size. Sources are never deleted automatically.</span>
+        </div>
+        ${jobs.length ? jobs.map(j => `
+          <div class="st-card" data-job="${j.id}" style="padding:12px 14px">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              ${ic('file-text', 16)}<b style="font-size:13px">${esc(j.name)}</b>
+              <span class="badge">${fmtBytes(j.size || 0)}</span>
+              <span style="flex:1"></span>
+              <span class="badge" style="${j.status === 'error' ? 'background:var(--err);color:#fff' : j.status === 'done' ? 'background:var(--ok,#16a34a);color:#fff' : ''}">${statusBadge(j)}</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-2);margin:6px 0">${esc(j.from.label)} → ${esc(j.to.label)}${j.verified === true ? ' · <b style="color:var(--ok,#16a34a)">verified</b>' : ''}${j.verified === null && j.status === 'done' ? ' · size not reported (verify manually)' : ''}</div>
+            ${j.status === 'running' ? `<div class="progress" style="height:8px"><i style="width:${j.pct}%;transition:width .2s"></i></div><div style="font-size:11px;color:var(--text-2);margin-top:4px">${fmtBytes(j.bytes || 0)} / ${fmtBytes(j.total || 0)} · ${j.pct}%</div>` : ''}
+            ${j.error ? `<div class="sm-warn" style="margin-top:6px">${esc(j.error)}</div>` : ''}
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+              ${j.status === 'error' ? `<button class="btn sm" data-retry="${j.id}">Retry</button>` : ''}
+              ${j.status === 'done' ? `<button class="btn sm" data-delsrc="${j.id}">${ic('trash', 12)} Delete original on ${esc(j.from.label)}</button>` : ''}
+              ${j.status !== 'running' ? `<button class="btn sm" data-clear="${j.id}">Clear</button>` : ''}
+            </div>
+          </div>`).join('') : '<div class="empty">' + ic('upload', 34) + '<b>No transfers yet</b><p>In File Explorer, right-click a file → "Send a copy to" to transfer between storages.</p></div>'}`;
+      host.querySelectorAll('[data-retry]').forEach(b => b.addEventListener('click', () => StoreCore.transfers.retry(b.dataset.retry)));
+      host.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => StoreCore.transfers.removeJob(b.dataset.clear)));
+      host.querySelectorAll('[data-delsrc]').forEach(b => b.addEventListener('click', async () => {
+        const job = StoreCore.transfers.jobs.find(x => x.id === b.dataset.delsrc);
+        if (!job) return;
+        if (job.status !== 'done') return;
+        const ok = await Modal.confirm('Delete original', `The copy on ${job.to.label} is verified. Delete "${job.name}" on ${job.from.label}? This cannot be undone for device/Drive files (CloudDesk copies go to the Recycle Bin).`, true);
+        if (!ok) return;
+        try {
+          await StoreCore.providers[job.from.provider].remove(job.from.rawItem);
+          Notify.toast('Original deleted', `${job.name} removed from ${job.from.label}.`, 'trash');
+          document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+        } catch (e) { Notify.toast('Could not delete', esc(e.message || String(e)), 'alert'); }
+      }));
+    }
+    render();
+    const onT = () => render();
+    document.addEventListener('cd-transfer-changed', onT);
+    win.onClose = () => { alive = false; document.removeEventListener('cd-transfer-changed', onT); };
   },
 });
 /* ==================================================================

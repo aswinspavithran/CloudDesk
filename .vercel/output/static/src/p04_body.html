@@ -1,0 +1,122 @@
+<body data-theme="light">
+
+<!-- Firebase SDKs (compat builds — if the CDN is unreachable CloudDesk falls back to offline mode) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+
+<!-- Boot splash -->
+<div id="boot">
+  <div class="bwrap">
+    <div class="blogo"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 19a4.5 4.5 0 0 1-.42-8.98 7 7 0 0 1 13.6 1.7A4.2 4.2 0 0 1 18 19.9"/><path d="M9 22h9"/></svg></div>
+    <div class="bname">CloudDesk</div>
+    <div class="bsub">Your desktop, everywhere</div>
+    <div class="bdots">STARTING CLOUDDESK…</div>
+  </div>
+</div>
+
+<!-- Lock screen -->
+<div id="lock">
+  <div class="lk-wall"></div>
+  <div class="lk-shade"></div>
+  <div class="lk-stage">
+    <div class="lk-time" id="lk-time">12:00</div>
+    <div class="lk-date" id="lk-date">Monday, January 1</div>
+    <div class="lk-hint">Click anywhere or press any key to sign in</div>
+  </div>
+  <div class="lk-login" id="lk-login">
+    <div class="lk-avatar" id="lk-av">?</div>
+    <div class="lk-uname" id="lk-uname">User</div>
+    <div class="lk-row">
+      <input type="password" id="lk-pass" class="input" placeholder="Password" autocomplete="off">
+      <button class="btn" id="lk-go" title="Sign in"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <div class="lk-err" id="lk-err"></div>
+    <div class="lk-links">
+      <button id="lk-forgot">Forgot password?</button>
+      <button id="lk-back">Back</button>
+    </div>
+  </div>
+  <div class="lk-users" id="lk-users" style="display:none"></div>
+  <div class="lk-auth" id="lk-auth" style="display:none"></div>
+</div>
+
+<!-- Desktop -->
+<div id="desktop">
+  <div id="wallpaper"></div>
+  <div id="icon-layer"></div>
+  <div id="selbox"></div>
+
+  <!-- Desktop widgets -->
+  <div id="widgets">
+    <div class="widget glass w-clock" id="wg-clock"></div>
+    <div class="widget glass" id="wg-storage"></div>
+    <div class="widget glass" id="wg-recent"></div>
+  </div>
+
+  <!-- Window layer -->
+  <div id="win-layer"></div>
+  <div id="snap-preview"></div>
+
+  <!-- Taskbar -->
+  <div id="taskbar">
+    <div id="tb-center">
+      <button class="tb-btn" id="tb-widgets" title="Widgets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg></button>
+      <button class="tb-btn" id="tb-start" title="Start"><span id="tb-logo"></span></button>
+      <button class="tb-btn" id="tb-search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Search</span></button>
+      <div class="tb-sep"></div>
+      <div id="tb-apps" style="display:flex;gap:4px;align-items:center"></div>
+    </div>
+    <div id="tb-tray">
+      <button class="tray-btn" id="tray-quick" title="Quick settings"><span id="tray-icons" style="display:flex;gap:7px;align-items:center"></span></button>
+      <button id="tb-clock" title="Notifications and calendar"><span id="clk-time">--:--</span><span id="clk-date">---</span></button>
+      <div id="show-desk" title="Show desktop"></div>
+    </div>
+  </div>
+
+  <!-- Start menu -->
+  <div id="start" class="glass">
+    <div id="start-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="start-q" placeholder="Search apps, files and settings" autocomplete="off"></div>
+    <div id="start-main">
+      <div class="st-hdr" id="st-pinned-hdr"><h5>Pinned</h5><button id="st-allbtn">All apps <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button></div>
+      <div class="st-grid" id="st-grid"></div>
+      <div id="st-results"></div>
+    </div>
+    <div id="start-foot">
+      <button class="sfu" id="st-user"></button>
+      <div class="sfp">
+        <button id="st-lock" title="Lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+        <button id="st-power" title="Power"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick settings -->
+  <div id="quick" class="glass">
+    <div class="q-grid" id="q-grid"></div>
+    <div class="q-slider" id="q-vol"></div>
+    <div class="q-slider" id="q-bri"></div>
+    <div class="q-foot">
+      <button class="sfu" id="q-user" style="display:flex;align-items:center;gap:9px;font-size:12.5px"></button>
+      <button class="ibtn" id="q-settings" title="All settings"></button>
+    </div>
+  </div>
+
+  <!-- Notification center -->
+  <div id="ncenter" class="glass">
+    <div class="nc-head"><b>Notifications</b><button id="nc-clear">Clear all</button></div>
+    <div id="nc-list"></div>
+    <div id="nc-cal"></div>
+  </div>
+
+  <div id="os-hint"></div>
+</div>
+
+<!-- Overlays -->
+<div class="ctx glass" id="ctx-menu"></div>
+<div id="modal-host"></div>
+<div id="toasts"></div>
+<div id="alttab"></div>
+<div id="shutdown"><div>It is now safe to close this CloudDesk tab.</div></div>

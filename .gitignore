@@ -3,4 +3,5 @@ node_modules/
 .env
 .env.local
 *.log
-.vercel
+.zcode-site/
+.zcode-site.json

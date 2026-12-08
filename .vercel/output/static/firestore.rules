@@ -1,0 +1,60 @@
+rules_version = '2';
+
+// CloudDesk — Firestore security rules
+// Paste this into Firebase console → Firestore Database → Rules → Publish.
+//
+// Model:
+//   users/{uid}            — profile, settings, quota (owner only)
+//   users/{uid}/kv/{key}   — per-user app state (notes, prefs, history)
+//   files/{fileId}         — file/folder metadata (owner only, ownerId field enforced)
+//   files/{fileId}/versions/{vid} — version history metadata (owner only)
+service cloud.firestore {
+  match /databases/{database} {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isMine(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isMine(uid);
+      allow create: if isMine(uid)
+        && request.resource.data.uid == uid;
+      allow update: if isMine(uid)
+        && request.resource.data.uid == uid;
+      allow delete: if false;
+
+      match /kv/{key} {
+        allow read, write: if isMine(uid);
+      }
+    }
+
+    match /files/{fileId} {
+      allow read: if signedIn()
+        && resource.data.ownerId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid;
+      allow delete: if signedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      match /versions/{versionId} {
+        allow read: if signedIn()
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if signedIn()
+          && request.resource.data.ownerId == request.auth.uid;
+        allow update, delete: if signedIn()
+          && resource.data.ownerId == request.auth.uid;
+      }
+    }
+
+    // Everything else is denied (including other users' data)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

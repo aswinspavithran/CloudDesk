@@ -1,0 +1,545 @@
+/* ==================================================================
+   CloudDesk — Cloud module (Firebase)
+   Auth: Email/Password + Google (Firebase Authentication)
+   Metadata + app state: Firestore (users/{uid}, users/{uid}/kv/{key},
+                         files/{fileId}, files/{fileId}/versions/{vid})
+   File contents: Cloud Storage (users/{uid}/files/{fileId}[...])
+   Local IndexedDB stays as the offline cache; every FS/KV/settings
+   write is mirrored to the cloud (write-through), and sign-in runs a
+   two-way merge (newer timestamp wins; never-synced locals upload).
+   ================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA6BqhpRiauaUGoOQocmnRqWjLLyJoZGu8",
+  authDomain: "cloud-desk-71703.firebaseapp.com",
+  projectId: "cloud-desk-71703",
+  storageBucket: "cloud-desk-71703.firebasestorage.app",
+  messagingSenderId: "643444677883",
+  appId: "1:643444677883:web:41b22887f3a4b6641da45e",
+};
+
+const Cloud = {
+  mode: 'unavailable',        // 'unavailable' | 'available' | 'signed-in'
+  fbUser: null,
+  auth: null, db: null, storage: null,
+  _kvTimers: {}, _profTimer: null, _rulesWarned: false,
+
+  state() {
+    if (this.mode === 'available' && this.fbUser) return 'signed-in';
+    return this.mode;
+  },
+  ok() { return this.state() === 'signed-in' && !!(State.user && State.user.cloud); },
+
+  splash(text) { const s = $('#boot .bdots'); if (s) s.textContent = text; },
+
+  async init() {
+    if (typeof firebase === 'undefined') { this.mode = 'unavailable'; return; }
+    this.splash('CONNECTING TO CLOUDDESK CLOUD…');
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      this.auth = firebase.auth();
+      this.db = firebase.firestore();
+      this.storage = firebase.storage();
+      this.mode = 'available';
+      await new Promise(res => {
+        let done = false;
+        const to = setTimeout(() => { if (!done) { done = true; res(); } }, 8000);
+        this.auth.onAuthStateChanged(u => {
+          this.fbUser = u;
+          if (!done) { done = true; clearTimeout(to); res(); }
+        });
+      });
+    } catch (e) {
+      console.warn('Firebase unavailable:', e);
+      this.mode = 'unavailable';
+    }
+  },
+
+  /* ---------------- Auth operations ---------------- */
+  friendlyError(e) {
+    const c = (e && e.code) || '';
+    if (c.includes('email-already-in-use')) return 'An account with this email already exists — switch to "Sign in".';
+    if (c.includes('invalid-email')) return 'That email address looks invalid.';
+    if (c.includes('weak-password')) return 'Password is too weak — Firebase requires at least 6 characters.';
+    if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') || c.includes('invalid-password')) return 'Incorrect email or password.';
+    if (c.includes('too-many-requests')) return 'Too many attempts — please wait a minute and try again.';
+    if (c.includes('popup-closed-by-user') || c.includes('cancelled-popup-request')) return 'Google sign-in was cancelled.';
+    if (c.includes('popup-blocked') || c.includes('operation-not-supported-in-this-environment')) return 'POPUP_BLOCKED';
+    if (c.includes('unauthorized-domain')) return 'This domain is not authorised. In Firebase console → Authentication → Settings → Authorized domains, add this site\'s domain.';
+    if (c.includes('operation-not-allowed')) return 'This sign-in method is not enabled in the Firebase console (Authentication → Sign-in method).';
+    if (c.includes('network-request-failed')) return 'Network error — check your internet connection.';
+    if (c.includes('user-disabled')) return 'This account has been disabled.';
+    return (e && e.message) || 'Sign-in failed.';
+  },
+
+  async signUpEmail(email, password, displayName) {
+    const cred = await this.auth.createUserWithEmailAndPassword(email.trim(), password);
+    if (displayName && displayName.trim()) {
+      try { await cred.user.updateProfile({ displayName: displayName.trim() }); } catch (e) { /* cosmetic */ }
+      this.fbUser = this.auth.currentUser;
+    }
+    return this.fbUser || cred.user;
+  },
+  async signInEmail(email, password) {
+    const cred = await this.auth.signInWithEmailAndPassword(email.trim(), password);
+    return cred.user;
+  },
+  async signInGoogle() {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    try {
+      const cred = await this.auth.signInWithPopup(provider);
+      return cred.user;
+    } catch (e) {
+      if (String(e.code || '').includes('POPUP_BLOCKED') || String(e.code || '').includes('popup-blocked') ||
+          String(e.code || '').includes('operation-not-supported')) {
+        await this.auth.signInWithRedirect(provider);
+        return null; // page redirects; onAuthStateChanged continues after reload
+      }
+      throw e;
+    }
+  },
+  async sendReset(email) { await this.auth.sendPasswordResetEmail(email.trim()); },
+
+  async signOutCloud() {
+    try { await this.auth.signOut(); } catch (e) { console.warn(e); }
+    this.fbUser = null;
+    State.user = null;
+    localStorage.removeItem('cd:lastUser');
+  },
+
+  /* ---------------- Session plumbing ---------------- */
+  hueFrom(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
+    return h;
+  },
+  toStateUser(fbUser) {
+    return {
+      id: fbUser.uid,
+      username: fbUser.email || 'user',
+      displayName: fbUser.displayName || (fbUser.email || 'User').split('@')[0],
+      photoURL: fbUser.photoURL || null,
+      avatarHue: this.hueFrom(fbUser.uid),
+      quotaBytes: 250 * 1024 * 1024,
+      settings: { ...DEFAULT_SETTINGS },
+      createdAt: Date.now(),
+      cloud: true,
+    };
+  },
+
+  async enterCloudDesktop(fbUser) {
+    this.fbUser = fbUser;
+    State.user = this.toStateUser(fbUser);
+    State.settings = Object.assign({}, DEFAULT_SETTINGS, State.user.settings || {});
+    State.settings.volume = State.settings.volume ?? 0.8;
+    applySettings();
+    this.splash('SYNCING YOUR CLOUD FILES…');
+    await this.hydrate();
+    // profile doc upsert (merge keeps quota/settings)
+    try {
+      await this.db.collection('users').doc(State.user.id).set({
+        uid: State.user.id,
+        email: fbUser.email || null,
+        displayName: State.user.displayName,
+        photoURL: fbUser.photoURL || null,
+        settings: State.settings,
+        quotaBytes: State.user.quotaBytes,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }, { merge: true });
+    } catch (e) { this._syncError(e); }
+    await FS.ensureRoots();
+    // first sign-in on a fresh account: seed starter files (folders don't count)
+    const locals = await DB.byIndex('files', 'owner', State.user.id);
+    if (!locals.some(f => f.kind === 'file' && !f.trashed)) { try { await seedUserFiles(State.user); } catch (e) { console.warn(e); } }
+    LockScreen.hide();
+    DesktopUI.render();
+    Taskbar.render();
+    Widgets.render();
+    Notify.init();
+    Apps.ensureInstalledDefaults();
+    Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
+    document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+    if (window.__purgeOldTrash) window.__purgeOldTrash().catch(() => {});
+  },
+
+  /* ---------------- Two-way sync on sign-in ---------------- */
+  async hydrate() {
+    if (!this.ok()) return;
+    const uid2 = State.user.id;
+    let remote = [];
+    try {
+      const snap = await this.db.collection('files').where('ownerId', '==', uid2).get();
+      remote = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    } catch (e) { this._syncError(e); return; }
+    const remoteIds = new Set(remote.map(r => r.id));
+    const local = await DB.byIndex('files', 'owner', uid2);
+    const localById = new Map(local.map(l => [l.id, l]));
+
+    // 1) deletions made elsewhere: synced files that vanished remotely
+    for (const lf of local) {
+      if (lf.syncedAt && !remoteIds.has(lf.id)) { try { await FS.purge(lf.id); } catch (e) { console.warn(e); } }
+    }
+    // 2) merge each remote doc
+    let n = 0;
+    for (const rm of remote) {
+      const lf = localById.get(rm.id);
+      const rTs = rm.updatedAt || 0;
+      if (!lf) {
+        await this.pullFile(rm);
+      } else if ((lf.updatedAt || 0) > rTs) {
+        await this.pushFile(lf, true);          // local is newer → push
+      } else if (rTs > (lf.updatedAt || 0)) {
+        await this.pullFile(rm);                // remote is newer → refresh
+      } else {
+        lf.syncedAt = Date.now();
+        await DB.put('files', lf);
+      }
+      n++;
+      if (n % 5 === 0) this.splash(`SYNCING YOUR CLOUD FILES… (${n}/${remote.length})`);
+    }
+    // 3) never-synced local files → upload
+    for (const lf of local) {
+      if (!remoteIds.has(lf.id)) {
+        const cur = await DB.get('files', lf.id);
+        if (cur) await this.pushFile(cur, true);
+      }
+    }
+    // 4) app state (kv) — remote wins on conflict
+    try {
+      const kvSnap = await this.db.collection('users').doc(uid2).collection('kv').get();
+      for (const d of kvSnap.docs) {
+        try {
+          const val = JSON.parse(d.data().val);
+          await DB.put('kv', { key: 'u:' + uid2 + ':' + d.id, val });
+        } catch (e) { /* skip malformed */ }
+      }
+      const udoc = await this.db.collection('users').doc(uid2).get();
+      if (udoc.exists && udoc.data().quotaBytes) {
+        State.user.quotaBytes = udoc.data().quotaBytes;
+        if (udoc.data().settings) State.settings = Object.assign({}, DEFAULT_SETTINGS, udoc.data().settings);
+        applySettings();
+      }
+    } catch (e) { this._syncError(e); }
+  },
+
+  async pullFile(rm) {
+    const rec = {
+      id: rm.id, ownerId: rm.ownerId, parentId: rm.parentId, name: rm.name, kind: rm.kind || 'file',
+      mime: rm.mime || 'application/octet-stream', ext: rm.ext || '', size: rm.size || 0,
+      data: null, favorite: !!rm.favorite, trashed: !!rm.trashed, trashedAt: rm.trashedAt || 0,
+      originalParentId: rm.originalParentId || null,
+      createdAt: rm.createdAt || Date.now(), updatedAt: rm.updatedAt || Date.now(),
+      storagePath: rm.storagePath || null, syncedAt: Date.now(),
+    };
+    if (rm.storagePath && rec.kind === 'file') {
+      try {
+        rec.data = await this.downloadBlob(rm.storagePath);
+        rec.size = rec.data.size;
+      } catch (e) {
+        console.warn('Blob download failed for', rm.name, e);
+        return; // retry on next sign-in
+      }
+    }
+    await DB.put('files', rec);
+  },
+
+  async downloadBlob(path) {
+    const url = await this.storage.ref(path).getDownloadURL();
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('download failed: ' + r.status);
+    return await r.blob();
+  },
+
+  metaOf(rec) {
+    return {
+      ownerId: rec.ownerId, parentId: rec.parentId, name: rec.name, kind: rec.kind,
+      mime: rec.mime || '', ext: rec.ext || '', size: rec.size || 0,
+      favorite: !!rec.favorite, trashed: !!rec.trashed, trashedAt: rec.trashedAt || 0,
+      originalParentId: rec.originalParentId || null,
+      createdAt: rec.createdAt || Date.now(), updatedAt: rec.updatedAt || Date.now(),
+    };
+  },
+
+  async pushFile(rec, withBlob) {
+    if (!this.ok() || !rec) return;
+    try {
+      const meta = this.metaOf(rec);
+      if (withBlob && rec.kind === 'file' && rec.data instanceof Blob) {
+        const path = `users/${State.user.id}/files/${rec.id}`;
+        await this.storage.ref(path).put(rec.data, { contentType: rec.mime || 'application/octet-stream' });
+        meta.storagePath = path;
+      }
+      await this.db.collection('files').doc(rec.id).set(meta);
+      const lf = await DB.get('files', rec.id);
+      if (lf) {
+        lf.syncedAt = Date.now();
+        if (meta.storagePath) lf.storagePath = meta.storagePath;
+        await DB.put('files', lf);
+      }
+    } catch (e) { this._syncError(e); }
+  },
+
+  async pushDelete(id) {
+    if (!this.ok()) return;
+    try {
+      const vs = await this.db.collection('files').doc(id).collection('versions').get();
+      for (const d of vs.docs) {
+        const p = d.data().storagePath;
+        if (p) { try { await this.storage.ref(p).delete(); } catch (e) { /* already gone */ } }
+        await d.ref.delete();
+      }
+      const doc = await this.db.collection('files').doc(id).get();
+      if (doc.exists) {
+        const p = doc.data().storagePath;
+        if (p) { try { await this.storage.ref(p).delete(); } catch (e) { /* already gone */ } }
+        await this.db.collection('files').doc(id).delete();
+      }
+    } catch (e) { this._syncError(e); }
+  },
+
+  async pushVersion(f) {
+    if (!this.ok()) return;
+    try {
+      const vs = await DB.byIndex('versions', 'file', f.id);
+      vs.sort((a, b) => b.ts - a.ts);
+      const v = vs[0];
+      if (!v || !v.data) return;
+      const path = `users/${State.user.id}/files/${f.id}/versions/${v.id}`;
+      await this.storage.ref(path).put(v.data, { contentType: f.mime || 'application/octet-stream' });
+      await this.db.collection('files').doc(f.id).collection('versions').doc(v.id)
+        .set({ ownerId: State.user.id, ts: v.ts, size: v.size, storagePath: path });
+      // keep at most 9 versions remotely
+      const snap = await this.db.collection('files').doc(f.id).collection('versions').get();
+      const docs = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      while (docs.length > 9) {
+        const old = docs.shift();
+        try { await this.db.collection('files').doc(f.id).collection('versions').doc(old.id).delete(); } catch (e) {}
+        if (old.storagePath) { try { await this.storage.ref(old.storagePath).delete(); } catch (e) {} }
+      }
+    } catch (e) { this._syncError(e, true); }
+  },
+
+  async pushAllMissing() {
+    if (!this.ok() || !State.user) return;
+    const rows = await DB.byIndex('files', 'owner', State.user.id);
+    for (const f of rows) {
+      const cur = await DB.get('files', f.id);
+      if (cur && !cur.syncedAt) await this.pushFile(cur, true);
+    }
+  },
+
+  pushKV(k, val) {
+    if (!this.ok() || !State.user) return;
+    clearTimeout(this._kvTimers[k]);
+    this._kvTimers[k] = setTimeout(() => {
+      this.db.collection('users').doc(State.user.id).collection('kv').doc(k)
+        .set({ val: JSON.stringify(val) })
+        .catch(e => this._syncError(e, true));
+    }, 900);
+  },
+  pushKVDel(k) {
+    if (!this.ok() || !State.user) return;
+    this.db.collection('users').doc(State.user.id).collection('kv').doc(k).delete().catch(() => {});
+  },
+  pushProfile() {
+    if (!this.ok() || !State.user) return;
+    clearTimeout(this._profTimer);
+    this._profTimer = setTimeout(() => {
+      const u = State.user;
+      this.db.collection('users').doc(u.id).set({
+        uid: u.id,
+        email: this.fbUser ? (this.fbUser.email || null) : u.username,
+        displayName: u.displayName,
+        photoURL: this.fbUser && this.fbUser.photoURL ? this.fbUser.photoURL : null,
+        settings: State.settings,
+        quotaBytes: u.quotaBytes,
+        updatedAt: Date.now(),
+      }, { merge: true }).catch(e => this._syncError(e, true));
+    }, 1000);
+  },
+
+  /* ---------------- Error surfacing ---------------- */
+  _syncError(e, quiet) {
+    const c = (e && e.code) || '';
+    if (c.includes('permission-denied')) {
+      if (!this._rulesWarned) {
+        this._rulesWarned = true;
+        Notify.toast('Cloud sync blocked by security rules',
+          'Firestore rules deny access. Open Firebase console → Firestore Database → Rules, paste the rules from firestore.rules (repo root) and click Publish, then reload CloudDesk.', 'alert');
+      }
+      return;
+    }
+    if (c.includes('unavailable') || c.includes('failed-precondition')) return; // transient/offline
+    if (!quiet) console.warn('Cloud sync error:', e);
+  },
+};
+
+/* ---------------- Write-through patches (local remains the cache) ---------------- */
+(function patchForCloud() {
+  const _create = FS.create.bind(FS);
+  FS.create = async function (props) { const rec = await _create(props); Cloud.pushFile(rec, true); return rec; };
+  const _saveText = FS.saveText.bind(FS);
+  FS.saveText = async function (parentId, fileId, name, text, mime) {
+    const rec = await _saveText(parentId, fileId, name, text, mime);
+    Cloud.pushFile(rec, true);
+    return rec;
+  };
+  const _saveVersion = FS.saveVersion.bind(FS);
+  FS.saveVersion = async function (f) { await _saveVersion(f); Cloud.pushVersion(f); };
+  const _restoreVersion = FS.restoreVersion.bind(FS);
+  FS.restoreVersion = async function (vid) { const f = await _restoreVersion(vid); if (f) Cloud.pushFile(f, true); return f; };
+  const _rename = FS.rename.bind(FS);
+  FS.rename = async function (id, name) { const rec = await _rename(id, name); if (rec) Cloud.pushFile(rec, false); return rec; };
+  const _move = FS.move.bind(FS);
+  FS.move = async function (id, np) { const rec = await _move(id, np); if (rec) Cloud.pushFile(rec, false); return rec; };
+  const _trash = FS.trash.bind(FS);
+  FS.trash = async function (id) { await _trash(id); const f = await DB.get('files', id); if (f) Cloud.pushFile(f, false); };
+  const _restore = FS.restore.bind(FS);
+  FS.restore = async function (id) { await _restore(id); const f = await DB.get('files', id); if (f) Cloud.pushFile(f, false); };
+  const _toggleFav = FS.toggleFav.bind(FS);
+  FS.toggleFav = async function (id) { const fav = await _toggleFav(id); const f = await DB.get('files', id); if (f) Cloud.pushFile(f, false); return fav; };
+  const _purge = FS.purge.bind(FS);
+  FS.purge = async function (id) { await _purge(id); Cloud.pushDelete(id); };
+  const _importBackup = Share.importBackup.bind(Share);
+  Share.importBackup = async function (file) { const n = await _importBackup(file); Cloud.pushAllMissing(); return n; };
+  const _kvSet = KV.set.bind(KV);
+  KV.set = function (k, val) { return _kvSet(k, val).then(() => Cloud.pushKV(k, val)); };
+  const _kvDel = KV.del.bind(KV);
+  KV.del = function (k) { return _kvDel(k).then(() => Cloud.pushKVDel(k)); };
+  const _saveSettings = saveSettings;
+  saveSettings = async function () { await _saveSettings(); Cloud.pushProfile(); };
+})();
+
+/* ---------------- Auth routing overrides ---------------- */
+(function patchAuthFlows() {
+  const _lsShow = LockScreen.show.bind(LockScreen);
+  LockScreen.show = async function () {
+    await _lsShow();
+    // replace the wake target set by the base implementation
+    this.el.removeEventListener('click', this.wakeHandler);
+    this.el.removeEventListener('keydown', this.keyHandler);
+    this.el.classList.remove('stage-auth');
+    const wake = () => { if (Cloud.state() === 'available') this.showAuth(); else this.renderUsers(); };
+    this.wakeHandler = wake; this.keyHandler = wake;
+    this.el.addEventListener('click', wake, { once: true });
+    this.el.addEventListener('keydown', wake, { once: true });
+  };
+
+  LockScreen.showAuth = function (mode = 'signin') {
+    this.el.classList.add('stage2', 'stage-auth');
+    this.el.classList.remove('stage-login');
+    this.el.removeEventListener('click', this.wakeHandler);
+    this.stage = 'auth';
+    $('#lk-users').style.display = 'none';
+    $('#lk-login').style.display = 'none';
+    const host = $('#lk-auth');
+    host.style.display = 'flex';
+    const G = '<svg class="gg" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5.3c1.6 0 3 .55 4.1 1.63l2.36-2.36A7.98 7.98 0 0 0 12 2C8.6 2 5.63 3.94 4.24 6.77l2.76 2.14C7.63 6.7 9.65 5.3 12 5.3z"/><path fill="#4285F4" d="M21.8 12.23c0-.68-.06-1.34-.17-1.97H12v3.72h5.5a4.7 4.7 0 0 1-2.05 3.1v2.56h3.32c1.94-1.79 3.03-4.42 3.03-7.41z"/><path fill="#FBBC05" d="M7 14.13a5.3 5.3 0 0 1 0-4.26L4.24 7.73a8 8 0 0 0 0 8.54L7 14.13z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.32-2.57c-.9.62-2.06 1-3.3 1a5.4 5.4 0 0 1-5.06-3.6l-2.87 2.2A8.4 8.4 0 0 0 12 22z"/></svg>';
+    const signup = mode === 'signup';
+    host.innerHTML = `
+      <div class="lk-cloud-badge">${ic('cloud', 13)} CloudDesk Cloud</div>
+      <div class="lk-avatar" style="background:linear-gradient(135deg,#2f6feb,#59c2ff)">${ic('cloud', 34)}</div>
+      <div class="lk-tabs">
+        <button data-m="signin" class="${!signup ? 'on' : ''}">Sign in</button>
+        <button data-m="signup" class="${signup ? 'on' : ''}">Sign up</button>
+      </div>
+      <div class="lk-row">
+        ${signup ? '<input id="au-name" class="input" placeholder="Display name" autocomplete="name">' : ''}
+        <input id="au-email" type="email" class="input" placeholder="Email address" autocomplete="email">
+        <input id="au-pass" type="password" class="input" placeholder="Password" autocomplete="current-password">
+        <button id="au-go" class="btn go">${signup ? 'Create account' : 'Sign in'}</button>
+        <button id="au-google" class="btn gbtn">${G}<span>Sign in with Google</span></button>
+      </div>
+      <div class="lk-err" id="au-err"></div>
+      <div class="lk-links">
+        ${!signup ? '<button id="au-forgot">Forgot password?</button>' : ''}
+        <button id="au-offline">Continue offline (this device only)</button>
+      </div>`;
+    host.querySelector('.lk-tabs [data-m=signin]').addEventListener('click', () => this.showAuth('signin'));
+    host.querySelector('.lk-tabs [data-m=signup]').addEventListener('click', () => this.showAuth('signup'));
+    const err = host.querySelector('#au-err');
+    const go = host.querySelector('#au-go');
+    const emailIn = host.querySelector('#au-email');
+    const passIn = host.querySelector('#au-pass');
+    const busy = (b, text) => { go.disabled = b; go.textContent = text; };
+    const submit = async () => {
+      err.textContent = '';
+      const email = emailIn.value.trim(), pass = passIn.value;
+      if (!email || !pass) { err.textContent = 'Enter your email and password.'; return; }
+      try {
+        busy(true, signup ? 'Creating account…' : 'Signing in…');
+        const u = signup ? await Cloud.signUpEmail(email, pass, host.querySelector('#au-name')?.value || '')
+          : await Cloud.signInEmail(email, pass);
+        busy(true, 'Syncing your files…');
+        if (u) await Cloud.enterCloudDesktop(u);
+      } catch (e) {
+        busy(false, signup ? 'Create account' : 'Sign in');
+        err.textContent = Cloud.friendlyError(e);
+        if (String(e.code || '').includes('email-already-in-use')) this.showAuth('signin');
+      }
+    };
+    go.addEventListener('click', submit);
+    host.querySelector('#au-pass').addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    host.querySelector('#au-email').addEventListener('keydown', e => { if (e.key === 'Enter') passIn.focus(); });
+    host.querySelector('#au-google').addEventListener('click', async () => {
+      err.textContent = '';
+      try {
+        await Cloud.signInGoogle(); // popup or redirect
+      } catch (e) { err.textContent = Cloud.friendlyError(e); }
+    });
+    host.querySelector('#au-offline').addEventListener('click', () => this.enter('guest'));
+    const fg = host.querySelector('#au-forgot');
+    if (fg) fg.addEventListener('click', async () => {
+      const email = emailIn.value.trim();
+      if (!email) { err.textContent = 'Enter your email first, then click "Forgot password".'; return; }
+      try { await Cloud.sendReset(email); err.textContent = ''; Notify.toast('Reset email sent', `Check ${email} for a password-reset link.`, 'email'); }
+      catch (e) { err.textContent = Cloud.friendlyError(e); }
+    });
+    (emailIn.focus ? emailIn : passIn).focus();
+  };
+
+  Auth.lock = async function () {
+    StartMenu.close(); Quick.close(); Notify.close();
+    await LockScreen.show();
+    if (Cloud.state() === 'available') {
+      LockScreen.showAuth();
+      const em = $('#au-email');
+      if (em && LockScreen._lastEmail) em.value = LockScreen._lastEmail;
+    } else LockScreen.renderUsers();
+  };
+
+  Auth.signOut = async function () {
+    StartMenu.close(); Quick.close();
+    if (Cloud.state() === 'signed-in') {
+      if (State.user) LockScreen._lastEmail = State.user.username;
+      WinMan.closeAll();
+      await Cloud.signOutCloud();
+      await LockScreen.show();
+      LockScreen.showAuth('signin');
+      const em = $('#au-email'); if (em && LockScreen._lastEmail) em.value = LockScreen._lastEmail;
+      return;
+    }
+    // offline / legacy local accounts
+    localStorage.removeItem('cd:lastUser');
+    State.user = null;
+    await LockScreen.show();
+    LockScreen.renderUsers();
+  };
+
+  // remember the email typed at the auth screen for faster re-auth / lock
+  document.addEventListener('change', e => {
+    if (e.target && e.target.id === 'au-email' && e.target.value) LockScreen._lastEmail = e.target.value.trim();
+  });
+
+  // Google photo avatars (where the shell renders initials over a gradient)
+  const _initials = LockScreen.initials.bind(LockScreen);
+  LockScreen.initials = function (u) {
+    if (u && u.photoURL) return '';
+    return _initials(u);
+  };
+  const _avatarCss = LockScreen.avatarCss.bind(LockScreen);
+  LockScreen.avatarCss = function (u) {
+    if (u && u.photoURL) return `${_avatarCss(u)};background-image:url(${u.photoURL});background-size:cover;background-position:center`;
+    return _avatarCss(u);
+  };
+})();
