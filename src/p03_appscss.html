@@ -399,4 +399,102 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
 .chart-hd{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px}
 .chart-hd .ibtn{width:22px;height:22px}
 .ibtn.on{background:var(--accent);color:#fff}
+/* ============ v3.2 Virtual Peripherals ============ */
+.virt-ui{font-family:inherit}
+#vptr{position:fixed;left:0;top:0;z-index:2147483600;pointer-events:none;opacity:0;transition:opacity .18s;will-change:transform}
+#vptr.show{opacity:1}
+#vptr svg{display:block}
+/* floating icons on the right edge */
+#vpx-icons{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:2147483400;display:flex;flex-direction:column;gap:10px;transition:top .12s,transform .25s}
+.vpx-btn{position:relative;width:44px;height:44px;border-radius:12px;border:1px solid var(--stroke);background:color-mix(in srgb,var(--win-bg) 72%,transparent);backdrop-filter:blur(22px);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(4,10,24,.35);transition:transform .16s,background .16s}
+.vpx-btn:hover{background:color-mix(in srgb,var(--hover) 88%,transparent);transform:scale(1.06)}
+.vpx-btn:active{transform:scale(.95)}
+.vpx-btn .vpx-dot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:transparent;transition:background .15s}
+.vpx-btn.open .vpx-dot{background:var(--accent)}
+.vpx-btn.mini .vpx-dot{background:var(--text-3)}
+/* peripheral panels */
+.vpx-panel{position:fixed;z-index:2147483300;display:none;flex-direction:column;border-radius:12px;overflow:hidden;box-shadow:0 24px 64px rgba(3,8,20,.5);opacity:0;transform:translateY(10px) scale(.97);transition:opacity .22s,transform .22s cubic-bezier(.2,.8,.2,1)}
+.vpx-panel.open{display:flex;opacity:1;transform:none}
+.vpx-panel.mini{display:none}
+.vpx-hd{display:flex;align-items:center;gap:9px;padding:8px 10px;border-bottom:1px solid var(--stroke);cursor:grab;user-select:none;flex:none;background:color-mix(in srgb,var(--hover) 55%,transparent)}
+.vpx-hd:active{cursor:grabbing}
+.vpx-hd b{font-size:12.5px;flex:1}
+.vpx-ic{display:flex;color:var(--text-2)}
+.vpx-btns{display:flex;gap:2px}
+.hbtn{width:26px;height:26px;border-radius:7px;border:0;background:transparent;color:var(--text-2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.hbtn:hover{background:var(--hover);color:var(--text)}
+.vpx-panel.locked .vpx-hd{cursor:default}
+.vpx-panel.locked .vpx-rz{display:none}
+.vpx-panel.noinput{filter:saturate(.4) opacity(.75)}
+.vpx-rz{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:3;
+  background:linear-gradient(135deg,transparent 50%,var(--stroke) 50%)}
+/* mouse panel */
+.vm-body{display:flex;flex-direction:column;flex:1;min-height:0;padding:10px;gap:8px}
+.vm-pad{flex:1;border-radius:10px;border:1px solid var(--stroke);background:color-mix(in srgb,var(--hover) 70%,transparent);position:relative;touch-action:none;cursor:default;min-height:110px}
+.vm-pad:active{background:color-mix(in srgb,var(--accent) 10%,var(--hover))}
+.vm-hint{position:absolute;bottom:6px;right:10px;font-size:10px;color:var(--text-3);pointer-events:none;letter-spacing:.4px;text-transform:uppercase}
+.vm-ctl{display:flex;gap:8px;flex:none}
+.vm-btn{flex:1;height:34px;border-radius:9px;border:1px solid var(--stroke);background:var(--hover);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s,background .12s;touch-action:none;user-select:none}
+.vm-btn span{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text-3)}
+.vm-btn.press{transform:scale(.96);background:var(--accent);color:#fff}
+.vm-btn.press span{border-color:#fff}
+.vm-cfg{border-top:1px solid var(--stroke);background:color-mix(in srgb,var(--hover) 60%,transparent);max-height:210px;overflow:auto;flex:none}
+.vm-cfg-in{padding:8px 12px;display:flex;flex-direction:column;gap:7px}
+.vm-cfg-in .row{display:flex;align-items:center;gap:10px;font-size:12px;justify-content:space-between}
+.vm-cfg-in .row input[type=range]{width:150px;accent-color:var(--accent)}
+.vm-cfg-in .check{font-size:12px;display:flex;gap:8px;align-items:center}
+/* keyboard panel */
+.vk-wrap{display:flex;flex:1;min-height:0;gap:8px;padding:8px 10px}
+.vk-rows{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.vk-row{display:flex;gap:4px;flex:1}
+.vkey{border-radius:7px;border:1px solid var(--stroke);background:color-mix(in srgb,var(--win-bg) 82%,transparent);color:var(--text);font-size:calc(11px * var(--vkscale,1));font-weight:500;cursor:pointer;position:relative;user-select:none;touch-action:none;min-width:0;overflow:hidden;transition:background .1s}
+.vkey span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 3px;white-space:nowrap}
+.vkey:hover{background:color-mix(in srgb,var(--hover) 92%,transparent)}
+.vkey.press{background:var(--accent);color:#fff;transform:scale(.94)}
+.vkey.vmod{background:color-mix(in srgb,var(--hover) 80%,transparent);font-weight:600}
+.vkey.vmod.on{background:var(--accent);color:#fff}
+.vkey.vspec{background:color-mix(in srgb,var(--hover) 88%,transparent)}
+.vkey.vcaps.vcaps-on{background:var(--accent);color:#fff}
+.vkey.anim{animation:vkey-in .12s ease}
+@keyframes vkey-in{from{transform:scale(1)}50%{transform:scale(.9)}to{transform:scale(1)}}
+.vk-side{display:flex;flex-direction:column;gap:6px;flex:none;width:118px}
+.vk-nav{display:flex;flex-direction:column;gap:3px}
+.vk-nav .vkey{height:24px}
+.vk-arrows{display:flex;flex-direction:column;gap:3px;flex:1}
+.vk-arrows>div{display:flex;gap:3px;flex:1}
+.vk-arrows .vkey{flex:1}
+.vk-num{display:flex;flex-direction:column;gap:3px;flex:1}
+.vk-num .vk-row{flex:1}
+.vk-num .vkey{min-width:20px}
+.vk-emoji{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;border-top:1px solid var(--stroke);max-height:96px;overflow:auto;flex:none}
+.vk-emoji button{font-size:19px;background:transparent;border:0;border-radius:7px;padding:3px 5px;cursor:pointer}
+.vk-emoji button:hover{background:var(--hover)}
+/* taskbar previews */
+#tbprev{position:fixed;z-index:9000;display:none;padding:8px;border-radius:12px;box-shadow:0 18px 48px rgba(3,8,20,.45)}
+#tbprev.show{display:block;animation:vpx-in .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes vpx-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.tbprev-in{display:flex;gap:8px}
+.tbprev-card{position:relative;width:178px;border-radius:9px;border:1px solid var(--stroke);background:color-mix(in srgb,var(--win-bg) 88%,transparent);overflow:hidden;cursor:pointer;transition:transform .14s,border-color .14s}
+.tbprev-card:hover,.tbprev-card.hov{transform:translateY(-3px);border-color:var(--accent)}
+.tbprev-card.on{border-color:var(--accent)}
+.tbprev-top{height:4px}
+.tbprev-thumb{height:86px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--hover) 72%,transparent);color:var(--text-2)}
+.tbprev-t{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden}
+.tbprev-t span:last-child{overflow:hidden;text-overflow:ellipsis}
+.tbprev-min{position:absolute;left:8px;top:12px;font-size:9px;background:rgba(10,16,30,.65);color:#dce6f5;border-radius:4px;padding:2px 6px;letter-spacing:.3px}
+.tbprev-x{position:absolute;right:5px;top:10px;width:20px;height:20px;border-radius:6px;border:0;background:rgba(10,16,30,.55);color:#e7eefb;display:none;align-items:center;justify-content:center;cursor:pointer}
+.tbprev-card:hover .tbprev-x{display:flex}
+.tbprev-x:hover{background:var(--err,#dc2626)}
+#tray-fs{border:0;background:transparent;color:var(--text);height:34px;padding:0 8px;border-radius:8px;display:flex;align-items:center;cursor:pointer}
+#tray-fs:hover{background:var(--hover)}
+@media (max-width:640px){
+  #vpx-icons{right:4px}
+  .vpx-btn{width:38px;height:38px}
+  .vk-side{width:86px}
+  .tbprev-card{width:132px}
+  .tbprev-thumb{height:62px}
+}
+@media (prefers-reduced-motion:reduce){
+  .vpx-panel,.tbprev-card,.vkey.anim{transition:none;animation:none}
+}
 </style>

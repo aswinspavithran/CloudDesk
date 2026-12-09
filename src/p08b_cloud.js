@@ -189,6 +189,7 @@ const Cloud = {
     Taskbar.render();
     Widgets.render();
     Notify.init();
+    PERIPH.init().catch(e => console.warn('[WebOS] peripherals init failed:', e));
     Apps.ensureInstalledDefaults();
     Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));

@@ -534,7 +534,7 @@ Apps.register({
       if (tool === 'fill') { floodFill(x, y, color); pushUndo(); return; }
       pushUndo();
       drawing = true; sx = x; sy = y;
-      cv.setPointerCapture(e.pointerId);
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
       snapshot = ctx.getImageData(0, 0, cv.width, cv.height);
       if (tool === 'brush' || tool === 'eraser') { ctx.beginPath(); ctx.moveTo(x, y); strokeTo(x, y); }
     });

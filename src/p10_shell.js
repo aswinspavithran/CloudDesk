@@ -566,6 +566,7 @@ const Quick = {
       { id: 'transparency', icon: 'square', label: 'Transparency', on: s.transparency, act: async () => { s.transparency = !s.transparency; await saveSettings(); applySettings(); this.render(); } },
       { id: 'widgets', icon: 'grid', label: 'Widgets', on: s.widgets, act: async () => { s.widgets = !s.widgets; await saveSettings(); applySettings(); Widgets.render(); this.render(); } },
       { id: 'dnd', icon: 'bell', label: 'Do not disturb', on: s.dnd, act: async () => { s.dnd = !s.dnd; State.dnd = s.dnd; await saveSettings(); this.render(); } },
+      { id: 'fs', icon: document.fullscreenElement ? 'minimize' : 'maximize', label: document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', on: !!document.fullscreenElement, act: () => PERIPH.FS.toggle() },
       { id: 'store', icon: 'store', label: 'App Store', on: false, act: () => { this.close(); Apps.open('store'); } },
     ];
     $('#q-grid').innerHTML = '';

@@ -323,7 +323,7 @@ Apps.register({
     const nav = body.querySelector('[data-a=nav]'), pageEl = body.querySelector('[data-a=page]');
     const PAGES = [
       ['system', 'System', 'monitor'], ['personalization', 'Personalisation', 'palette'], ['accounts', 'Accounts', 'user'],
-      ['storage', 'Storage', 'hard-drive'], ['apps', 'Apps', 'store'], ['about', 'About', 'info'],
+      ['peripherals', 'Peripherals', 'mouse'], ['storage', 'Storage', 'hard-drive'], ['apps', 'Apps', 'store'], ['about', 'About', 'info'],
     ];
     function renderNav() {
       nav.innerHTML = PAGES.map(([id, n, icn]) => `<div class="side-row ${id === page ? 'on' : ''}" data-p="${id}">${ic(icn, 15)}<span class="n">${n}</span></div>`).join('');
@@ -334,6 +334,7 @@ Apps.register({
       const [, name] = PAGES.find(p => p[0] === page);
       body.querySelector('[data-a=ptitle]').textContent = name;
       const s = State.settings;
+      if (page === 'peripherals') { PERIPH.SettingsPage.render(pageEl); return; }
       if (page === 'personalization') {
         pageEl.innerHTML = `
           <h2>Personalisation</h2><p class="desc">Make CloudDesk feel like yours.</p>

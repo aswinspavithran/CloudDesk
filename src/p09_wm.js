@@ -16,6 +16,8 @@ const WinMan = (() => {
     const i = State.win.indexOf(win);
     if (i >= 0) State.win.splice(i, 1);
     State.win.push(win);
+    State.winAll = State.winAll || [];
+    if (!State.winAll.includes(win)) State.winAll.push(win);
     State.win.forEach((w, idx) => { w.el.style.zIndex = 100 + idx; w.el.classList.toggle('active', w === win); });
     Taskbar.render();
     if (win.onFocus) win.onFocus();
@@ -130,14 +132,16 @@ const WinMan = (() => {
     win.el.classList.add('closing');
     setTimeout(() => win.el.remove(), 140);
     const i = State.win.indexOf(win); if (i >= 0) State.win.splice(i, 1);
+    if (State.winAll) { const j = State.winAll.indexOf(win); if (j >= 0) State.winAll.splice(j, 1); }
     Taskbar.render();
   }
   function closeAll() {
-    for (const w of [...State.win]) close(w);
+    for (const w of [...(State.winAll || State.win)]) close(w);
     State.win.length = 0;
+    State.winAll = [];
     Taskbar.render();
   }
-  function closeByApp(appId) { for (const w of [...State.win]) if (w.appId === appId) close(w); }
+  function closeByApp(appId) { for (const w of [...(State.winAll || State.win)]) if (w.appId === appId) close(w); }
 
   /* ---------- dragging + snapping ---------- */
   function snapZone(x, y) {
@@ -184,7 +188,7 @@ const WinMan = (() => {
       let moved = false, zone = null;
       let ox = win.x, oy = win.y;
       const wasMax = win.maximized;
-      title.setPointerCapture(e.pointerId);
+      try { title.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer (virtual mouse) has no active capture */ }
       const mv = ev => {
         const dx = ev.clientX - startX, dy = ev.clientY - startY;
         if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
@@ -205,7 +209,7 @@ const WinMan = (() => {
         showSnap(zone);
       };
       const up = ev => {
-        title.releasePointerCapture(e.pointerId);
+        try { title.releasePointerCapture(e.pointerId); } catch (err) { /* see above */ }
         title.removeEventListener('pointermove', mv);
         title.removeEventListener('pointerup', up);
         showSnap(null);
@@ -225,7 +229,7 @@ const WinMan = (() => {
         const sx = e.clientX, sy = e.clientY;
         const o = { x: win.x, y: win.y, w: win.w, h: win.h };
         const MINW = 300, MINH = 180;
-        h.setPointerCapture(e.pointerId);
+        try { h.setPointerCapture(e.pointerId); } catch (err) { /* see above */ }
         const mv = ev => {
           const dx = ev.clientX - sx, dy = ev.clientY - sy;
           let { x, y, w, hh } = { x: o.x, y: o.y, w: o.w, hh: o.h };
@@ -237,7 +241,7 @@ const WinMan = (() => {
           applyGeom(win);
         };
         const up = () => {
-          h.releasePointerCapture(e.pointerId);
+          try { h.releasePointerCapture(e.pointerId); } catch (err) { /* see above */ }
           h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up);
           if (win.onResize) win.onResize();
         };
@@ -261,7 +265,8 @@ const WinMan = (() => {
   }
 
   return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile,
-    get wins() { return State.win; } };
+    get wins() { return State.win; },
+    get allWins() { return State.winAll || State.win; } };
 })();
 
 /* ==================================================================
@@ -275,7 +280,7 @@ const Taskbar = (() => {
     const host = $('#tb-apps');
     if (!host) return;
     const pins = await pinned();
-    const running = State.win;
+    const running = WinMan.allWins || State.win; // minimised apps stay "running" like Windows 11
     const ids = [...pins];
     for (const w of running) if (!ids.includes(w.appId)) ids.push(w.appId);
     host.innerHTML = '';
