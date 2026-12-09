@@ -509,11 +509,20 @@ const StartMenu = {
         $('#st-allbtn').innerHTML = `${ic('arrow-left', 13)} Back`;
       }
       grid.querySelectorAll('[data-app]').forEach(b => b.addEventListener('click', () => { this.close(); Apps.open(b.dataset.app); }));
+      // Google Workspace: the REAL Docs/Sheets/Slides (opens in their own tab — Google forbids embedding)
+      const wsHtml = Drive.configured() && Drive.connected ? `
+        <div class="st-sec st-hdr"><h5>Google Workspace — the real apps</h5></div>
+        <div style="display:flex;gap:8px;padding:4px 14px 10px;flex-wrap:wrap">
+          <button class="btn sm" data-gws="doc" style="gap:7px"><span class="tile" style="--tbg:linear-gradient(135deg,#4285f4,#1a73e8);width:20px;height:20px;border-radius:5px">${ic('file-text', 12)}</span> Google Docs</button>
+          <button class="btn sm" data-gws="sheet" style="gap:7px"><span class="tile" style="--tbg:linear-gradient(135deg,#34a853,#188038);width:20px;height:20px;border-radius:5px">${ic('grid', 12)}</span> Google Sheets</button>
+          <button class="btn sm" data-gws="slides" style="gap:7px"><span class="tile" style="--tbg:linear-gradient(135deg,#fbbc04,#ea8600);width:20px;height:20px;border-radius:5px">${ic('presentation', 12)}</span> Google Slides</button>
+        </div>` : '';
       // recommended
-      if (recent.length) {
-        results.innerHTML = '<div class="st-sec st-hdr"><h5>Recommended</h5></div><div class="st-list">' + recent.slice(0, 6).map(f =>
-          `<div class="wrow side-row" data-file="${f.id}">${ic(EXT_ICON[kindOfExt(f.ext)], 15)}<span class="n">${esc(f.name)}</span><span class="c">${fmtDate(f.updatedAt, false)}</span></div>`).join('') + '</div>';
+      if (recent.length || wsHtml) {
+        results.innerHTML = wsHtml + (recent.length ? '<div class="st-sec st-hdr"><h5>Recommended</h5></div><div class="st-list">' + recent.slice(0, 6).map(f =>
+          `<div class="wrow side-row" data-file="${f.id}">${ic(EXT_ICON[kindOfExt(f.ext)], 15)}<span class="n">${esc(f.name)}</span><span class="c">${fmtDate(f.updatedAt, false)}</span></div>`).join('') + '</div>' : '');
         results.querySelectorAll('[data-file]').forEach(r => r.addEventListener('click', async () => { this.close(); const f = await FS.get(r.dataset.file); if (f) openFile(f); }));
+        results.querySelectorAll('[data-gws]').forEach(r => r.addEventListener('click', async () => { this.close(); await Drive.createWorkspace(r.dataset.gws); }));
       }
     }
     // footer user

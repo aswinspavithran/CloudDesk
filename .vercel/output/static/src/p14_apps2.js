@@ -185,16 +185,15 @@ Apps.register({
       .l{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:560px;padding:0 16px}
       .l a{color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:8px 18px;border-radius:99px;font-size:13px}
       .l a:hover{background:rgba(255,255,255,.25)}
-      .n{font-size:11.5px;opacity:.55;max-width:520px;text-align:center;line-height:1.6;padding:0 16px}
+      .n{font-size:11.5px;opacity:.55;max-width:540px;text-align:center;line-height:1.6;padding:0 16px}
       </style></head><body>
       <div class="b">CloudDesk Browser</div>
       <div class="l">
         <a href="https://example.com">example.com</a>
-        <a href="https://www.wikipedia.org">Wikipedia</a>
-        <a href="https://openstreetmap.org">OpenStreetMap</a>
-        <a href="https://developer.mozilla.org">MDN</a>
+        <a href="https://www.openstreetmap.org/export/embed.html?bbox=-0.35,51.42,0.1,51.6">OpenStreetMap</a>
+        <a href="https://en.m.wikipedia.org/wiki/Main_Page">Wikipedia (mobile)</a>
       </div>
-      <div class="n">Type an address above to navigate. Note: many sites send X-Frame-Options and refuse to load inside any embedded browser — if a page stays blank, use the “open externally” button (arrow icon) in the toolbar.</div>
+      <div class="n">Type words in the address bar to search (opens in a real tab — search engines refuse embedding), or a full URL to open inside CloudDesk. Sites that send X-Frame-Options can only be opened externally — CloudDesk tells you when.</div>
       </body></html>`;
     }
     function normalize(input) {
@@ -203,11 +202,11 @@ Apps.register({
       if (input === 'start' || input.startsWith('clouddesk://')) return START;
       if (/^https?:\/\//i.test(input)) return input;
       if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input)) return 'https://' + input;
-      // treat as search — note: engines block framing, so we route through a search URL the user can open externally
-      return 'https://duckduckgo.com/?q=' + encodeURIComponent(input) + '&ia=web';
+      // search query — engines never allow framing, so open a real tab directly
+      return 'SEARCH:' + input;
     }
     function newTab(url = START) {
-      tabs.push({ url, hist: [url], idx: 0, id: ++seq });
+      tabs.push({ url, hist: [url], idx: 0, id: ++seq, loaded: false });
       active = tabs.length - 1;
       render();
     }
@@ -219,7 +218,7 @@ Apps.register({
     }
     function render() {
       tabsEl.innerHTML = tabs.map((t, i) => `<div class="br-tab ${i === active ? 'on' : ''}" data-i="${i}">
-        ${ic('globe', 13)}<span class="tt">${esc(t.url === START ? 'Start page' : t.url.replace(/^https?:\/\//, '').slice(0, 40))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
+        ${ic('globe', 13)}<span class="tt">${esc(t.url === START ? 'Start page' : t.url.startsWith('SEARCH:') ? 'Search: ' + t.url.slice(7, 32) : t.url.replace(/^https?:\/\//, '').slice(0, 40))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
         + `<button class="br-tab" data-new style="min-width:34px;justify-content:center">${ic('plus', 13)}</button>`;
       tabsEl.querySelectorAll('.br-tab[data-i]').forEach(tb => {
         tb.addEventListener('click', e => { if (e.target.closest('[data-x]')) return; active = +tb.dataset.i; render(); });
@@ -233,14 +232,36 @@ Apps.register({
     }
     function renderView() {
       const t = tabs[active];
+      t.loaded = false;
       if (t.url === START) {
         view.innerHTML = `<iframe sandbox="allow-top-navigation-by-user-activation" srcdoc="${esc(startHtml())}" title="start"></iframe>`;
+      } else if (t.url.startsWith('SEARCH:')) {
+        const q = t.url.slice(7);
+        view.innerHTML = `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Search: ${esc(q)}</b>
+          <p>Search engines (Google, Bing, DuckDuckGo) block embedding for security — CloudDesk opens the results in a real browser tab instead.</p>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn primary" data-s="google">Search with Google</button>
+            <button class="btn" data-s="ddg">DuckDuckGo</button>
+            <button class="btn" data-s="bing">Bing</button>
+          </div></div>`;
+        view.querySelector('[data-s=google]').addEventListener('click', () => window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank'));
+        view.querySelector('[data-s=ddg]').addEventListener('click', () => window.open('https://duckduckgo.com/?q=' + encodeURIComponent(q), '_blank'));
+        view.querySelector('[data-s=bing]').addEventListener('click', () => window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank'));
       } else {
         view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" src="${esc(t.url)}" title="page"></iframe>
-          <div class="br-note">${ic('alert', 15)}<div style="flex:1">Page not loading? Many sites (search engines, social media) refuse to be embedded. Try the external-open button.</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button><button class="btn sm" data-hide>Hide</button></div>`;
+          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Page not loading? Many sites (search engines, social media) refuse to be embedded. Try the external-open button.</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button><button class="btn sm" data-hide>Hide</button></div>`;
         view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank'));
-        view.querySelector('[data-hide]').addEventListener('click', () => view.querySelector('.br-note').remove());
-        setTimeout(() => { const n = view.querySelector('.br-note'); if (n) n.style.opacity = '0.9'; }, 50);
+        view.querySelector('[data-hide]').addEventListener('click', () => view.querySelector('[data-note]').remove());
+        const frame = view.querySelector('iframe');
+        frame.addEventListener('load', () => { t.loaded = true; const n = view.querySelector('[data-note-t]'); if (n) n.textContent = 'Loaded. If this page looks wrong, the site may block embedding — use "Open externally".'; });
+        setTimeout(() => {
+          if (!t.loaded && tabs[active] === t) {
+            const n = view.querySelector('[data-note-t]');
+            if (n) n.innerHTML = `<b>${esc(t.url.replace(/^https?:\/\//, '').slice(0, 48))}</b> probably refuses embedding (X-Frame-Options). CloudDesk cannot bypass that security header — open it in a real tab.`;
+            const nn = view.querySelector('[data-note]');
+            if (nn) nn.style.background = 'rgba(220,38,38,.25)';
+          }
+        }, 4000);
       }
     }
     function nav(u) {

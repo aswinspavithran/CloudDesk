@@ -390,4 +390,13 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
 @keyframes ptrans-reveal{from{clip-path:inset(0 0 0 50%);opacity:.3}to{clip-path:inset(0 0 0 0);opacity:1}}
 .pbox-in{animation:pbox-in .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes pbox-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+/* Spreadsheet v3: freeze panes + chart cards */
+.sh-table.freeze th{position:sticky;z-index:3;background:var(--win-bg)}
+.sh-table.freeze thead th, .sh-table.freeze tr:first-child th{top:0}
+.sh-table.freeze th.hcol{left:0;z-index:4}
+.sh-table.freeze tr:first-child th.hcol{left:0;top:0;z-index:5}
+.chart-card{border:1px solid var(--stroke);border-radius:10px;background:var(--hover);padding:8px 10px;min-width:300px;flex:1;max-width:420px}
+.chart-hd{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px}
+.chart-hd .ibtn{width:22px;height:22px}
+.ibtn.on{background:var(--accent);color:#fff}
 </style>

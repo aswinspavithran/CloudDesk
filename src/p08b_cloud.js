@@ -77,6 +77,8 @@ const Cloud = {
 
   async signUpEmail(email, password, displayName) {
     const cred = await this.auth.createUserWithEmailAndPassword(email.trim(), password);
+    // real Firebase email verification (works once the console SMTP quota allows it — free tier)
+    try { await cred.user.sendEmailVerification(); Notify.toast('Verify your email', 'A verification link was sent to ' + email.trim() + '.', 'mail'); } catch (e) { console.warn('verification mail:', e.code); }
     if (displayName && displayName.trim()) {
       try { await cred.user.updateProfile({ displayName: displayName.trim() }); } catch (e) { /* cosmetic */ }
       this.fbUser = this.auth.currentUser;

@@ -104,3 +104,10 @@ window.CloudDesk = {
     return ok ? 'zip-roundtrip OK' : 'zip-roundtrip FAILED';
   },
 };
+
+/* PWA: offline shell (service worker) — only over http(s), never file:// */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    console.log('[WebOS] offline shell active, scope', reg.scope);
+  }).catch(e => console.warn('[WebOS] service worker unavailable:', e.message));
+}

@@ -49,6 +49,19 @@ The File Explorer is now one window into three storage providers. Home shows eve
 
 **One-time Google Drive setup (free):** Google Cloud Console → enable *Google Drive API* → OAuth consent screen (add the `drive.file` scope and yourself as test user) → create an OAuth *Web* Client ID with your JavaScript origins (`http://localhost:4173` for local testing, your deployed domain later) → paste the Client ID into the setup dialog (or into `GOOGLE_CLIENT_ID` in `src/p08c_drive.js`). The Client ID is a public identifier — it is not a secret.
 
+### 0.5 v3.0 — Office suite, real Google Workspace, PWA
+
+- **Office apps, renamed honestly**: **Word · Documents**, **Excel · Spreadsheets**, **PowerPoint · Slides** — Windows-11-styled clones of the Microsoft UI with real file compatibility (DOCX/XLSX/PPTX import **and** export round-trips verified by unzip inspection).
+- **Word**: find & replace (forward-scan, safe), live word/character count, line spacing (1.0/1.15/1.5/2.0), horizontal rules, text colours + highlights (exported), font faces (exported), embedded images (exported as real media parts), print and **PDF export via the browser print dialog**.
+- **Excel**: a real calculation engine — 19 functions including **IF, SUMIF, COUNTIF, AVERAGEIF, IFERROR, MEDIAN, PRODUCT**, comparison operators (`> >= < <= <> =`), string literals in formulas; number formats (number, 2-decimals, USD, EUR, percent, date); cell borders; **freeze panes**; row sorting with values; **bar / line / pie charts** rendered from a range with PNG download; all of it persisted and styled in XLSX export.
+- **PowerPoint**: speaker notes (editor panel + press **N** in present mode) that export into real `ppt/notesSlides/` parts and re-import; slide duplication; 5 one-click themes; transitions in present mode and in PPTX; staggered entrance animations.
+- **The REAL Google Docs / Sheets / Slides**: Google forbids embedding its editors (X-Frame-Options), so the Start menu shows **Google Workspace tiles** (Docs/Sheets/Slides) that create genuine Google files through the Drive API and open them in their own tab — the original apps, not imitations, clearly labelled. Drive files in Explorer get "Open in Google Docs/Sheets/Slides" links too.
+- **PWA / offline**: installable (`manifest.webmanifest`, icons, standalone display), service worker (`sw.js`) caches the app shell cache-first — the desktop boots offline with local files; Firebase and Google API traffic is never cached.
+- **Snipping Tool**: real screen/window/tab capture via the Screen Capture API with the browser permission dialog; saves into Pictures (cloud-synced).
+- **To-Do**: synced task list with priorities (stored in the user profile KV).
+- **ZIP compression**: Explorer context menu — "Compress selected → .zip" and "Extract here" (built-in ZIP engine, preserves folders).
+- **Email verification**: Firebase `sendEmailVerification` fires on sign-up (needs the standard console SMTP allowance; failures are logged, never silent).
+
 ## 1. Quick start
 
 1. Open the deployed app (or `CloudDesk.html` locally — `localhost` is pre-authorised).

@@ -23,7 +23,9 @@ const DocIO = {
         if (fmt.i) p.push('<w:i/>');
         if (fmt.u) p.push('<w:u w:val="single"/>');
         if (fmt.s) p.push('<w:strike/>');
+        if (fmt.face) p.push(`<w:rFonts w:ascii="${xesc(fmt.face)}" w:hAnsi="${xesc(fmt.face)}"/>`);
         if (fmt.color) p.push(`<w:color w:val="${fmt.color}"/>`);
+        if (fmt.hl) p.push(`<w:shd w:val="clear" w:color="auto" w:fill="${fmt.hl}"/>`);
         if (fmt.size) p.push(`<w:sz w:val="${fmt.size}"/>`);
         out += `<w:r>${p.length ? '<w:rPr>' + p.join('') + '</w:rPr>' : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
       } else if (ch.nodeType === 1) {
@@ -34,10 +36,13 @@ const DocIO = {
         if (tag === 'I' || tag === 'EM') nf.i = true;
         if (tag === 'U') nf.u = true;
         if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') nf.s = true;
-        if (tag === 'SPAN' || tag === 'FONT' || tag === 'A') {
+        if (tag === 'SPAN' || tag === 'FONT' || tag === 'A' || tag === 'MARK') {
           const st = ch.getAttribute('style') || '';
           const cm = st.match(/color:\s*([^;]+)/i); if (cm) nf.color = cm[1].trim().replace('#', '').toUpperCase();
           const fs = st.match(/font-size:\s*(\d+(?:\.\d+)?)px/i); if (fs) nf.size = Math.round(parseFloat(fs[1]) * 2);
+          const bm = st.match(/background(?:-color)?:\s*([^;]+)/i); if (bm) nf.hl = bm[1].trim().replace('#', '').toUpperCase();
+          const face = ch.getAttribute && (ch.getAttribute('face') || (st.match(/font-family:\s*([^;]+)/i) || [])[1]);
+          if (face) nf.face = face.trim().split(',')[0].replace(/["']/g, '');
           if (tag === 'A') { nf.color = nf.color || '2F6FEB'; nf.u = true; }
         }
         out += this.runsFrom(ch, nf);
@@ -88,6 +93,29 @@ const DocIO = {
     return xml + '</w:tbl>';
   },
   async exportDocx(rootEl) {
+    // images are embedded as real media parts (universally readable in Word/Docs)
+    const media = []; const imgRels = [];
+    const dataUrlToEntry = (src, idx) => {
+      const m = src.match(/^data:([^;]+);base64,(.*)$/);
+      if (!m) return null;
+      const mime = m[1], bytes = dataURLToBytes(src);
+      const ext = mime.includes('jpeg') ? 'jpeg' : mime.includes('gif') ? 'gif' : mime.includes('webp') ? 'png' : mime.split('/')[1] || 'png';
+      return { name: `word/media/image${idx}.${ext}`, bytes, mime, ext };
+    };
+    const imgXml = async node => {
+      const src = node.getAttribute('src') || '';
+      const entry = dataUrlToEntry(src, media.length + 1);
+      if (!entry) return '<w:p/>';
+      media.push(entry);
+      const rid = 'rIdImg' + media.length;
+      let w = 480, h = 320;
+      try { const bmp = await createImageBitmap(new Blob([entry.bytes], { type: entry.mime })); w = bmp.width; h = bmp.height; } catch (e) { /* keep defaults */ }
+      const maxW = 600;
+      if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+      const cx = Math.round(w * 9525), cy = Math.round(h * 9525);
+      imgRels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${media.length}.${entry.ext}"/>`);
+      return `<w:p><w:jc w:val="center"/><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${media.length}" name="Image ${media.length}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${media.length}" name="Image ${media.length}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    };
     let body = '';
     for (const node of rootEl.childNodes) {
       if (node.nodeType === 3) { if (node.nodeValue.trim()) body += `<w:p><w:r><w:t xml:space="preserve">${xesc(node.nodeValue)}</w:t></w:r></w:p>`; continue; }
@@ -95,18 +123,22 @@ const DocIO = {
       const tag = node.tagName;
       if (tag === 'TABLE') body += this.tableXml(node);
       else if (['UL', 'OL'].includes(tag)) { for (const li of node.children) body += this.paraXml(li); }
-      else if (tag === 'IMG') { /* images are not exported (documented limitation) */ }
+      else if (tag === 'IMG') body += await imgXml(node);
+      else if (tag === 'HR') body += '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:color="B9C2CF"/></w:pBdr></w:pPr></w:p>';
       else body += this.paraXml(node);
     }
     const doc = XML_HDR +
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>' + body +
       '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/></w:sectPr>' +
       '</w:body></w:document>';
-    return Zip.create([
-      { name: '[Content_Types].xml', data: new TextEncoder().encode(this.CT) },
+    const entries = [
+      { name: '[Content_Types].xml', data: new TextEncoder().encode(this.CT.replace('</Types>', '<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/></Types>')) },
       { name: '_rels/.rels', data: new TextEncoder().encode(this.RELS) },
       { name: 'word/document.xml', data: new TextEncoder().encode(doc) },
-    ]);
+      { name: 'word/_rels/document.xml.rels', data: new TextEncoder().encode(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + imgRels.join('') + '</Relationships>') },
+      ...media.map(m2 => ({ name: m2.name, data: m2.bytes })),
+    ];
+    return Zip.create(entries);
   },
   async importDocx(blob) {
     const entries = await Zip.extract(blob);
@@ -211,7 +243,32 @@ const SheetIO = {
     }).join(',')).join('\r\n');
   },
   async exportXlsx(cells, sheetName = 'Sheet1') {
-    // cells: { 'A1': {v} | {f} } -> use computed values
+    // cells: { 'A1': {v, st:{b,i,color,bg,al}} } -> computed values + basic formatting
+    // dynamic style registry → styles.xml (fonts, fills, alignment)
+    const styleKeys = [];
+    const styleIdx = new Map();
+    const keyOf = st => st ? ['b', 'i', 'color', 'bg', 'al'].map(k => st[k] || '').join('|') : '';
+    for (const cell of Object.values(cells)) {
+      const k = keyOf(cell.st);
+      if (cell.st && k && !styleIdx.has(k)) { styleIdx.set(k, styleKeys.length); styleKeys.push(cell.st); }
+    }
+    const fonts = ['<font><sz val="11"/><name val="Calibri"/></font>'];
+    const fills = ['<patternFill patternType="none"/>', '<patternFill patternType="gray125"/>'];
+    const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+    const styleOf = st => {
+      let fontId = 0, fillId = 0, al = '';
+      if (st) {
+        const b = st.b ? '<b/>' : '', i2 = st.i ? '<i/>' : '';
+        const col = st.color ? `<color rgb="FF${String(st.color).replace('#', '').toUpperCase()}"/>` : '';
+        fontId = fonts.length;
+        fonts.push(`<font>${b}${i2}${col}<sz val="11"/><name val="Calibri"/></font>`);
+        if (st.bg) { fillId = fills.length; fills.push(`<patternFill patternType="solid"><fgColor rgb="FF${String(st.bg).replace('#', '').toUpperCase()}"/><bgColor indexed="64"/></patternFill>`); }
+        if (st.al) al = `<alignment horizontal="${st.al === 'c' ? 'center' : st.al === 'r' ? 'right' : 'left'}"/>`;
+      }
+      xfs.push(`<xf numFmtId="0" fontId="${fontId}" fillId="${fillId}" borderId="0" xfId="0"${st && (st.b || st.i || st.color) ? ' applyFont="1"' : ''}${st && st.bg ? ' applyFill="1"' : ''}${al ? ' applyAlignment="1"' : ''}>${al}</xf>`);
+      return xfs.length - 1;
+    };
+    const stIdx = styleKeys.map(st => styleOf(st));
     const byRow = {};
     for (const [ref, cell] of Object.entries(cells)) {
       const m = ref.match(/^([A-Z]+)([0-9]+)$/);
@@ -222,23 +279,28 @@ const SheetIO = {
     const rowsXml = Object.entries(byRow).sort((a, b) => a[0] - b[0]).map(([r, list]) => {
       const cs = list.sort((a, b) => a.col - b.col).map(({ ref, cell }) => {
         const val = cell.v;
+        const k = keyOf(cell.st);
+        const sAttr = cell.st && k && styleIdx.has(k) ? ` s="${styleIdx.get(k) + 1}"` : '';
         if (val === '' || val === undefined || val === null) return '';
-        if (typeof val === 'number' && isFinite(val)) return `<c r="${ref}"><v>${val}</v></c>`;
-        return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xesc(String(val))}</t></is></c>`;
+        if (typeof val === 'number' && isFinite(val)) return `<c r="${ref}"${sAttr}><v>${val}</v></c>`;
+        return `<c r="${ref}" t="inlineStr"${sAttr}><is><t xml:space="preserve">${xesc(String(val))}</t></is></c>`;
       }).join('');
       return `<row r="${r}">${cs}</row>`;
     }).join('');
     const sheet = XML_HDR + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rowsXml}</sheetData></worksheet>`;
     const wb = XML_HDR + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xesc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
     const wbRels = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
-    const ct = XML_HDR + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
+    const styles = XML_HDR + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs></styleSheet>`;
+    const ct = XML_HDR + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
     const rels = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    const wbRels2 = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
     return Zip.create([
       { name: '[Content_Types].xml', data: new TextEncoder().encode(ct) },
       { name: '_rels/.rels', data: new TextEncoder().encode(rels) },
       { name: 'xl/workbook.xml', data: new TextEncoder().encode(wb) },
-      { name: 'xl/_rels/workbook.xml.rels', data: new TextEncoder().encode(wbRels) },
+      { name: 'xl/_rels/workbook.xml.rels', data: new TextEncoder().encode(wbRels2) },
       { name: 'xl/worksheets/sheet1.xml', data: new TextEncoder().encode(sheet) },
+      { name: 'xl/styles.xml', data: new TextEncoder().encode(styles) },
     ]);
   },
   async importXlsx(blob) {
@@ -248,6 +310,34 @@ const SheetIO = {
     if (ss) {
       const xml = new DOMParser().parseFromString(new TextDecoder().decode(ss.bytes), 'application/xml');
       for (const si of xml.getElementsByTagName('si')) shared.push(si.textContent);
+    }
+    // styles for basic formatting (bold / colour / fill)
+    const styleList = [];
+    const stylesEntry = entries.find(e => e.name === 'xl/styles.xml');
+    if (stylesEntry) {
+      const sx = new DOMParser().parseFromString(new TextDecoder().decode(stylesEntry.bytes), 'application/xml');
+      const fonts = [...sx.getElementsByTagName('font')];
+      const fills = [...sx.getElementsByTagName('fill')];
+      for (const xf of sx.getElementsByTagName('cellXfs')[0]?.getElementsByTagName('xf') || sx.getElementsByTagName('xf')) {
+        const st = {};
+        const fId = parseInt(xf.getAttribute('fontId') || '0');
+        const font = fonts[fId];
+        if (font) {
+          if ([...font.getElementsByTagName('b')].length) st.b = true;
+          if ([...font.getElementsByTagName('i')].length) st.i = true;
+          const c = font.getElementsByTagName('color')[0];
+          if (c && c.getAttribute('rgb')) st.color = '#' + c.getAttribute('rgb').replace(/^FF/i, '').toUpperCase();
+        }
+        const fillId = parseInt(xf.getAttribute('fillId') || '0');
+        const fill = fills[fillId];
+        if (fill) {
+          const fg = fill.getElementsByTagName('fgColor')[0];
+          if (fg && fg.getAttribute('rgb')) st.bg = '#' + fg.getAttribute('rgb').replace(/^FF/i, '').toUpperCase();
+        }
+        const al = xf.getElementsByTagName('alignment')[0];
+        if (al) { const h = al.getAttribute('horizontal'); if (h === 'center') st.al = 'c'; else if (h === 'right') st.al = 'r'; }
+        styleList.push(st);
+      }
     }
     const wbXml = entries.find(e => e.name === 'xl/workbook.xml');
     let sheetTarget = 'xl/worksheets/sheet1.xml';
@@ -279,7 +369,8 @@ const SheetIO = {
         else if (t === 'inlineStr' && isEl) val = isEl.textContent;
         else if (t === 'str' && vEl) val = vEl.textContent;
         else if (vEl) { const n = parseFloat(vEl.textContent); val = isNaN(n) ? vEl.textContent : n; }
-        cells[ref] = { v: val };
+        const st = styleList[parseInt(c.getAttribute('s') || '0')] || null;
+        cells[ref] = { v: val, ...(st && Object.keys(st).length ? { st } : {}) };
       }
     }
     return cells;
@@ -320,7 +411,8 @@ const SlideIO = {
         }
       }
       const bg = sl.bg ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${sl.bg.replace('#', '').toUpperCase()}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
-      const slide = XML_HDR + `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapesXml.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+      const trans = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', reveal: '<p:reveal thruBlk="0" dir="horz"/>' }[sl.trans || 'none'] || '';
+      const slide = XML_HDR + `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapesXml.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans ? `<p:transition spd="med">${trans}</p:transition>` : ''}</p:sld>`;
       entries.push({ name: `ppt/slides/slide${si + 1}.xml`, data: enc(slide) });
       entries.push({ name: `ppt/slides/_rels/slide${si + 1}.xml.rels`, data: enc(XML_HDR + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`) });
       slideRels.push(`<Relationship Id="rId${si + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${si + 1}.xml"/>`);
@@ -386,11 +478,16 @@ const SlideIO = {
         const relXml = new DOMParser().parseFromString(new TextDecoder().decode(relEntry.bytes), 'application/xml');
         for (const r of relXml.getElementsByTagName('Relationship')) relMap[r.getAttribute('Id')] = r.getAttribute('Target');
       }
-      const sl = { bg: null, boxes: [] };
+      const sl = { bg: null, boxes: [], trans: 'none' };
       const bgPr = xml.getElementsByTagName('p:bgPr')[0] || xml.getElementsByTagName('bgPr')[0];
       if (bgPr) {
         const c = bgPr.getElementsByTagName('a:srgbClr')[0] || bgPr.getElementsByTagName('srgbClr')[0];
         if (c) sl.bg = '#' + c.getAttribute('val');
+      }
+      const tr = xml.getElementsByTagName('p:transition')[0] || xml.getElementsByTagName('transition')[0];
+      if (tr) {
+        const kind = [...tr.children].find(ch => ['fade', 'push', 'wipe', 'zoom', 'reveal'].includes(ch.localName));
+        if (kind) sl.trans = kind.localName;
       }
       let bid = 0;
       for (const sp of [...xml.getElementsByTagName('p:sp'), ...xml.getElementsByTagName('sp')]) {

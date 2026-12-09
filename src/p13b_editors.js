@@ -7,8 +7,8 @@
 
 /* ---------------- Document Editor ---------------- */
 Apps.register({
-  id: 'doc', name: 'Document Editor', icon: 'book', color: 'linear-gradient(135deg,#60a5fa,#1d4ed8)',
-  cat: 'Productivity', desc: 'Rich text documents with tables, images and DOCX import/export.', w: 880, h: 620, core: true,
+  id: 'doc', name: 'Word · Documents', icon: 'book', color: 'linear-gradient(135deg,#60a5fa,#1d4ed8)',
+  cat: 'Productivity', desc: 'Word-style rich text editor: tables, images, find & replace, DOCX round-trip, print/PDF.', w: 880, h: 620, core: true,
   factory(body, win, args) {
     let fileId = args.fileId || null, meta = null, dirty = false, lastSeen = 0;
     body.innerHTML = `
@@ -41,7 +41,13 @@ Apps.register({
           <button class="ibtn" data-a="img" title="Insert image">${ic('image', 14)}</button>
           <button class="ibtn" data-a="link" title="Insert link">${ic('link', 14)}</button>
           <button class="ibtn" data-a="hr" title="Horizontal line">—</button>
+          <select data-a="spacing" title="Line spacing" style="padding:5px 6px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12px">
+            <option value="">Spacing</option><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option>
+          </select>
+          <button class="btn sm" data-a="find">Find</button>
+          <button class="btn sm" data-a="print">${ic('external', 13)} Print / PDF</button>
           <span style="flex:1"></span>
+          <span class="badge" data-a="wc">0 words</span>
           <span class="badge" data-a="status">New document</span>
         </div>
         <div class="dc-page-wrap"><div class="dc-page" contenteditable="true" spellcheck="true" data-a="page"><h1>Your document</h1><p>Start writing. Use the toolbar to format text, insert tables and images, then Save or Export to .docx.</p></div></div>
@@ -61,6 +67,80 @@ Apps.register({
     body.querySelector('[data-a=hcolor]').addEventListener('input', e => fmt('hiliteColor', e.target.value));
     body.querySelector('[data-a=clearfmt]').addEventListener('click', () => fmt('removeFormat'));
     body.querySelector('[data-a=hr]').addEventListener('click', () => fmt('insertHorizontalRule'));
+    /* live word count */
+    const wcEl = body.querySelector('[data-a=wc]');
+    function updateWordCount() {
+      const text = (page.innerText || '').replace(/\s+/g, ' ').trim();
+      const words = text ? text.split(' ').length : 0;
+      wcEl.textContent = `${words} word${words === 1 ? '' : 's'} · ${text.length} chars`;
+    }
+    page.addEventListener('input', updateWordCount);
+    updateWordCount();
+    /* line spacing on the current block (or the whole page) */
+    function blockOf(node) { while (node && node !== page) { if (['P','H1','H2','H3','H4','LI','BLOCKQUOTE','PRE','DIV','TD'].includes(node.tagName)) return node; node = node.parentNode; } return null; }
+    const spSel = body.querySelector('[data-a=spacing]');
+    spSel.addEventListener('change', () => {
+      const v = spSel.value; spSel.value = '';
+      if (!v) return;
+      const sel2 = window.getSelection();
+      const blocks = (sel2 && sel2.anchorNode && page.contains(sel2.anchorNode)) ? [blockOf(sel2.anchorNode)].filter(Boolean)
+        : [...page.children];
+      blocks.forEach(b => { b.style.lineHeight = v; });
+      dirty = true;
+      Notify.toast('Line spacing', blocks.length === 1 ? 'Applied to the current paragraph.' : 'Applied to all paragraphs.', 'check');
+    });
+    /* find & replace across text nodes */
+    body.querySelector('[data-a=find]').addEventListener('click', () => {
+      Modal.open({
+        title: 'Find & Replace', wide: true, body: `
+          <input class="input" id="fr-find" placeholder="Find…" style="margin-bottom:8px">
+          <input class="input" id="fr-repl" placeholder="Replace with (optional)" style="margin-bottom:8px">
+          <label style="font-size:12.5px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="fr-case"> Match case</label>`,
+        buttons: [
+          { label: 'Cancel' },
+          { label: 'Replace All', primary: true, onClick: close => {
+              const needle = document.querySelector('#fr-find').value;
+              const repl = document.querySelector('#fr-repl').value;
+              if (!needle) return;
+              const cs = document.querySelector('#fr-case').checked;
+              const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+              const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+              let n = 0;
+              const hay = t => cs ? t.indexOf(needle) : t.toLowerCase().indexOf(needle.toLowerCase());
+              // forward-only scan so a replacement that contains the search
+              // term can never re-match itself (Word behaves the same)
+              for (const node of nodes) {
+                const t = node.nodeValue;
+                let pos = 0, out = '', idx;
+                for (;;) {
+                  idx = hay(t.slice(pos));
+                  if (idx === -1) break;
+                  const realIdx = pos + idx;
+                  out += t.slice(pos, realIdx) + repl;
+                  pos = realIdx + needle.length;
+                  n++;
+                }
+                node.nodeValue = out + t.slice(pos);
+              }
+              close(); dirty = true; updateWordCount();
+              Notify.toast('Find & Replace', `${n} replacement${n === 1 ? '' : 's'} made.`, 'check');
+            } },
+        ],
+      });
+    });
+    /* print / export PDF via the browser's print engine */
+    body.querySelector('[data-a=print]').addEventListener('click', () => {
+      const frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+      document.body.appendChild(frame);
+      frame.srcdoc = `<!DOCTYPE html><html><head><title>${esc(meta ? meta.name : 'Document')}</title><style>
+        body{font-family:Georgia,'Times New Roman',serif;color:#000;margin:2.5cm;line-height:1.5}
+        h1{font-size:24pt} h2{font-size:18pt} h3{font-size:14pt} table{border-collapse:collapse} td,th{border:1px solid #444;padding:5px 9px} img{max-width:100%}
+        @page{margin:2.5cm}
+      </style></head><body>${page.innerHTML}</body></html>`;
+      frame.onload = () => { try { frame.contentWindow.focus(); frame.contentWindow.print(); } finally { setTimeout(() => frame.remove(), 4000); } };
+      Notify.toast('Print', 'Choose "Save as PDF" in the print dialog to export a PDF.', 'download');
+    });
     body.querySelector('[data-a=tbl]').addEventListener('click', async () => {
       const v = await Modal.prompt('Insert table', 'Rows x columns (e.g. 3x4):', '3x4');
       if (!v) return;
@@ -153,8 +233,8 @@ Apps.register({
 
 /* ---------------- Spreadsheet ---------------- */
 Apps.register({
-  id: 'sheet', name: 'Spreadsheet', icon: 'table', color: 'linear-gradient(135deg,#4ade80,#16a34a)',
-  cat: 'Productivity', desc: 'Grid with formulas (SUM, AVERAGE, MIN, MAX…), XLSX/CSV import & export.', w: 940, h: 600, core: true,
+  id: 'sheet', name: 'Excel · Spreadsheets', icon: 'table', color: 'linear-gradient(135deg,#4ade80,#16a34a)',
+  cat: 'Productivity', desc: 'Excel-style engine: IF/SUMIF/COUNTIF, formats, borders, freeze, sort, charts, XLSX/CSV.', w: 940, h: 600, core: true,
   factory(body, win, args) {
     const ROWS = 100, COLS = 26;
     let cells = {}, fileId = args.fileId || null, meta = null, dirty = false;
@@ -173,13 +253,28 @@ Apps.register({
           <input type="color" value="#1b2733" data-a="scolor" title="Text colour" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
           <input type="color" value="#fff3a3" data-a="sbg" title="Cell background" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
           <button class="ibtn" data-a="sal" title="Centre selected cell">≡</button>
+          <button class="ibtn" data-a="sbd" title="Borders">▦</button>
+          <select data-a="sfmt" title="Number format" style="padding:5px 6px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12px">
+            <option value="">Format</option>
+            <option value="num">1,234</option>
+            <option value="num2">1,234.00</option>
+            <option value="cur">$1,234.00</option>
+            <option value="eur">€1,234.00</option>
+            <option value="pct">12.3%</option>
+            <option value="date">Date</option>
+          </select>
+          <button class="ibtn" data-a="freeze" title="Freeze header row & first column">❄</button>
+          <button class="ibtn" data-a="sortasc" title="Sort rows by this column A→Z">A↓</button>
+          <button class="ibtn" data-a="sortdesc" title="Sort rows by this column Z→A">Z↑</button>
+          <button class="btn sm" data-a="chart">${ic('grid', 13)} Chart</button>
           <button class="ibtn" data-a="sclear" title="Clear style">⌫</button>
           <span style="flex:1"></span>
           <input class="input" data-a="fbar" placeholder="Value or =SUM(A1:A10)" style="width:min(320px,40%);padding:5px 10px;font-size:12.5px" spellcheck="false">
           <span class="badge" data-a="ref">A1</span>
         </div>
         <div class="sh-wrap"><table class="sh-table" data-a="tbl" tabindex="0"></table></div>
-        <div class="statusbar"><span data-a="s1"></span><span>Formulas: =SUM(A1:A9) · AVERAGE · MIN · MAX · COUNT · + − * / ^ ( )</span></div>
+        <div data-a="charts" style="display:none;flex-wrap:wrap;gap:10px;padding:10px;border-top:1px solid var(--stroke);max-height:220px;overflow:auto"></div>
+        <div class="statusbar"><span data-a="s1"></span><span>Formulas: =SUM(A1:A9) · AVERAGE · MIN · MAX · COUNT · IF · SUMIF · COUNTIF · + − * / ^ ( )</span></div>
       </div>`;
     const tbl = body.querySelector('[data-a=tbl]');
     const fbar = body.querySelector('[data-a=fbar]');
@@ -218,6 +313,7 @@ Apps.register({
       function atom() {
         ws();
         if (src[i] === '(') { i++; const v = expr(); ws(); if (src[i] === ')') i++; return v; }
+        if (src[i] === '"') { i++; let s2 = i; while (i < src.length && src[i] !== '"') i++; const str = src.slice(s2, i); if (src[i] === '"') i++; return str; }
         if (/[0-9.]/.test(src[i] || '')) { let s = i; while (i < src.length && /[0-9.]/.test(src[i])) i++; return parseFloat(src.slice(s, i)); }
         if (/[A-Za-z]/.test(src[i] || '')) {
           let s = i; while (i < src.length && /[A-Za-z0-9]/.test(src[i])) i++;
@@ -235,6 +331,24 @@ Apps.register({
             ws(); if (src[i] === ')') i++;
             const flat = args.flat ? args.flat(2) : args;
             const nums = flat.map(numOrNull).filter(v => v !== null);
+            const matchCrit = (v, crit) => {
+              const cs = String(crit);
+              const m = cs.match(/^(>=|<=|<>|=|>|<)(.*)$/);
+              if (m) {
+                const rhs = numOrNull(m[2]); const vn = numOrNull(v);
+                switch (m[1]) {
+                  case '>=': return rhs != null && vn != null && vn >= rhs;
+                  case '<=': return rhs != null && vn != null && vn <= rhs;
+                  case '<>': return !(String(v ?? '') === m[2] || (rhs != null && vn === rhs));
+                  case '>': return rhs != null && vn != null && vn > rhs;
+                  case '<': return rhs != null && vn != null && vn < rhs;
+                  case '=': return String(v ?? '').toLowerCase() === String(m[2]).toLowerCase() || (rhs != null && vn === rhs);
+                }
+              }
+              const cn = numOrNull(cs);
+              if (cn != null) return numOrNull(v) === cn;
+              return String(v ?? '').toLowerCase() === cs.toLowerCase();
+            };
             const fns = {
               SUM: () => nums.reduce((a, b) => a + b, 0),
               AVERAGE: () => nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0,
@@ -253,11 +367,33 @@ Apps.register({
               LEN: () => String(flat[0] ?? '').length,
               CONCAT: () => flat.map(v => String(v ?? '')).join(''),
               CONCATENATE: () => flat.map(v => String(v ?? '')).join(''),
+              IF: () => (args[0] ? args[1] : (args[2] !== undefined ? args[2] : '')),
+              IFERROR: () => args[0] === '#ERROR!' || args[0] === null || args[0] === undefined || args[0] === '' ? (args[1] ?? '') : args[0],
+              SUMIF: () => {
+                const rng = Array.isArray(args[0]) ? args[0] : [args[0]];
+                const sum = Array.isArray(args[2]) ? args[2] : rng;
+                let t = 0;
+                rng.forEach((v, ix) => { if (matchCrit(v, args[1])) { const sv = numOrNull(sum[ix]); if (sv != null) t += sv; } });
+                return t;
+              },
+              COUNTIF: () => {
+                const rng = Array.isArray(args[0]) ? args[0] : [args[0]];
+                return rng.filter(v => matchCrit(v, args[1])).length;
+              },
+              AVERAGEIF: () => {
+                const rng = Array.isArray(args[0]) ? args[0] : [args[0]];
+                const sum = Array.isArray(args[2]) ? args[2] : rng;
+                let t = 0, n = 0;
+                rng.forEach((v, ix) => { if (matchCrit(v, args[1])) { const sv = numOrNull(sum[ix]); if (sv != null) { t += sv; n++; } } });
+                return n ? t / n : 0;
+              },
             };
             if (!fns[name]) throw new Error('#NAME?');
             return fns[name]();
           }
           if (/^[A-Z]+\d+$/.test(name)) return refVal(name);
+          if (name === 'TRUE') return true;
+          if (name === 'FALSE') return false;
           throw new Error('#NAME?');
         }
         throw new Error('#ERROR!');
@@ -265,7 +401,30 @@ Apps.register({
       function unary() { ws(); if (src[i] === '-') { i++; return -unary(); } if (src[i] === '+') { i++; return unary(); } return power(); }
       function power() { const v = atom(); ws(); if (src[i] === '^') { i++; return Math.pow(v, unary()); } return v; }
       function term() { let v = unary(); for (;;) { ws(); const c = src[i]; if (c === '*') { i++; v *= unary(); } else if (c === '/') { i++; v /= unary(); } else break; } return v; }
-      function expr() { let v = term(); for (;;) { ws(); const c = src[i]; if (c === '+') { i++; v += term(); } else if (c === '-') { i++; v -= term(); } else break; } return v; }
+      function cmp() {
+        let v = term();
+        for (;;) {
+          ws();
+          let op = null;
+          if (src.startsWith('>=', i)) op = '>='; else if (src.startsWith('<=', i)) op = '<=';
+          else if (src.startsWith('<>', i)) op = '<>'; else if (src[i] === '>') op = '>';
+          else if (src[i] === '<') op = '<'; else if (src[i] === '=') op = '=';
+          if (!op) break;
+          i += op.length;
+          const r2 = term();
+          const an = numOrNull(v), bn = numOrNull(r2);
+          switch (op) {
+            case '>=': v = an != null && bn != null ? an >= bn : String(v) >= String(r2); break;
+            case '<=': v = an != null && bn != null ? an <= bn : String(v) <= String(r2); break;
+            case '<>': v = !(an != null && bn != null ? an === bn : String(v) === String(r2)); break;
+            case '>': v = an != null && bn != null ? an > bn : String(v) > String(r2); break;
+            case '<': v = an != null && bn != null ? an < bn : String(v) < String(r2); break;
+            case '=': v = an != null && bn != null ? an === bn : String(v).toLowerCase() === String(r2).toLowerCase(); break;
+          }
+        }
+        return v;
+      }
+      function expr() { return cmp(); }
       const v = expr(); ws();
       if (i < src.length) throw new Error('#ERROR!');
       return v;
@@ -274,10 +433,24 @@ Apps.register({
       memo.clear(); visiting.clear();
       return refVal(ref);
     }
+    function fmtNumber(v, fmt) {
+      if (typeof v !== 'number' || !isFinite(v)) return String(v ?? '');
+      switch (fmt) {
+        case 'num': return v.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        case 'num2': return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        case 'cur': return v.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+        case 'eur': return v.toLocaleString(undefined, { style: 'currency', currency: 'EUR' });
+        case 'pct': return (v * 100).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%';
+        case 'date': return new Date(Math.round((v - 25569) * 86400 * 1000)).toLocaleDateString();
+        default: return String(Math.round(v * 1e8) / 1e8);
+      }
+    }
     function display(ref) {
       const v = computed(ref);
       if (v === '' || v === undefined || v === null) return '';
-      if (typeof v === 'number') return String(Math.round(v * 1e8) / 1e8);
+      const cell = cells[ref];
+      if (typeof v === 'number') return fmtNumber(v, cell && cell.st && cell.st.fmt);
+      if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
       return String(v);
     }
     function valueOf(ref) {
@@ -293,6 +466,7 @@ Apps.register({
       if (st.color) s += `color:${st.color};`;
       if (st.bg) s += `background:${st.bg};`;
       if (st.al) s += `text-align:${st.al === 'c' ? 'center' : st.al === 'r' ? 'right' : 'left'};`;
+      if (st.bd) s += 'box-shadow:inset 0 0 0 1.2px #47617a;';
       return s;
     }
     /* ---- grid render ---- */
@@ -332,6 +506,114 @@ Apps.register({
     body.querySelector('[data-a=sbg]').addEventListener('input', e => styleSelected(st => { st.bg = e.target.value; }));
     body.querySelector('[data-a=sal]').addEventListener('click', () => styleSelected(st => { st.al = st.al === 'c' ? '' : 'c'; }));
     body.querySelector('[data-a=sclear]').addEventListener('click', () => styleSelected(st => { for (const k of Object.keys(st)) delete st[k]; }));
+    body.querySelector('[data-a=sbd]').addEventListener('click', () => styleSelected(st => { st.bd = st.bd ? undefined : 1; if (!st.bd) delete st.bd; }));
+    const fmtSel = body.querySelector('[data-a=sfmt]');
+    fmtSel.addEventListener('change', () => { const v = fmtSel.value; fmtSel.value = ''; if (v) styleSelected(st => { if (v === 'gen') delete st.fmt; else st.fmt = v; }); });
+    /* freeze panes: sticky header row + first column (Excel-style) */
+    let freeze = false;
+    function applyFreeze() { tbl.classList.toggle('freeze', freeze); body.querySelector('[data-a=freeze]').classList.toggle('on', freeze); }
+    body.querySelector('[data-a=freeze]').addEventListener('click', () => { freeze = !freeze; applyFreeze(); dirty = true; });
+    /* sort rows 2..N by the selected column (values move with their rows) */
+    function sortByCol(dir) {
+      const order = [];
+      for (let r = 2; r <= ROWS; r++) order.push({ r, key: valueOf(colLetter(sel.c) + r) });
+      const val = v => (typeof v === 'number' ? v : String(v ?? '').toLowerCase());
+      order.sort((a, b) => {
+        const av = val(a.key), bv = val(b.key);
+        const an = typeof av === 'number', bn = typeof bv === 'number';
+        let c = an && bn ? av - bv : an ? -1 : bn ? 1 : String(av).localeCompare(String(bv));
+        return dir === 'asc' ? c : -c;
+      });
+      const snapshot = order.map(o => { const m = {}; for (let c = 0; c < COLS; c++) { const cell = cells[colLetter(c) + o.r]; if (cell) m[c] = cell; } return m; });
+      for (let i = 0; i < order.length; i++) {
+        const rNew = i + 2;
+        for (let c = 0; c < COLS; c++) {
+          const ref = colLetter(c) + rNew;
+          if (snapshot[i][c]) cells[ref] = snapshot[i][c]; else delete cells[ref];
+        }
+      }
+      dirty = true; render(); Notify.toast('Sorted', `Rows sorted by column ${colLetter(sel.c)} (${dir === 'asc' ? 'A→Z' : 'Z→A'}). Formula references stay fixed, like Excel.`, 'sort');
+    }
+    body.querySelector('[data-a=sortasc]').addEventListener('click', () => sortByCol('asc'));
+    body.querySelector('[data-a=sortdesc]').addEventListener('click', () => sortByCol('desc'));
+    /* charts: bar / line / pie rendered as SVG from a range */
+    let charts = [];
+    function chartData(rangeStr) {
+      const refs = rangeRefs(rangeStr.split(':')[0].toUpperCase(), rangeStr.includes(':') ? rangeStr.split(':')[1].toUpperCase() : rangeStr.split(':')[0].toUpperCase());
+      const labels = [], values = [];
+      const m1 = rangeStr.split(':')[0].match(/^[A-Z]+/)[0], m2 = (rangeStr.split(':')[1] || rangeStr.split(':')[0]).match(/^[A-Z]+/)[0];
+      const r1 = parseInt(rangeStr.split(':')[0].match(/\d+/)[0]), r2 = parseInt((rangeStr.split(':')[1] || rangeStr.split(':')[0]).match(/\d+/)[0]);
+      for (let r = r1; r <= r2; r++) {
+        const lv = computed(m1 + r), vv = computed(m2 + r);
+        const nv = numOrNull(vv);
+        if (nv != null) { labels.push(m1 !== m2 ? String(lv ?? '') : String(r)); values.push(nv); }
+      }
+      return { labels, values };
+    }
+    function chartSvg(ch, w, h) {
+      const { labels, values } = chartData(ch.range);
+      if (!values.length) return `<div style="padding:20px;color:var(--text-2);font-size:12px">Range ${esc(ch.range)} has no numbers yet.</div>`;
+      const max = Math.max(...values), min = Math.min(0, ...values);
+      const cols = ['#2f6feb', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#0ea5e9'];
+      let svg = '';
+      const pad = 28, cw = w - pad * 2, chh = h - pad * 2 - 18;
+      if (ch.type === 'pie') {
+        const total = values.reduce((a, b) => a + b, 0) || 1;
+        let a0 = -Math.PI / 2; const cx = w / 2, cy = (h - 18) / 2, rr = Math.min(cw, chh) / 2;
+        values.forEach((v, i) => {
+          const a1 = a0 + (v / total) * Math.PI * 2;
+          const large = a1 - a0 > Math.PI ? 1 : 0;
+          const x1 = cx + rr * Math.cos(a0), y1 = cy + rr * Math.sin(a0), x2 = cx + rr * Math.cos(a1), y2 = cy + rr * Math.sin(a1);
+          svg += `<path d="M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${rr},${rr} 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${cols[i % cols.length]}" opacity=".92"><title>${esc(labels[i] || i + 1)}: ${v}</title></path>`;
+          a0 = a1;
+        });
+      } else if (ch.type === 'line') {
+        const pts = values.map((v, i) => [pad + (i + 0.5) * cw / values.length, pad + chh - (v - min) / (max - min || 1) * chh]);
+        svg += pts.map((p, i) => i ? `L${p[0].toFixed(1)},${p[1].toFixed(1)}` : `M${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+        svg = `<path d="${svg}" fill="none" stroke="#2f6feb" stroke-width="2.5"/>` + pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="#2f6feb"/>`).join('');
+      } else {
+        const bw = cw / values.length * 0.62;
+        svg = values.map((v, i) => {
+          const bh = (v - min) / (max - min || 1) * chh;
+          const x = pad + (i + 0.5) * cw / values.length - bw / 2, y = pad + chh - bh;
+          return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(bh, 1).toFixed(1)}" rx="3" fill="${cols[i % cols.length]}" opacity=".92"><title>${esc(labels[i] || i + 1)}: ${v}</title></rect>`;
+        }).join('');
+      }
+      if (ch.type !== 'pie') svg += `<line x1="${pad}" y1="${pad + chh}" x2="${w - pad}" y2="${pad + chh}" stroke="var(--stroke)"/>`;
+      if (values.length <= 12) svg += (ch.type === 'pie'
+        ? values.map((v, i) => `<text x="${pad + i * ((w - pad * 2) / values.length)}" y="${h - 4}" font-size="10" fill="var(--text-2)" text-anchor="middle">${esc((labels[i] || '').slice(0, 8))}</text>`).join('')
+        : values.map((v, i) => `<text x="${(pad + (i + 0.5) * cw / values.length).toFixed(1)}" y="${h - 4}" font-size="10" fill="var(--text-2)" text-anchor="middle">${esc((labels[i] || '').slice(0, 8))}</text>`).join(''));
+      return svg;
+    }
+    function renderCharts() {
+      const host = body.querySelector('[data-a=charts]');
+      if (!charts.length) { host.innerHTML = ''; host.style.display = 'none'; return; }
+      host.style.display = 'flex';
+      host.innerHTML = charts.map(ch => `
+        <div class="chart-card" data-ch="${ch.id}">
+          <div class="chart-hd"><b>${esc(ch.title || 'Chart')}</b><span style="flex:1"></span>
+            <button class="ibtn" data-chpng="${ch.id}" title="Download PNG">${ic('download', 12)}</button>
+            <button class="ibtn" data-chdel="${ch.id}" title="Remove chart">${ic('x', 12)}</button></div>
+          <svg data-chsvg="${ch.id}" width="100%" height="170" viewBox="0 0 340 170" preserveAspectRatio="none">${chartSvg(ch, 340, 170)}</svg>
+          <div style="font-size:10.5px;color:var(--text-2)">${esc(ch.range)} · ${ch.type}</div>
+        </div>`).join('');
+      host.querySelectorAll('[data-chdel]').forEach(b => b.addEventListener('click', () => { charts = charts.filter(c => c.id !== b.dataset.chdel); dirty = true; renderCharts(); }));
+      host.querySelectorAll('[data-chpng]').forEach(b => b.addEventListener('click', () => {
+        const ch = charts.find(c => c.id === b.dataset.chpng);
+        const svg = host.querySelector(`[data-chsvg="${ch.id}"]`);
+        const img = new Image();
+        img.onload = () => { const cv = document.createElement('canvas'); cv.width = 680; cv.height = 340; cv.getContext('2d').drawImage(img, 0, 0, 680, 340); cv.toBlob(bl => downloadBlob(bl, (ch.title || 'chart') + '.png')); };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      }));
+    }
+    body.querySelector('[data-a=chart]').addEventListener('click', async () => {
+      const range = await Modal.prompt('Insert chart', 'Data range (label column : value column), e.g. A1:B5:', 'A1:B5');
+      if (!range) return;
+      const type = await Modal.prompt('Chart type', 'bar, line or pie:', 'bar');
+      if (!type || !['bar', 'line', 'pie'].includes(type.trim().toLowerCase())) { Notify.toast('Chart', 'Type must be bar, line or pie.', 'alert'); return; }
+      charts.push({ id: 'c' + uid(), type: type.trim().toLowerCase(), range: range.trim().toUpperCase(), title: 'Chart ' + (charts.length + 1) });
+      dirty = true; renderCharts();
+    });
     function selectRef(ref) {
       sel = { r: parseInt(ref.match(/\d+/)[0]), c: colNum(ref.match(/^[A-Z]+/)[0]) };
       tbl.querySelectorAll('td.sel').forEach(td => td.classList.remove('sel'));
@@ -405,7 +687,7 @@ Apps.register({
         const rows = SheetIO.csvParse(await f.data.text());
         cells = {};
         rows.forEach((row, r) => row.forEach((v, c) => { if (v !== '') { const n = parseFloat(v); cells[colLetter(c) + (r + 1)] = { v: isNaN(n) ? v : n }; } }));
-      } else if (f.ext === 'cdsheet') { const j = JSON.parse(await f.data.text()); cells = j.cells || {}; }
+      } else if (f.ext === 'cdsheet') { const j = JSON.parse(await f.data.text()); cells = j.cells || {}; charts = j.charts || []; freeze = !!j.freeze; applyFreeze(); renderCharts(); }
       memo.clear(); render(); selectRef('A1');
       WinMan.setTitle(win, f.name + ' — Spreadsheet');
     }
@@ -416,11 +698,11 @@ Apps.register({
     body.querySelector('[data-a=save]').addEventListener('click', async () => {
       const roots = await FS.ensureRoots();
       if (fileId && meta && meta.ext === 'cdsheet') {
-        meta = await FS.saveText(meta.parentId, fileId, meta.name, JSON.stringify({ cells }), 'application/json');
+        meta = await FS.saveText(meta.parentId, fileId, meta.name, JSON.stringify({ cells, charts, freeze }), 'application/json');
       } else {
         const name = await Modal.prompt('Save workbook', 'Name (saved to Documents as .cdsheet):', 'Workbook.cdsheet');
         if (!name) return;
-        meta = await FS.addFile(roots.Documents, name.endsWith('.cdsheet') ? name : name + '.cdsheet', new Blob([JSON.stringify({ cells })], { type: 'application/json' }), { skipWhitelist: true });
+        meta = await FS.addFile(roots.Documents, name.endsWith('.cdsheet') ? name : name + '.cdsheet', new Blob([JSON.stringify({ cells, charts, freeze })], { type: 'application/json' }), { skipWhitelist: true });
         fileId = meta.id;
       }
       dirty = false;
@@ -466,8 +748,8 @@ const DEFAULT_SLIDES = () => [{ bg: null, boxes: [
 ] }];
 
 Apps.register({
-  id: 'slides', name: 'Presentation', icon: 'presentation', color: 'linear-gradient(135deg,#fb923c,#c2410c)',
-  cat: 'Productivity', desc: 'Build slides with text and images, present fullscreen, export PPTX.', w: 940, h: 620, core: true,
+  id: 'slides', name: 'PowerPoint · Slides', icon: 'presentation', color: 'linear-gradient(135deg,#fb923c,#c2410c)',
+  cat: 'Productivity', desc: 'PowerPoint-style slides: transitions, notes, themes, present mode, PPTX round-trip.', w: 940, h: 620, core: true,
   factory(body, win, args) {
     let slides = DEFAULT_SLIDES(), cur = 0, selBox = null, fileId = args.fileId || null, meta = null, dirty = false, boxSeq = 100;
     body.innerHTML = `
@@ -491,6 +773,16 @@ Apps.register({
             <option value="reveal">Transition: reveal</option>
           </select>
           <button class="btn sm" data-a="addslide">${ic('plus', 13)} Slide</button>
+          <button class="btn sm" data-a="dupslide">${ic('copy', 13)} Duplicate</button>
+          <button class="btn sm" data-a="notes">${ic('file-text', 13)} Notes</button>
+          <select data-a="theme" title="Theme" style="padding:5px 8px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+            <option value="">Theme…</option>
+            <option value="light">Clean Light</option>
+            <option value="dark">Midnight</option>
+            <option value="ocean">Ocean</option>
+            <option value="forest">Forest</option>
+            <option value="sunset">Sunset</option>
+          </select>
           <span style="flex:1"></span>
           <button class="ibtn" data-a="fsz-" title="Smaller text">A-</button>
           <button class="ibtn" data-a="fsz+" title="Larger text">A+</button>
@@ -513,7 +805,7 @@ Apps.register({
           </div>
         </div>
       </div>
-      <div id="present-ov"><div class="pslide" data-a="pslide"></div><div class="hint">← → to navigate · Esc to exit</div></div>`;
+      <div id="present-ov"><div class="pslide" data-a="pslide"></div><div class="hint">← → navigate · N notes · Esc exit</div></div>`;
     const canvas = body.querySelector('[data-a=canvas]');
     const list = body.querySelector('[data-a=list]');
     const pov = body.querySelector('#present-ov');
@@ -532,6 +824,8 @@ Apps.register({
       canvas.innerHTML = `<div class="pr-bg" style="${sl.bg ? `background:${sl.bg}` : ''}"></div>` + sl.boxes.map(b => boxHtml(b, true)).join('');
       bindCanvas();
       body.querySelector('[data-a=slidenum]').textContent = `Slide ${cur + 1} / ${slides.length}`;
+      const np = body.querySelector('.pr-notes');
+      if (np && np.style.display !== 'none') { np.querySelector('[data-a=notestext]').value = sl.notes || ''; np.querySelector('div').textContent = `Speaker notes (slide ${cur + 1})`; }
       const ts = body.querySelector('[data-a=trans]');
       if (ts) ts.value = sl.trans || 'none';
       renderList();
@@ -549,6 +843,18 @@ Apps.register({
       }));
       list.querySelector('[data-add]').addEventListener('click', () => { slides.push({ bg: null, boxes: [] }); cur = slides.length - 1; dirty = true; renderStage(); });
     }
+    /* speaker notes panel */
+    const notesPanel = document.createElement('div');
+    notesPanel.className = 'pr-notes';
+    notesPanel.style.cssText = 'display:none;padding:8px 12px;border-top:1px solid var(--stroke);flex:none';
+    notesPanel.innerHTML = `<div style="font-size:11.5px;color:var(--text-2);margin-bottom:4px">Speaker notes (slide ${1})</div><textarea class="input" data-a="notestext" rows="3" placeholder="Notes for the presenter — press N in present mode to see them"></textarea>`;
+    (body.querySelector('.app') || body).appendChild(notesPanel);
+    body.querySelector('[data-a=notes]').addEventListener('click', () => {
+      const show = notesPanel.style.display === 'none';
+      notesPanel.style.display = show ? 'block' : 'none';
+      if (show) { notesPanel.querySelector('[data-a=notestext]').value = slides[cur].notes || ''; notesPanel.querySelector('div').textContent = `Speaker notes (slide ${cur + 1})`; }
+    });
+    notesPanel.querySelector('[data-a=notestext]').addEventListener('input', e => { slides[cur].notes = e.target.value; dirty = true; });
     function miniBox(b) {
       const s = (v) => v + '%';
       if (b.type === 'img') return `<div style="position:absolute;left:${s(b.x)};top:${s(b.y)};width:${s(b.w)};height:${s(b.h)}"><img src="${b.src}" style="width:100%;height:100%;object-fit:cover"></div>`;
@@ -635,6 +941,30 @@ Apps.register({
     body.querySelector('[data-a=addtext]').addEventListener('click', () => addBox('text'));
     body.querySelector('[data-a=addimg]').addEventListener('click', addImage);
     body.querySelector('[data-a=addslide]').addEventListener('click', () => list.querySelector('[data-add]').click());
+    body.querySelector('[data-a=dupslide]').addEventListener('click', () => {
+      const copy = JSON.parse(JSON.stringify(slides[cur]));
+      copy.boxes.forEach(b => { b.id = 'b' + (++boxSeq); });
+      slides.splice(cur + 1, 0, copy);
+      cur = cur + 1; dirty = true; renderStage();
+      Notify.toast('Slide duplicated', `Slide ${cur + 1} created.`, 'copy');
+    });
+    const THEMES = {
+      light: { bg: '#ffffff', title: '#1b2733', body: '#5b6b7e' },
+      dark: { bg: '#0f1724', title: '#ffffff', body: '#9fb0c3' },
+      ocean: { bg: '#0d3b66', title: '#ffffff', body: '#bee9ff' },
+      forest: { bg: '#14532d', title: '#fefce8', body: '#bbf7d0' },
+      sunset: { bg: '#431407', title: '#fed7aa', body: '#fdba74' },
+    };
+    const themeSel = body.querySelector('[data-a=theme]');
+    themeSel.addEventListener('change', () => {
+      const t = THEMES[themeSel.value];
+      themeSel.value = '';
+      if (!t) return;
+      slides[cur].bg = t.bg;
+      slides[cur].boxes.forEach((b, i) => { if (b.type === 'text') b.color = i === 0 ? t.title : t.body; });
+      dirty = true; renderStage();
+      Notify.toast('Theme applied', `"${themeSel.options.find ? '' : ''}" theme applied to slide ${cur + 1}.`, 'palette');
+    });
     body.querySelector('[data-a=bg]').addEventListener('click', async () => {
       const c = await Modal.prompt('Slide background', 'Colour (hex, e.g. #123456 or leave blank for white):', slides[cur].bg || '');
       slides[cur].bg = c ? (/^#?[0-9a-fA-F]{6}$/.test(c) ? (c.startsWith('#') ? c : '#' + c) : null) : null;
@@ -678,17 +1008,27 @@ Apps.register({
         pb.style.animationDelay = Math.min(i * 120, 900) + 'ms';
         pb.classList.add('pbox-in');
       });
+      if (notesShown) notesOv.textContent = sl.notes || '(no notes on this slide)';
     }
     body.querySelector('[data-a=play]').addEventListener('click', () => { cur = cur; renderPresent(); pov.classList.add('show'); });
     pov.addEventListener('click', e => {
       if (e.target === pov) { pov.classList.remove('show'); return; }
       cur = (cur + 1) % slides.length; renderPresent();
     });
+    let notesShown = false;
+    const notesOv = document.createElement('div');
+    notesOv.style.cssText = 'position:absolute;left:16px;bottom:40px;max-width:46%;background:rgba(8,14,26,.82);color:#fff;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.5;display:none;pointer-events:none';
+    pov.appendChild(notesOv);
     const pkey = e => {
       if (!pov.classList.contains('show')) return;
       if (e.key === 'ArrowRight' || e.key === ' ') { cur = (cur + 1) % slides.length; renderPresent(); e.preventDefault(); }
       else if (e.key === 'ArrowLeft') { cur = (cur - 1 + slides.length) % slides.length; renderPresent(); e.preventDefault(); }
-      else if (e.key === 'Escape') pov.classList.remove('show');
+      else if (e.key === 'n' || e.key === 'N') {
+        notesShown = !notesShown;
+        notesOv.style.display = notesShown ? 'block' : 'none';
+        notesOv.textContent = slides[cur].notes || '(no notes on this slide)';
+      }
+      else if (e.key === 'Escape') { pov.classList.remove('show'); notesShown = false; notesOv.style.display = 'none'; }
     };
     document.addEventListener('keydown', pkey);
 

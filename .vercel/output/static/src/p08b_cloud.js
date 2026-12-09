@@ -22,6 +22,10 @@ const Cloud = {
   fbUser: null,
   auth: null, db: null, storage: null,
   _kvTimers: {}, _profTimer: null, _rulesWarned: false,
+  /* Free-tier optimisation: Cloud Storage free allowance is 5 GB per
+     project (shared by all users). 1 GiB per user keeps headroom —
+     Firestore metadata uses its separate 1 GiB free tier. No billing. */
+  FREE_QUOTA: 1024 * 1024 * 1024,
 
   state() {
     if (this.mode === 'available' && this.fbUser) return 'signed-in';
@@ -85,17 +89,42 @@ const Cloud = {
   },
   async signInGoogle() {
     const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     try {
       const cred = await this.auth.signInWithPopup(provider);
       return cred.user;
     } catch (e) {
-      if (String(e.code || '').includes('POPUP_BLOCKED') || String(e.code || '').includes('popup-blocked') ||
-          String(e.code || '').includes('operation-not-supported')) {
-        await this.auth.signInWithRedirect(provider);
-        return null; // page redirects; onAuthStateChanged continues after reload
+      const c = String(e.code || '');
+      // any popup failure other than an explicit user cancel → seamless redirect fallback
+      if (!c.includes('popup-closed-by-user') && !c.includes('cancelled-popup-request')) {
+        try {
+          await this.auth.signInWithRedirect(provider);
+          return null; // page redirects; onAuthStateChanged continues after reload
+        } catch (e2) {
+          e = e2;
+        }
       }
+      // actionable help for the two common console misconfigurations
+      const cc = String(e.code || '');
+      if (cc.includes('unauthorized-domain') || cc.includes('operation-not-allowed')) this.googleFixModal(cc);
       throw e;
     }
+  },
+
+  googleFixModal(code) {
+    const domain = location.hostname;
+    Modal.open({
+      title: 'Fix Google sign-in', wide: true, body: `
+      <p>The popup failed because of <code>${esc(code || 'auth error')}</code>. This is a one-time switch in the Firebase console (free):</p>
+      <ol style="font-size:12.5px;line-height:1.9;margin-left:18px">
+        <li><b>Enable the provider:</b> Firebase console → Authentication → Sign-in method → <b>Google</b> → Enable → set a support email → Save.</li>
+        <li><b>Authorise this domain:</b> Authentication → Settings → <b>Authorized domains</b> → Add domain → <code>${esc(domain || 'your-domain')}</code><br>
+        <span style="font-size:11.5px;color:var(--text-2)">localhost is pre-authorised; also add your deployed domain (e.g. clouddesk-xxxx.vercel.app) after the first deploy.</span></li>
+        <li>Reload CloudDesk and click <b>Sign in with Google</b> again.</li>
+      </ol>
+      <p style="font-size:11.5px;color:var(--text-2)">If Google sign-in still fails, email/password sign-up always works — Google is a separate switch in the console.</p>`,
+      buttons: [{ label: 'Got it' }],
+    });
   },
   async sendReset(email) { await this.auth.sendPasswordResetEmail(email.trim()); },
 
@@ -119,7 +148,7 @@ const Cloud = {
       displayName: fbUser.displayName || (fbUser.email || 'User').split('@')[0],
       photoURL: fbUser.photoURL || null,
       avatarHue: this.hueFrom(fbUser.uid),
-      quotaBytes: 250 * 1024 * 1024,
+      quotaBytes: this.FREE_QUOTA,
       settings: { ...DEFAULT_SETTINGS },
       createdAt: Date.now(),
       cloud: true,
@@ -142,7 +171,7 @@ const Cloud = {
         displayName: State.user.displayName,
         photoURL: fbUser.photoURL || null,
         settings: State.settings,
-        quotaBytes: State.user.quotaBytes,
+        quotaBytes: this.FREE_QUOTA,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }, { merge: true });
@@ -152,6 +181,8 @@ const Cloud = {
     const locals = await DB.byIndex('files', 'owner', State.user.id);
     if (!locals.some(f => f.kind === 'file' && !f.trashed)) { try { await seedUserFiles(State.user); } catch (e) { console.warn(e); } }
     LockScreen.hide();
+    const bootEl = $('#boot');
+    if (bootEl) bootEl.style.display = 'none';   // boot-resume path: LockScreen.show() never ran
     DesktopUI.render();
     Taskbar.render();
     Widgets.render();
@@ -215,7 +246,9 @@ const Cloud = {
       }
       const udoc = await this.db.collection('users').doc(uid2).get();
       if (udoc.exists && udoc.data().quotaBytes) {
-        State.user.quotaBytes = udoc.data().quotaBytes;
+        // free-tier upgrade path: raise stored quotas below the current allowance
+        State.user.quotaBytes = Math.max(udoc.data().quotaBytes, this.FREE_QUOTA);
+        if (State.user.quotaBytes !== udoc.data().quotaBytes) this.pushProfile();
         if (udoc.data().settings) State.settings = Object.assign({}, DEFAULT_SETTINGS, udoc.data().settings);
         applySettings();
       }
@@ -352,7 +385,7 @@ const Cloud = {
         displayName: u.displayName,
         photoURL: this.fbUser && this.fbUser.photoURL ? this.fbUser.photoURL : null,
         settings: State.settings,
-        quotaBytes: u.quotaBytes,
+        quotaBytes: this.FREE_QUOTA,
         updatedAt: Date.now(),
       }, { merge: true }).catch(e => this._syncError(e, true));
     }, 1000);

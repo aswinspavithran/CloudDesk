@@ -384,6 +384,7 @@ const SlideIO = {
     const enc = s => new TextEncoder().encode(s);
     const entries = [];
     const slideRels = [];
+    const notesOverrides = [];
     let mediaCount = 0;
     slides.forEach((sl, si) => {
       const rels = [];
@@ -413,6 +414,20 @@ const SlideIO = {
       const bg = sl.bg ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${sl.bg.replace('#', '').toUpperCase()}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
       const trans = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', reveal: '<p:reveal thruBlk="0" dir="horz"/>' }[sl.trans || 'none'] || '';
       const slide = XML_HDR + `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapesXml.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans ? `<p:transition spd="med">${trans}</p:transition>` : ''}</p:sld>`;
+      // speaker notes: real notesSlide part so notes survive into PowerPoint
+      if (sl.notes && String(sl.notes).trim()) {
+        rels.push(`<Relationship Id="rId${rels.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${si + 1}.xml"/>`);
+        notesOverrides.push(`<Override PartName="/ppt/notesSlides/notesSlide${si + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>`);
+        entries.push({ name: `ppt/notesSlides/notesSlide${si + 1}.xml`, data: enc(XML_HDR +
+          '<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">' +
+          '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+          `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>` +
+          `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${EMU_H}" cy="${EMU_W}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+          `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>${xesc(String(sl.notes).trim())}</a:t></a:r></a:p></p:txBody></p:sp>` +
+          '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>') });
+        entries.push({ name: `ppt/notesSlides/_rels/notesSlide${si + 1}.xml.rels`, data: enc(XML_HDR +
+          `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${si + 1}.xml"/></Relationships>`) });
+      }
       entries.push({ name: `ppt/slides/slide${si + 1}.xml`, data: enc(slide) });
       entries.push({ name: `ppt/slides/_rels/slide${si + 1}.xml.rels`, data: enc(XML_HDR + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`) });
       slideRels.push(`<Relationship Id="rId${si + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${si + 1}.xml"/>`);
@@ -449,7 +464,7 @@ const SlideIO = {
       '<a:fmtScheme name="CloudDesk"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>') });
     const ctDefaults = `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/>`;
     const ctOverrides = `<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>` +
-      slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('');
+      slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('') + notesOverrides.join('');
     entries.unshift({ name: '[Content_Types].xml', data: enc(XML_HDR + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${ctDefaults}${ctOverrides}</Types>`) });
     entries.splice(1, 0, { name: '_rels/.rels', data: enc(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>') });
     return Zip.create(entries);
@@ -526,6 +541,15 @@ const SlideIO = {
         });
       }
       slides.push(sl);
+    }
+    // speaker notes: notesSlideN ↔ slideN (index-based match)
+    for (const e2 of entries) {
+      const m2 = e2.name.match(/notesSlide(\d+)\.xml$/);
+      if (!m2) continue;
+      const nx = new DOMParser().parseFromString(new TextDecoder().decode(e2.bytes), 'application/xml');
+      const text = [...nx.getElementsByTagName('a:t')].map(t => t.textContent).join(' ').trim();
+      const target = slides[parseInt(m2[1]) - 1];
+      if (target && text && text !== 'Notes Placeholder') target.notes = text;
     }
     return slides;
   },

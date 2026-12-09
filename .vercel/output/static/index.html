@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CloudDesk — Virtual Desktop</title>
+<title>Windows 11 Web OS — CloudDesk</title>
+<meta name="theme-color" content="#2f6feb">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
 <style>
 /* ============ Base / design tokens ============ */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -758,6 +762,15 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
 @keyframes ptrans-reveal{from{clip-path:inset(0 0 0 50%);opacity:.3}to{clip-path:inset(0 0 0 0);opacity:1}}
 .pbox-in{animation:pbox-in .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes pbox-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+/* Spreadsheet v3: freeze panes + chart cards */
+.sh-table.freeze th{position:sticky;z-index:3;background:var(--win-bg)}
+.sh-table.freeze thead th, .sh-table.freeze tr:first-child th{top:0}
+.sh-table.freeze th.hcol{left:0;z-index:4}
+.sh-table.freeze tr:first-child th.hcol{left:0;top:0;z-index:5}
+.chart-card{border:1px solid var(--stroke);border-radius:10px;background:var(--hover);padding:8px 10px;min-width:300px;flex:1;max-width:420px}
+.chart-hd{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px}
+.chart-hd .ibtn{width:22px;height:22px}
+.ibtn.on{background:var(--accent);color:#fff}
 </style>
 <body data-theme="light">
 
@@ -1957,6 +1970,8 @@ const Cloud = {
 
   async signUpEmail(email, password, displayName) {
     const cred = await this.auth.createUserWithEmailAndPassword(email.trim(), password);
+    // real Firebase email verification (works once the console SMTP quota allows it — free tier)
+    try { await cred.user.sendEmailVerification(); Notify.toast('Verify your email', 'A verification link was sent to ' + email.trim() + '.', 'mail'); } catch (e) { console.warn('verification mail:', e.code); }
     if (displayName && displayName.trim()) {
       try { await cred.user.updateProfile({ displayName: displayName.trim() }); } catch (e) { /* cosmetic */ }
       this.fbUser = this.auth.currentUser;
@@ -2761,6 +2776,40 @@ const Drive = {
       if (String(e.status) === '403') return null; // not permitted with drive.file — UI shows honest note
       throw e;
     }
+  },
+
+  /* ---------------- Google Workspace (the REAL Docs/Sheets/Slides) ----------------
+     Google's editors cannot be embedded (X-Frame-Options), so CloudDesk creates
+     or opens the genuine Google files via Drive API and launches them in their
+     own tab. Files created this way are owned by the user (drive.file scope). */
+  WS_MIME: {
+    doc: 'application/vnd.google-apps.document',
+    sheet: 'application/vnd.google-apps.spreadsheet',
+    slides: 'application/vnd.google-apps.presentation',
+  },
+  wsUrl(mime, id) {
+    if (mime === this.WS_MIME.sheet) return `https://docs.google.com/spreadsheets/d/${id}/edit`;
+    if (mime === this.WS_MIME.slides) return `https://docs.google.com/presentation/d/${id}/edit`;
+    return `https://docs.google.com/document/d/${id}/edit`;
+  },
+  wsProduct(mime) {
+    if (mime === this.WS_MIME.sheet) return 'Google Sheets';
+    if (mime === this.WS_MIME.slides) return 'Google Slides';
+    return 'Google Docs';
+  },
+  async createWorkspace(kind, name) {
+    await this.auth();
+    const mime = this.WS_MIME[kind];
+    if (!mime) throw new Error('Unknown Google Workspace type');
+    const r = await this.call('/files?fields=id,name,webViewLink', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name || ('Untitled ' + (kind === 'doc' ? 'document' : kind === 'sheet' ? 'spreadsheet' : 'presentation')), mimeType: mime }),
+    });
+    const j = await r.json();
+    Notify.toast('Created in Google Workspace', `${j.name} — opening in ${this.wsProduct(mime)}.`, 'cloud');
+    window.open(j.webViewLink || this.wsUrl(mime, j.id), '_blank');
+    return j;
   },
 };
 /* ==================================================================
@@ -3628,11 +3677,20 @@ const StartMenu = {
         $('#st-allbtn').innerHTML = `${ic('arrow-left', 13)} Back`;
       }
       grid.querySelectorAll('[data-app]').forEach(b => b.addEventListener('click', () => { this.close(); Apps.open(b.dataset.app); }));
+      // Google Workspace: the REAL Docs/Sheets/Slides (opens in their own tab — Google forbids embedding)
+      const wsHtml = Drive.configured() && Drive.connected ? `
+        <div class="st-sec st-hdr"><h5>Google Workspace — the real apps</h5></div>
+        <div style="display:flex;gap:8px;padding:4px 14px 10px;flex-wrap:wrap">
+          <button class="btn sm" data-gws="doc" style="gap:7px"><span class="tile" style="--tbg:linear-gradient(135deg,#4285f4,#1a73e8);width:20px;height:20px;border-radius:5px">${ic('file-text', 12)}</span> Google Docs</button>
+          <button class="btn sm" data-gws="sheet" style="gap:7px"><span class="tile" style="--tbg:linear-gradient(135deg,#34a853,#188038);width:20px;height:20px;border-radius:5px">${ic('grid', 12)}</span> Google Sheets</button>
+          <button class="btn sm" data-gws="slides" style="gap:7px"><span class="tile" style="--tbg:linear-gradient(135deg,#fbbc04,#ea8600);width:20px;height:20px;border-radius:5px">${ic('presentation', 12)}</span> Google Slides</button>
+        </div>` : '';
       // recommended
-      if (recent.length) {
-        results.innerHTML = '<div class="st-sec st-hdr"><h5>Recommended</h5></div><div class="st-list">' + recent.slice(0, 6).map(f =>
-          `<div class="wrow side-row" data-file="${f.id}">${ic(EXT_ICON[kindOfExt(f.ext)], 15)}<span class="n">${esc(f.name)}</span><span class="c">${fmtDate(f.updatedAt, false)}</span></div>`).join('') + '</div>';
+      if (recent.length || wsHtml) {
+        results.innerHTML = wsHtml + (recent.length ? '<div class="st-sec st-hdr"><h5>Recommended</h5></div><div class="st-list">' + recent.slice(0, 6).map(f =>
+          `<div class="wrow side-row" data-file="${f.id}">${ic(EXT_ICON[kindOfExt(f.ext)], 15)}<span class="n">${esc(f.name)}</span><span class="c">${fmtDate(f.updatedAt, false)}</span></div>`).join('') + '</div>' : '');
         results.querySelectorAll('[data-file]').forEach(r => r.addEventListener('click', async () => { this.close(); const f = await FS.get(r.dataset.file); if (f) openFile(f); }));
+        results.querySelectorAll('[data-gws]').forEach(r => r.addEventListener('click', async () => { this.close(); await Drive.createWorkspace(r.dataset.gws); }));
       }
     }
     // footer user
@@ -4191,6 +4249,62 @@ const Expl = {
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
     DesktopUI.render();
   },
+  // real compression utility on top of the built-in ZIP engine
+  async compressSel(target) {
+    if (!this.clipboard && true) { /* selection comes from the explorer state */ }
+    const sel = this._selectedIds || [];
+    if (!sel.length) { Notify.toast('Compress', 'Select files or folders first.', 'info'); return; }
+    const roots = await FS.ensureRoots();
+    const dest = target === 'desktop' ? roots.Desktop : target;
+    const entries = [];
+    const walk = async (id, prefix) => {
+      const f = await FS.getAny(id);
+      if (!f) return;
+      if (f.kind === 'folder') {
+        const kids = await FS.list(f.id);
+        if (!kids.length) entries.push({ name: prefix + f.name + '/.keep', data: new Uint8Array(0) });
+        for (const k of kids) await walk(k.id, prefix + f.name + '/');
+      } else {
+        if (!f.data) return;
+        entries.push({ name: prefix + f.name, data: new Uint8Array(await f.data.arrayBuffer()) });
+      }
+    };
+    let n = 0;
+    for (const id of sel) { const f = await FS.getAny(id); if (f && !f.trashed) { await walk(id, ''); n++; } }
+    if (!entries.length) { Notify.toast('Compress', 'Nothing to compress.', 'info'); return; }
+    const blob = await Zip.create(entries);
+    const zipName = (n === 1 ? (await FS.getAny(sel[0])).name.replace(/\.[^.]+$/, '') : 'Archive') + '-' + new Date().toISOString().slice(0, 10) + '.zip';
+    await FS.addFile(dest, zipName, blob);
+    Notify.toast('Compressed', `${n} item(s) → ${zipName} (${fmtBytes(blob.size)})`, 'download');
+    document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+    DesktopUI.render();
+  },
+  async extractZip(f) {
+    let entries;
+    try { entries = await Zip.extract(f.data); }
+    catch (e) { Notify.toast('Extract failed', 'Not a readable ZIP file.', 'alert'); return; }
+    const folder = await FS.mkdir(f.parentId, f.name.replace(/\.zip$/i, '') || 'Extracted');
+    let ok = 0, fail = 0;
+    for (const e of entries) {
+      const parts = e.name.split('/').filter(p2 => p2 && p2 !== '.keep');
+      if (!parts.length) continue;
+      let parent = folder.id;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const kids = await FS.list(parent);
+        const ex = kids.find(k => k.kind === 'folder' && k.name === parts[i]);
+        parent = ex ? ex.id : (await FS.mkdir(parent, parts[i])).id;
+      }
+      const isDir = e.name.endsWith('/');
+      try {
+        if (isDir) { const kids = await FS.list(parent); if (!kids.find(k => k.kind === 'folder' && k.name === parts[parts.length - 1])) await FS.mkdir(parent, parts[parts.length - 1]); }
+        else await FS.addFile(parent, parts[parts.length - 1], new Blob([e.data]));
+        ok++;
+      } catch (er) { fail++; }
+    }
+    Notify.toast('Extracted', `${ok} entries into "${folder.name}"${fail ? `, ${fail} failed` : ''}`, 'download');
+    document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+    DesktopUI.render();
+  },
   uploadTo(target) {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.multiple = true;
@@ -4241,6 +4355,7 @@ function fileMenu(x, y, f, onDone) {
       { sep: true },
       { icon: 'star', label: f.favorite ? 'Remove from favourites' : 'Add to favourites', onClick: async () => { await FS.toggleFav(f.id); onDone && onDone(); } },
       { icon: 'trash', label: 'Move to Recycle Bin', key: 'Del', onClick: async () => { await FS.trash(f.id); onDone && onDone(); DesktopUI.render(); Notify.toast('Moved to Recycle Bin', esc(f.name), 'trash'); } },
+      ...(f.kind === 'file' && f.ext === 'zip' ? [{ icon: 'folder-plus', label: 'Extract here', onClick: () => Expl.extractZip(f) }] : []),
       { icon: 'info', label: 'Properties', onClick: () => Properties.file(f) },
     );
     if (f.kind === 'folder') {
@@ -4633,6 +4748,7 @@ function ExplorerFactory(body, win, args) {
         if (!e.ctrlKey && !e.metaKey) { st.sel.clear(); }
         if (st.sel.has(id) && st.sel.size === 1 && !e.ctrlKey) { st.sel.clear(); }
         else st.sel.add(id);
+        Expl._selectedIds = [...st.sel];
         syncSel();
       });
       row.addEventListener('dblclick', async () => {
@@ -4737,7 +4853,7 @@ function ExplorerFactory(body, win, args) {
       } },
       { icon: 'share', label: 'Send a copy to', children: sendToItems },
       { sep: true },
-      ...(item.providerId === 'drive' && item.isGoogleDoc ? [{ icon: 'external', label: 'Open in Google (new tab)', onClick: () => window.open('https://docs.google.com/document/d/' + item.id + '/edit', '_blank') }] : []),
+      ...(item.providerId === 'drive' && item.isGoogleDoc ? [{ icon: 'external', label: `Open in ${Drive.wsProduct(item.mime)} (new tab)`, onClick: () => window.open(Drive.wsUrl(item.mime, item.id), '_blank') }] : []),
       ...(prov.cap.rename ? [{ icon: 'edit', label: 'Rename', onClick: async () => {
         const v = await Modal.prompt('Rename', 'New name:', item.name);
         if (v && v !== item.name) { try { await prov.rename(item, v); onDone && onDone(); } catch (e) { Notify.toast('Rename failed', esc(e.message), 'alert'); } }
@@ -4909,6 +5025,7 @@ function ExplorerFactory(body, win, args) {
         { icon: 'upload', label: 'Upload files', onClick: () => { Expl.uploadTo(st.cur.id === 'root' ? 'root' : st.cur.id); setTimeout(render, 600); } },
         { sep: true },
         { icon: 'paste', label: 'Paste', disabled: !Expl.clipboard.ids.length, onClick: () => { Expl.pasteTo(st.cur.id === 'root' ? 'root' : st.cur.id); setTimeout(render, 300); } },
+        { icon: 'download', label: 'Compress selected → .zip', disabled: !(st.sel.size > 0 && providerOf() === 'cloud'), onClick: () => Expl.compressSel(st.cur.id === 'root' ? 'root' : st.cur.id) },
         { icon: 'refresh', label: 'Refresh', onClick: render },
       ]);
     } else if (st.cur.type === 'device' || st.cur.type === 'drive') {
@@ -5967,6 +6084,7 @@ const SlideIO = {
     const enc = s => new TextEncoder().encode(s);
     const entries = [];
     const slideRels = [];
+    const notesOverrides = [];
     let mediaCount = 0;
     slides.forEach((sl, si) => {
       const rels = [];
@@ -5996,6 +6114,20 @@ const SlideIO = {
       const bg = sl.bg ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${sl.bg.replace('#', '').toUpperCase()}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
       const trans = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', reveal: '<p:reveal thruBlk="0" dir="horz"/>' }[sl.trans || 'none'] || '';
       const slide = XML_HDR + `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapesXml.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans ? `<p:transition spd="med">${trans}</p:transition>` : ''}</p:sld>`;
+      // speaker notes: real notesSlide part so notes survive into PowerPoint
+      if (sl.notes && String(sl.notes).trim()) {
+        rels.push(`<Relationship Id="rId${rels.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${si + 1}.xml"/>`);
+        notesOverrides.push(`<Override PartName="/ppt/notesSlides/notesSlide${si + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>`);
+        entries.push({ name: `ppt/notesSlides/notesSlide${si + 1}.xml`, data: enc(XML_HDR +
+          '<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">' +
+          '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+          `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>` +
+          `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${EMU_H}" cy="${EMU_W}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+          `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>${xesc(String(sl.notes).trim())}</a:t></a:r></a:p></p:txBody></p:sp>` +
+          '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>') });
+        entries.push({ name: `ppt/notesSlides/_rels/notesSlide${si + 1}.xml.rels`, data: enc(XML_HDR +
+          `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${si + 1}.xml"/></Relationships>`) });
+      }
       entries.push({ name: `ppt/slides/slide${si + 1}.xml`, data: enc(slide) });
       entries.push({ name: `ppt/slides/_rels/slide${si + 1}.xml.rels`, data: enc(XML_HDR + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`) });
       slideRels.push(`<Relationship Id="rId${si + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${si + 1}.xml"/>`);
@@ -6032,7 +6164,7 @@ const SlideIO = {
       '<a:fmtScheme name="CloudDesk"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>') });
     const ctDefaults = `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/>`;
     const ctOverrides = `<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>` +
-      slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('');
+      slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('') + notesOverrides.join('');
     entries.unshift({ name: '[Content_Types].xml', data: enc(XML_HDR + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${ctDefaults}${ctOverrides}</Types>`) });
     entries.splice(1, 0, { name: '_rels/.rels', data: enc(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>') });
     return Zip.create(entries);
@@ -6109,6 +6241,15 @@ const SlideIO = {
         });
       }
       slides.push(sl);
+    }
+    // speaker notes: notesSlideN ↔ slideN (index-based match)
+    for (const e2 of entries) {
+      const m2 = e2.name.match(/notesSlide(\d+)\.xml$/);
+      if (!m2) continue;
+      const nx = new DOMParser().parseFromString(new TextDecoder().decode(e2.bytes), 'application/xml');
+      const text = [...nx.getElementsByTagName('a:t')].map(t => t.textContent).join(' ').trim();
+      const target = slides[parseInt(m2[1]) - 1];
+      if (target && text && text !== 'Notes Placeholder') target.notes = text;
     }
     return slides;
   },
@@ -6220,8 +6361,8 @@ const MiniPDF = {
 
 /* ---------------- Document Editor ---------------- */
 Apps.register({
-  id: 'doc', name: 'Document Editor', icon: 'book', color: 'linear-gradient(135deg,#60a5fa,#1d4ed8)',
-  cat: 'Productivity', desc: 'Rich text documents with tables, images and DOCX import/export.', w: 880, h: 620, core: true,
+  id: 'doc', name: 'Word · Documents', icon: 'book', color: 'linear-gradient(135deg,#60a5fa,#1d4ed8)',
+  cat: 'Productivity', desc: 'Word-style rich text editor: tables, images, find & replace, DOCX round-trip, print/PDF.', w: 880, h: 620, core: true,
   factory(body, win, args) {
     let fileId = args.fileId || null, meta = null, dirty = false, lastSeen = 0;
     body.innerHTML = `
@@ -6254,7 +6395,13 @@ Apps.register({
           <button class="ibtn" data-a="img" title="Insert image">${ic('image', 14)}</button>
           <button class="ibtn" data-a="link" title="Insert link">${ic('link', 14)}</button>
           <button class="ibtn" data-a="hr" title="Horizontal line">—</button>
+          <select data-a="spacing" title="Line spacing" style="padding:5px 6px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12px">
+            <option value="">Spacing</option><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option>
+          </select>
+          <button class="btn sm" data-a="find">Find</button>
+          <button class="btn sm" data-a="print">${ic('external', 13)} Print / PDF</button>
           <span style="flex:1"></span>
+          <span class="badge" data-a="wc">0 words</span>
           <span class="badge" data-a="status">New document</span>
         </div>
         <div class="dc-page-wrap"><div class="dc-page" contenteditable="true" spellcheck="true" data-a="page"><h1>Your document</h1><p>Start writing. Use the toolbar to format text, insert tables and images, then Save or Export to .docx.</p></div></div>
@@ -6274,6 +6421,80 @@ Apps.register({
     body.querySelector('[data-a=hcolor]').addEventListener('input', e => fmt('hiliteColor', e.target.value));
     body.querySelector('[data-a=clearfmt]').addEventListener('click', () => fmt('removeFormat'));
     body.querySelector('[data-a=hr]').addEventListener('click', () => fmt('insertHorizontalRule'));
+    /* live word count */
+    const wcEl = body.querySelector('[data-a=wc]');
+    function updateWordCount() {
+      const text = (page.innerText || '').replace(/\s+/g, ' ').trim();
+      const words = text ? text.split(' ').length : 0;
+      wcEl.textContent = `${words} word${words === 1 ? '' : 's'} · ${text.length} chars`;
+    }
+    page.addEventListener('input', updateWordCount);
+    updateWordCount();
+    /* line spacing on the current block (or the whole page) */
+    function blockOf(node) { while (node && node !== page) { if (['P','H1','H2','H3','H4','LI','BLOCKQUOTE','PRE','DIV','TD'].includes(node.tagName)) return node; node = node.parentNode; } return null; }
+    const spSel = body.querySelector('[data-a=spacing]');
+    spSel.addEventListener('change', () => {
+      const v = spSel.value; spSel.value = '';
+      if (!v) return;
+      const sel2 = window.getSelection();
+      const blocks = (sel2 && sel2.anchorNode && page.contains(sel2.anchorNode)) ? [blockOf(sel2.anchorNode)].filter(Boolean)
+        : [...page.children];
+      blocks.forEach(b => { b.style.lineHeight = v; });
+      dirty = true;
+      Notify.toast('Line spacing', blocks.length === 1 ? 'Applied to the current paragraph.' : 'Applied to all paragraphs.', 'check');
+    });
+    /* find & replace across text nodes */
+    body.querySelector('[data-a=find]').addEventListener('click', () => {
+      Modal.open({
+        title: 'Find & Replace', wide: true, body: `
+          <input class="input" id="fr-find" placeholder="Find…" style="margin-bottom:8px">
+          <input class="input" id="fr-repl" placeholder="Replace with (optional)" style="margin-bottom:8px">
+          <label style="font-size:12.5px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="fr-case"> Match case</label>`,
+        buttons: [
+          { label: 'Cancel' },
+          { label: 'Replace All', primary: true, onClick: close => {
+              const needle = document.querySelector('#fr-find').value;
+              const repl = document.querySelector('#fr-repl').value;
+              if (!needle) return;
+              const cs = document.querySelector('#fr-case').checked;
+              const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+              const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+              let n = 0;
+              const hay = t => cs ? t.indexOf(needle) : t.toLowerCase().indexOf(needle.toLowerCase());
+              // forward-only scan so a replacement that contains the search
+              // term can never re-match itself (Word behaves the same)
+              for (const node of nodes) {
+                const t = node.nodeValue;
+                let pos = 0, out = '', idx;
+                for (;;) {
+                  idx = hay(t.slice(pos));
+                  if (idx === -1) break;
+                  const realIdx = pos + idx;
+                  out += t.slice(pos, realIdx) + repl;
+                  pos = realIdx + needle.length;
+                  n++;
+                }
+                node.nodeValue = out + t.slice(pos);
+              }
+              close(); dirty = true; updateWordCount();
+              Notify.toast('Find & Replace', `${n} replacement${n === 1 ? '' : 's'} made.`, 'check');
+            } },
+        ],
+      });
+    });
+    /* print / export PDF via the browser's print engine */
+    body.querySelector('[data-a=print]').addEventListener('click', () => {
+      const frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+      document.body.appendChild(frame);
+      frame.srcdoc = `<!DOCTYPE html><html><head><title>${esc(meta ? meta.name : 'Document')}</title><style>
+        body{font-family:Georgia,'Times New Roman',serif;color:#000;margin:2.5cm;line-height:1.5}
+        h1{font-size:24pt} h2{font-size:18pt} h3{font-size:14pt} table{border-collapse:collapse} td,th{border:1px solid #444;padding:5px 9px} img{max-width:100%}
+        @page{margin:2.5cm}
+      </style></head><body>${page.innerHTML}</body></html>`;
+      frame.onload = () => { try { frame.contentWindow.focus(); frame.contentWindow.print(); } finally { setTimeout(() => frame.remove(), 4000); } };
+      Notify.toast('Print', 'Choose "Save as PDF" in the print dialog to export a PDF.', 'download');
+    });
     body.querySelector('[data-a=tbl]').addEventListener('click', async () => {
       const v = await Modal.prompt('Insert table', 'Rows x columns (e.g. 3x4):', '3x4');
       if (!v) return;
@@ -6366,8 +6587,8 @@ Apps.register({
 
 /* ---------------- Spreadsheet ---------------- */
 Apps.register({
-  id: 'sheet', name: 'Spreadsheet', icon: 'table', color: 'linear-gradient(135deg,#4ade80,#16a34a)',
-  cat: 'Productivity', desc: 'Grid with formulas (SUM, AVERAGE, MIN, MAX…), XLSX/CSV import & export.', w: 940, h: 600, core: true,
+  id: 'sheet', name: 'Excel · Spreadsheets', icon: 'table', color: 'linear-gradient(135deg,#4ade80,#16a34a)',
+  cat: 'Productivity', desc: 'Excel-style engine: IF/SUMIF/COUNTIF, formats, borders, freeze, sort, charts, XLSX/CSV.', w: 940, h: 600, core: true,
   factory(body, win, args) {
     const ROWS = 100, COLS = 26;
     let cells = {}, fileId = args.fileId || null, meta = null, dirty = false;
@@ -6386,13 +6607,28 @@ Apps.register({
           <input type="color" value="#1b2733" data-a="scolor" title="Text colour" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
           <input type="color" value="#fff3a3" data-a="sbg" title="Cell background" style="width:24px;height:24px;border-radius:6px;border:1px solid var(--stroke);background:var(--hover)">
           <button class="ibtn" data-a="sal" title="Centre selected cell">≡</button>
+          <button class="ibtn" data-a="sbd" title="Borders">▦</button>
+          <select data-a="sfmt" title="Number format" style="padding:5px 6px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12px">
+            <option value="">Format</option>
+            <option value="num">1,234</option>
+            <option value="num2">1,234.00</option>
+            <option value="cur">$1,234.00</option>
+            <option value="eur">€1,234.00</option>
+            <option value="pct">12.3%</option>
+            <option value="date">Date</option>
+          </select>
+          <button class="ibtn" data-a="freeze" title="Freeze header row & first column">❄</button>
+          <button class="ibtn" data-a="sortasc" title="Sort rows by this column A→Z">A↓</button>
+          <button class="ibtn" data-a="sortdesc" title="Sort rows by this column Z→A">Z↑</button>
+          <button class="btn sm" data-a="chart">${ic('grid', 13)} Chart</button>
           <button class="ibtn" data-a="sclear" title="Clear style">⌫</button>
           <span style="flex:1"></span>
           <input class="input" data-a="fbar" placeholder="Value or =SUM(A1:A10)" style="width:min(320px,40%);padding:5px 10px;font-size:12.5px" spellcheck="false">
           <span class="badge" data-a="ref">A1</span>
         </div>
         <div class="sh-wrap"><table class="sh-table" data-a="tbl" tabindex="0"></table></div>
-        <div class="statusbar"><span data-a="s1"></span><span>Formulas: =SUM(A1:A9) · AVERAGE · MIN · MAX · COUNT · + − * / ^ ( )</span></div>
+        <div data-a="charts" style="display:none;flex-wrap:wrap;gap:10px;padding:10px;border-top:1px solid var(--stroke);max-height:220px;overflow:auto"></div>
+        <div class="statusbar"><span data-a="s1"></span><span>Formulas: =SUM(A1:A9) · AVERAGE · MIN · MAX · COUNT · IF · SUMIF · COUNTIF · + − * / ^ ( )</span></div>
       </div>`;
     const tbl = body.querySelector('[data-a=tbl]');
     const fbar = body.querySelector('[data-a=fbar]');
@@ -6431,6 +6667,7 @@ Apps.register({
       function atom() {
         ws();
         if (src[i] === '(') { i++; const v = expr(); ws(); if (src[i] === ')') i++; return v; }
+        if (src[i] === '"') { i++; let s2 = i; while (i < src.length && src[i] !== '"') i++; const str = src.slice(s2, i); if (src[i] === '"') i++; return str; }
         if (/[0-9.]/.test(src[i] || '')) { let s = i; while (i < src.length && /[0-9.]/.test(src[i])) i++; return parseFloat(src.slice(s, i)); }
         if (/[A-Za-z]/.test(src[i] || '')) {
           let s = i; while (i < src.length && /[A-Za-z0-9]/.test(src[i])) i++;
@@ -6448,6 +6685,24 @@ Apps.register({
             ws(); if (src[i] === ')') i++;
             const flat = args.flat ? args.flat(2) : args;
             const nums = flat.map(numOrNull).filter(v => v !== null);
+            const matchCrit = (v, crit) => {
+              const cs = String(crit);
+              const m = cs.match(/^(>=|<=|<>|=|>|<)(.*)$/);
+              if (m) {
+                const rhs = numOrNull(m[2]); const vn = numOrNull(v);
+                switch (m[1]) {
+                  case '>=': return rhs != null && vn != null && vn >= rhs;
+                  case '<=': return rhs != null && vn != null && vn <= rhs;
+                  case '<>': return !(String(v ?? '') === m[2] || (rhs != null && vn === rhs));
+                  case '>': return rhs != null && vn != null && vn > rhs;
+                  case '<': return rhs != null && vn != null && vn < rhs;
+                  case '=': return String(v ?? '').toLowerCase() === String(m[2]).toLowerCase() || (rhs != null && vn === rhs);
+                }
+              }
+              const cn = numOrNull(cs);
+              if (cn != null) return numOrNull(v) === cn;
+              return String(v ?? '').toLowerCase() === cs.toLowerCase();
+            };
             const fns = {
               SUM: () => nums.reduce((a, b) => a + b, 0),
               AVERAGE: () => nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0,
@@ -6466,11 +6721,33 @@ Apps.register({
               LEN: () => String(flat[0] ?? '').length,
               CONCAT: () => flat.map(v => String(v ?? '')).join(''),
               CONCATENATE: () => flat.map(v => String(v ?? '')).join(''),
+              IF: () => (args[0] ? args[1] : (args[2] !== undefined ? args[2] : '')),
+              IFERROR: () => args[0] === '#ERROR!' || args[0] === null || args[0] === undefined || args[0] === '' ? (args[1] ?? '') : args[0],
+              SUMIF: () => {
+                const rng = Array.isArray(args[0]) ? args[0] : [args[0]];
+                const sum = Array.isArray(args[2]) ? args[2] : rng;
+                let t = 0;
+                rng.forEach((v, ix) => { if (matchCrit(v, args[1])) { const sv = numOrNull(sum[ix]); if (sv != null) t += sv; } });
+                return t;
+              },
+              COUNTIF: () => {
+                const rng = Array.isArray(args[0]) ? args[0] : [args[0]];
+                return rng.filter(v => matchCrit(v, args[1])).length;
+              },
+              AVERAGEIF: () => {
+                const rng = Array.isArray(args[0]) ? args[0] : [args[0]];
+                const sum = Array.isArray(args[2]) ? args[2] : rng;
+                let t = 0, n = 0;
+                rng.forEach((v, ix) => { if (matchCrit(v, args[1])) { const sv = numOrNull(sum[ix]); if (sv != null) { t += sv; n++; } } });
+                return n ? t / n : 0;
+              },
             };
             if (!fns[name]) throw new Error('#NAME?');
             return fns[name]();
           }
           if (/^[A-Z]+\d+$/.test(name)) return refVal(name);
+          if (name === 'TRUE') return true;
+          if (name === 'FALSE') return false;
           throw new Error('#NAME?');
         }
         throw new Error('#ERROR!');
@@ -6478,7 +6755,30 @@ Apps.register({
       function unary() { ws(); if (src[i] === '-') { i++; return -unary(); } if (src[i] === '+') { i++; return unary(); } return power(); }
       function power() { const v = atom(); ws(); if (src[i] === '^') { i++; return Math.pow(v, unary()); } return v; }
       function term() { let v = unary(); for (;;) { ws(); const c = src[i]; if (c === '*') { i++; v *= unary(); } else if (c === '/') { i++; v /= unary(); } else break; } return v; }
-      function expr() { let v = term(); for (;;) { ws(); const c = src[i]; if (c === '+') { i++; v += term(); } else if (c === '-') { i++; v -= term(); } else break; } return v; }
+      function cmp() {
+        let v = term();
+        for (;;) {
+          ws();
+          let op = null;
+          if (src.startsWith('>=', i)) op = '>='; else if (src.startsWith('<=', i)) op = '<=';
+          else if (src.startsWith('<>', i)) op = '<>'; else if (src[i] === '>') op = '>';
+          else if (src[i] === '<') op = '<'; else if (src[i] === '=') op = '=';
+          if (!op) break;
+          i += op.length;
+          const r2 = term();
+          const an = numOrNull(v), bn = numOrNull(r2);
+          switch (op) {
+            case '>=': v = an != null && bn != null ? an >= bn : String(v) >= String(r2); break;
+            case '<=': v = an != null && bn != null ? an <= bn : String(v) <= String(r2); break;
+            case '<>': v = !(an != null && bn != null ? an === bn : String(v) === String(r2)); break;
+            case '>': v = an != null && bn != null ? an > bn : String(v) > String(r2); break;
+            case '<': v = an != null && bn != null ? an < bn : String(v) < String(r2); break;
+            case '=': v = an != null && bn != null ? an === bn : String(v).toLowerCase() === String(r2).toLowerCase(); break;
+          }
+        }
+        return v;
+      }
+      function expr() { return cmp(); }
       const v = expr(); ws();
       if (i < src.length) throw new Error('#ERROR!');
       return v;
@@ -6487,10 +6787,24 @@ Apps.register({
       memo.clear(); visiting.clear();
       return refVal(ref);
     }
+    function fmtNumber(v, fmt) {
+      if (typeof v !== 'number' || !isFinite(v)) return String(v ?? '');
+      switch (fmt) {
+        case 'num': return v.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        case 'num2': return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        case 'cur': return v.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+        case 'eur': return v.toLocaleString(undefined, { style: 'currency', currency: 'EUR' });
+        case 'pct': return (v * 100).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%';
+        case 'date': return new Date(Math.round((v - 25569) * 86400 * 1000)).toLocaleDateString();
+        default: return String(Math.round(v * 1e8) / 1e8);
+      }
+    }
     function display(ref) {
       const v = computed(ref);
       if (v === '' || v === undefined || v === null) return '';
-      if (typeof v === 'number') return String(Math.round(v * 1e8) / 1e8);
+      const cell = cells[ref];
+      if (typeof v === 'number') return fmtNumber(v, cell && cell.st && cell.st.fmt);
+      if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
       return String(v);
     }
     function valueOf(ref) {
@@ -6506,6 +6820,7 @@ Apps.register({
       if (st.color) s += `color:${st.color};`;
       if (st.bg) s += `background:${st.bg};`;
       if (st.al) s += `text-align:${st.al === 'c' ? 'center' : st.al === 'r' ? 'right' : 'left'};`;
+      if (st.bd) s += 'box-shadow:inset 0 0 0 1.2px #47617a;';
       return s;
     }
     /* ---- grid render ---- */
@@ -6545,6 +6860,114 @@ Apps.register({
     body.querySelector('[data-a=sbg]').addEventListener('input', e => styleSelected(st => { st.bg = e.target.value; }));
     body.querySelector('[data-a=sal]').addEventListener('click', () => styleSelected(st => { st.al = st.al === 'c' ? '' : 'c'; }));
     body.querySelector('[data-a=sclear]').addEventListener('click', () => styleSelected(st => { for (const k of Object.keys(st)) delete st[k]; }));
+    body.querySelector('[data-a=sbd]').addEventListener('click', () => styleSelected(st => { st.bd = st.bd ? undefined : 1; if (!st.bd) delete st.bd; }));
+    const fmtSel = body.querySelector('[data-a=sfmt]');
+    fmtSel.addEventListener('change', () => { const v = fmtSel.value; fmtSel.value = ''; if (v) styleSelected(st => { if (v === 'gen') delete st.fmt; else st.fmt = v; }); });
+    /* freeze panes: sticky header row + first column (Excel-style) */
+    let freeze = false;
+    function applyFreeze() { tbl.classList.toggle('freeze', freeze); body.querySelector('[data-a=freeze]').classList.toggle('on', freeze); }
+    body.querySelector('[data-a=freeze]').addEventListener('click', () => { freeze = !freeze; applyFreeze(); dirty = true; });
+    /* sort rows 2..N by the selected column (values move with their rows) */
+    function sortByCol(dir) {
+      const order = [];
+      for (let r = 2; r <= ROWS; r++) order.push({ r, key: valueOf(colLetter(sel.c) + r) });
+      const val = v => (typeof v === 'number' ? v : String(v ?? '').toLowerCase());
+      order.sort((a, b) => {
+        const av = val(a.key), bv = val(b.key);
+        const an = typeof av === 'number', bn = typeof bv === 'number';
+        let c = an && bn ? av - bv : an ? -1 : bn ? 1 : String(av).localeCompare(String(bv));
+        return dir === 'asc' ? c : -c;
+      });
+      const snapshot = order.map(o => { const m = {}; for (let c = 0; c < COLS; c++) { const cell = cells[colLetter(c) + o.r]; if (cell) m[c] = cell; } return m; });
+      for (let i = 0; i < order.length; i++) {
+        const rNew = i + 2;
+        for (let c = 0; c < COLS; c++) {
+          const ref = colLetter(c) + rNew;
+          if (snapshot[i][c]) cells[ref] = snapshot[i][c]; else delete cells[ref];
+        }
+      }
+      dirty = true; render(); Notify.toast('Sorted', `Rows sorted by column ${colLetter(sel.c)} (${dir === 'asc' ? 'A→Z' : 'Z→A'}). Formula references stay fixed, like Excel.`, 'sort');
+    }
+    body.querySelector('[data-a=sortasc]').addEventListener('click', () => sortByCol('asc'));
+    body.querySelector('[data-a=sortdesc]').addEventListener('click', () => sortByCol('desc'));
+    /* charts: bar / line / pie rendered as SVG from a range */
+    let charts = [];
+    function chartData(rangeStr) {
+      const refs = rangeRefs(rangeStr.split(':')[0].toUpperCase(), rangeStr.includes(':') ? rangeStr.split(':')[1].toUpperCase() : rangeStr.split(':')[0].toUpperCase());
+      const labels = [], values = [];
+      const m1 = rangeStr.split(':')[0].match(/^[A-Z]+/)[0], m2 = (rangeStr.split(':')[1] || rangeStr.split(':')[0]).match(/^[A-Z]+/)[0];
+      const r1 = parseInt(rangeStr.split(':')[0].match(/\d+/)[0]), r2 = parseInt((rangeStr.split(':')[1] || rangeStr.split(':')[0]).match(/\d+/)[0]);
+      for (let r = r1; r <= r2; r++) {
+        const lv = computed(m1 + r), vv = computed(m2 + r);
+        const nv = numOrNull(vv);
+        if (nv != null) { labels.push(m1 !== m2 ? String(lv ?? '') : String(r)); values.push(nv); }
+      }
+      return { labels, values };
+    }
+    function chartSvg(ch, w, h) {
+      const { labels, values } = chartData(ch.range);
+      if (!values.length) return `<div style="padding:20px;color:var(--text-2);font-size:12px">Range ${esc(ch.range)} has no numbers yet.</div>`;
+      const max = Math.max(...values), min = Math.min(0, ...values);
+      const cols = ['#2f6feb', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#0ea5e9'];
+      let svg = '';
+      const pad = 28, cw = w - pad * 2, chh = h - pad * 2 - 18;
+      if (ch.type === 'pie') {
+        const total = values.reduce((a, b) => a + b, 0) || 1;
+        let a0 = -Math.PI / 2; const cx = w / 2, cy = (h - 18) / 2, rr = Math.min(cw, chh) / 2;
+        values.forEach((v, i) => {
+          const a1 = a0 + (v / total) * Math.PI * 2;
+          const large = a1 - a0 > Math.PI ? 1 : 0;
+          const x1 = cx + rr * Math.cos(a0), y1 = cy + rr * Math.sin(a0), x2 = cx + rr * Math.cos(a1), y2 = cy + rr * Math.sin(a1);
+          svg += `<path d="M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${rr},${rr} 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${cols[i % cols.length]}" opacity=".92"><title>${esc(labels[i] || i + 1)}: ${v}</title></path>`;
+          a0 = a1;
+        });
+      } else if (ch.type === 'line') {
+        const pts = values.map((v, i) => [pad + (i + 0.5) * cw / values.length, pad + chh - (v - min) / (max - min || 1) * chh]);
+        svg += pts.map((p, i) => i ? `L${p[0].toFixed(1)},${p[1].toFixed(1)}` : `M${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+        svg = `<path d="${svg}" fill="none" stroke="#2f6feb" stroke-width="2.5"/>` + pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="#2f6feb"/>`).join('');
+      } else {
+        const bw = cw / values.length * 0.62;
+        svg = values.map((v, i) => {
+          const bh = (v - min) / (max - min || 1) * chh;
+          const x = pad + (i + 0.5) * cw / values.length - bw / 2, y = pad + chh - bh;
+          return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(bh, 1).toFixed(1)}" rx="3" fill="${cols[i % cols.length]}" opacity=".92"><title>${esc(labels[i] || i + 1)}: ${v}</title></rect>`;
+        }).join('');
+      }
+      if (ch.type !== 'pie') svg += `<line x1="${pad}" y1="${pad + chh}" x2="${w - pad}" y2="${pad + chh}" stroke="var(--stroke)"/>`;
+      if (values.length <= 12) svg += (ch.type === 'pie'
+        ? values.map((v, i) => `<text x="${pad + i * ((w - pad * 2) / values.length)}" y="${h - 4}" font-size="10" fill="var(--text-2)" text-anchor="middle">${esc((labels[i] || '').slice(0, 8))}</text>`).join('')
+        : values.map((v, i) => `<text x="${(pad + (i + 0.5) * cw / values.length).toFixed(1)}" y="${h - 4}" font-size="10" fill="var(--text-2)" text-anchor="middle">${esc((labels[i] || '').slice(0, 8))}</text>`).join(''));
+      return svg;
+    }
+    function renderCharts() {
+      const host = body.querySelector('[data-a=charts]');
+      if (!charts.length) { host.innerHTML = ''; host.style.display = 'none'; return; }
+      host.style.display = 'flex';
+      host.innerHTML = charts.map(ch => `
+        <div class="chart-card" data-ch="${ch.id}">
+          <div class="chart-hd"><b>${esc(ch.title || 'Chart')}</b><span style="flex:1"></span>
+            <button class="ibtn" data-chpng="${ch.id}" title="Download PNG">${ic('download', 12)}</button>
+            <button class="ibtn" data-chdel="${ch.id}" title="Remove chart">${ic('x', 12)}</button></div>
+          <svg data-chsvg="${ch.id}" width="100%" height="170" viewBox="0 0 340 170" preserveAspectRatio="none">${chartSvg(ch, 340, 170)}</svg>
+          <div style="font-size:10.5px;color:var(--text-2)">${esc(ch.range)} · ${ch.type}</div>
+        </div>`).join('');
+      host.querySelectorAll('[data-chdel]').forEach(b => b.addEventListener('click', () => { charts = charts.filter(c => c.id !== b.dataset.chdel); dirty = true; renderCharts(); }));
+      host.querySelectorAll('[data-chpng]').forEach(b => b.addEventListener('click', () => {
+        const ch = charts.find(c => c.id === b.dataset.chpng);
+        const svg = host.querySelector(`[data-chsvg="${ch.id}"]`);
+        const img = new Image();
+        img.onload = () => { const cv = document.createElement('canvas'); cv.width = 680; cv.height = 340; cv.getContext('2d').drawImage(img, 0, 0, 680, 340); cv.toBlob(bl => downloadBlob(bl, (ch.title || 'chart') + '.png')); };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      }));
+    }
+    body.querySelector('[data-a=chart]').addEventListener('click', async () => {
+      const range = await Modal.prompt('Insert chart', 'Data range (label column : value column), e.g. A1:B5:', 'A1:B5');
+      if (!range) return;
+      const type = await Modal.prompt('Chart type', 'bar, line or pie:', 'bar');
+      if (!type || !['bar', 'line', 'pie'].includes(type.trim().toLowerCase())) { Notify.toast('Chart', 'Type must be bar, line or pie.', 'alert'); return; }
+      charts.push({ id: 'c' + uid(), type: type.trim().toLowerCase(), range: range.trim().toUpperCase(), title: 'Chart ' + (charts.length + 1) });
+      dirty = true; renderCharts();
+    });
     function selectRef(ref) {
       sel = { r: parseInt(ref.match(/\d+/)[0]), c: colNum(ref.match(/^[A-Z]+/)[0]) };
       tbl.querySelectorAll('td.sel').forEach(td => td.classList.remove('sel'));
@@ -6618,7 +7041,7 @@ Apps.register({
         const rows = SheetIO.csvParse(await f.data.text());
         cells = {};
         rows.forEach((row, r) => row.forEach((v, c) => { if (v !== '') { const n = parseFloat(v); cells[colLetter(c) + (r + 1)] = { v: isNaN(n) ? v : n }; } }));
-      } else if (f.ext === 'cdsheet') { const j = JSON.parse(await f.data.text()); cells = j.cells || {}; }
+      } else if (f.ext === 'cdsheet') { const j = JSON.parse(await f.data.text()); cells = j.cells || {}; charts = j.charts || []; freeze = !!j.freeze; applyFreeze(); renderCharts(); }
       memo.clear(); render(); selectRef('A1');
       WinMan.setTitle(win, f.name + ' — Spreadsheet');
     }
@@ -6629,11 +7052,11 @@ Apps.register({
     body.querySelector('[data-a=save]').addEventListener('click', async () => {
       const roots = await FS.ensureRoots();
       if (fileId && meta && meta.ext === 'cdsheet') {
-        meta = await FS.saveText(meta.parentId, fileId, meta.name, JSON.stringify({ cells }), 'application/json');
+        meta = await FS.saveText(meta.parentId, fileId, meta.name, JSON.stringify({ cells, charts, freeze }), 'application/json');
       } else {
         const name = await Modal.prompt('Save workbook', 'Name (saved to Documents as .cdsheet):', 'Workbook.cdsheet');
         if (!name) return;
-        meta = await FS.addFile(roots.Documents, name.endsWith('.cdsheet') ? name : name + '.cdsheet', new Blob([JSON.stringify({ cells })], { type: 'application/json' }), { skipWhitelist: true });
+        meta = await FS.addFile(roots.Documents, name.endsWith('.cdsheet') ? name : name + '.cdsheet', new Blob([JSON.stringify({ cells, charts, freeze })], { type: 'application/json' }), { skipWhitelist: true });
         fileId = meta.id;
       }
       dirty = false;
@@ -6679,8 +7102,8 @@ const DEFAULT_SLIDES = () => [{ bg: null, boxes: [
 ] }];
 
 Apps.register({
-  id: 'slides', name: 'Presentation', icon: 'presentation', color: 'linear-gradient(135deg,#fb923c,#c2410c)',
-  cat: 'Productivity', desc: 'Build slides with text and images, present fullscreen, export PPTX.', w: 940, h: 620, core: true,
+  id: 'slides', name: 'PowerPoint · Slides', icon: 'presentation', color: 'linear-gradient(135deg,#fb923c,#c2410c)',
+  cat: 'Productivity', desc: 'PowerPoint-style slides: transitions, notes, themes, present mode, PPTX round-trip.', w: 940, h: 620, core: true,
   factory(body, win, args) {
     let slides = DEFAULT_SLIDES(), cur = 0, selBox = null, fileId = args.fileId || null, meta = null, dirty = false, boxSeq = 100;
     body.innerHTML = `
@@ -6704,6 +7127,16 @@ Apps.register({
             <option value="reveal">Transition: reveal</option>
           </select>
           <button class="btn sm" data-a="addslide">${ic('plus', 13)} Slide</button>
+          <button class="btn sm" data-a="dupslide">${ic('copy', 13)} Duplicate</button>
+          <button class="btn sm" data-a="notes">${ic('file-text', 13)} Notes</button>
+          <select data-a="theme" title="Theme" style="padding:5px 8px;border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+            <option value="">Theme…</option>
+            <option value="light">Clean Light</option>
+            <option value="dark">Midnight</option>
+            <option value="ocean">Ocean</option>
+            <option value="forest">Forest</option>
+            <option value="sunset">Sunset</option>
+          </select>
           <span style="flex:1"></span>
           <button class="ibtn" data-a="fsz-" title="Smaller text">A-</button>
           <button class="ibtn" data-a="fsz+" title="Larger text">A+</button>
@@ -6726,7 +7159,7 @@ Apps.register({
           </div>
         </div>
       </div>
-      <div id="present-ov"><div class="pslide" data-a="pslide"></div><div class="hint">← → to navigate · Esc to exit</div></div>`;
+      <div id="present-ov"><div class="pslide" data-a="pslide"></div><div class="hint">← → navigate · N notes · Esc exit</div></div>`;
     const canvas = body.querySelector('[data-a=canvas]');
     const list = body.querySelector('[data-a=list]');
     const pov = body.querySelector('#present-ov');
@@ -6745,6 +7178,8 @@ Apps.register({
       canvas.innerHTML = `<div class="pr-bg" style="${sl.bg ? `background:${sl.bg}` : ''}"></div>` + sl.boxes.map(b => boxHtml(b, true)).join('');
       bindCanvas();
       body.querySelector('[data-a=slidenum]').textContent = `Slide ${cur + 1} / ${slides.length}`;
+      const np = body.querySelector('.pr-notes');
+      if (np && np.style.display !== 'none') { np.querySelector('[data-a=notestext]').value = sl.notes || ''; np.querySelector('div').textContent = `Speaker notes (slide ${cur + 1})`; }
       const ts = body.querySelector('[data-a=trans]');
       if (ts) ts.value = sl.trans || 'none';
       renderList();
@@ -6762,6 +7197,18 @@ Apps.register({
       }));
       list.querySelector('[data-add]').addEventListener('click', () => { slides.push({ bg: null, boxes: [] }); cur = slides.length - 1; dirty = true; renderStage(); });
     }
+    /* speaker notes panel */
+    const notesPanel = document.createElement('div');
+    notesPanel.className = 'pr-notes';
+    notesPanel.style.cssText = 'display:none;padding:8px 12px;border-top:1px solid var(--stroke);flex:none';
+    notesPanel.innerHTML = `<div style="font-size:11.5px;color:var(--text-2);margin-bottom:4px">Speaker notes (slide ${1})</div><textarea class="input" data-a="notestext" rows="3" placeholder="Notes for the presenter — press N in present mode to see them"></textarea>`;
+    (body.querySelector('.app') || body).appendChild(notesPanel);
+    body.querySelector('[data-a=notes]').addEventListener('click', () => {
+      const show = notesPanel.style.display === 'none';
+      notesPanel.style.display = show ? 'block' : 'none';
+      if (show) { notesPanel.querySelector('[data-a=notestext]').value = slides[cur].notes || ''; notesPanel.querySelector('div').textContent = `Speaker notes (slide ${cur + 1})`; }
+    });
+    notesPanel.querySelector('[data-a=notestext]').addEventListener('input', e => { slides[cur].notes = e.target.value; dirty = true; });
     function miniBox(b) {
       const s = (v) => v + '%';
       if (b.type === 'img') return `<div style="position:absolute;left:${s(b.x)};top:${s(b.y)};width:${s(b.w)};height:${s(b.h)}"><img src="${b.src}" style="width:100%;height:100%;object-fit:cover"></div>`;
@@ -6848,6 +7295,30 @@ Apps.register({
     body.querySelector('[data-a=addtext]').addEventListener('click', () => addBox('text'));
     body.querySelector('[data-a=addimg]').addEventListener('click', addImage);
     body.querySelector('[data-a=addslide]').addEventListener('click', () => list.querySelector('[data-add]').click());
+    body.querySelector('[data-a=dupslide]').addEventListener('click', () => {
+      const copy = JSON.parse(JSON.stringify(slides[cur]));
+      copy.boxes.forEach(b => { b.id = 'b' + (++boxSeq); });
+      slides.splice(cur + 1, 0, copy);
+      cur = cur + 1; dirty = true; renderStage();
+      Notify.toast('Slide duplicated', `Slide ${cur + 1} created.`, 'copy');
+    });
+    const THEMES = {
+      light: { bg: '#ffffff', title: '#1b2733', body: '#5b6b7e' },
+      dark: { bg: '#0f1724', title: '#ffffff', body: '#9fb0c3' },
+      ocean: { bg: '#0d3b66', title: '#ffffff', body: '#bee9ff' },
+      forest: { bg: '#14532d', title: '#fefce8', body: '#bbf7d0' },
+      sunset: { bg: '#431407', title: '#fed7aa', body: '#fdba74' },
+    };
+    const themeSel = body.querySelector('[data-a=theme]');
+    themeSel.addEventListener('change', () => {
+      const t = THEMES[themeSel.value];
+      themeSel.value = '';
+      if (!t) return;
+      slides[cur].bg = t.bg;
+      slides[cur].boxes.forEach((b, i) => { if (b.type === 'text') b.color = i === 0 ? t.title : t.body; });
+      dirty = true; renderStage();
+      Notify.toast('Theme applied', `"${themeSel.options.find ? '' : ''}" theme applied to slide ${cur + 1}.`, 'palette');
+    });
     body.querySelector('[data-a=bg]').addEventListener('click', async () => {
       const c = await Modal.prompt('Slide background', 'Colour (hex, e.g. #123456 or leave blank for white):', slides[cur].bg || '');
       slides[cur].bg = c ? (/^#?[0-9a-fA-F]{6}$/.test(c) ? (c.startsWith('#') ? c : '#' + c) : null) : null;
@@ -6891,17 +7362,27 @@ Apps.register({
         pb.style.animationDelay = Math.min(i * 120, 900) + 'ms';
         pb.classList.add('pbox-in');
       });
+      if (notesShown) notesOv.textContent = sl.notes || '(no notes on this slide)';
     }
     body.querySelector('[data-a=play]').addEventListener('click', () => { cur = cur; renderPresent(); pov.classList.add('show'); });
     pov.addEventListener('click', e => {
       if (e.target === pov) { pov.classList.remove('show'); return; }
       cur = (cur + 1) % slides.length; renderPresent();
     });
+    let notesShown = false;
+    const notesOv = document.createElement('div');
+    notesOv.style.cssText = 'position:absolute;left:16px;bottom:40px;max-width:46%;background:rgba(8,14,26,.82);color:#fff;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.5;display:none;pointer-events:none';
+    pov.appendChild(notesOv);
     const pkey = e => {
       if (!pov.classList.contains('show')) return;
       if (e.key === 'ArrowRight' || e.key === ' ') { cur = (cur + 1) % slides.length; renderPresent(); e.preventDefault(); }
       else if (e.key === 'ArrowLeft') { cur = (cur - 1 + slides.length) % slides.length; renderPresent(); e.preventDefault(); }
-      else if (e.key === 'Escape') pov.classList.remove('show');
+      else if (e.key === 'n' || e.key === 'N') {
+        notesShown = !notesShown;
+        notesOv.style.display = notesShown ? 'block' : 'none';
+        notesOv.textContent = slides[cur].notes || '(no notes on this slide)';
+      }
+      else if (e.key === 'Escape') { pov.classList.remove('show'); notesShown = false; notesOv.style.display = 'none'; }
     };
     document.addEventListener('keydown', pkey);
 
@@ -7698,6 +8179,106 @@ Apps.register({
     win.onClose = () => { alive = false; document.removeEventListener('cd-transfer-changed', onT); };
   },
 });
+
+/* ---------------- Snipping Tool (real screen capture) ---------------- */
+Apps.register({
+  id: 'snip', name: 'Snipping Tool', icon: 'camera', color: 'linear-gradient(135deg,#38bdf8,#0369a1)',
+  cat: 'System', desc: 'Capture your screen or a window with the browser Screen Capture API (you choose what to share).', w: 640, h: 520, core: true,
+  factory(body, win) {
+    body.innerHTML = `<div class="app">
+      <div class="app-bar"><b style="font-size:13.5px">Snipping Tool</b><span style="flex:1"></span><span class="badge">Screen Capture API</span></div>
+      <div class="app-flex">
+        <div class="app-side">
+          <div class="sec">Capture</div>
+          <button class="btn primary" data-a="new" style="margin:8px">New snip…</button>
+          <p style="font-size:11.5px;color:var(--text-2);padding:0 8px;line-height:1.6">The browser asks which screen, window or tab to share — the permission dialog is always shown, nothing is captured silently.</p>
+          <div class="sec">Last capture</div>
+          <div style="padding:8px"><img data-a="shot" style="max-width:100%;border-radius:8px;border:1px solid var(--stroke)" alt=""></div>
+        </div>
+        <div class="app-main" style="display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center">
+          <div class="empty">${ic('camera', 38)}<b>No snips yet</b><p>Click "New snip", pick what to share, then capture a frame.</p></div>
+        </div>
+      </div></div>`;
+    const shotImg = body.querySelector('[data-a=shot]');
+    let lastBlob = null;
+    body.querySelector('[data-a=new]').addEventListener('click', async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        Notify.toast('Not supported', 'This browser does not expose the Screen Capture API.', 'alert');
+        return;
+      }
+      let stream;
+      try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor' }, audio: false }); }
+      catch (e) { if (e && e.name !== 'NotAllowedError') Notify.toast('Snipping Tool', esc(e.message || String(e)), 'alert'); return; } // user cancelled = silent
+      try {
+        const video = document.createElement('video');
+        video.srcObject = stream; video.muted = true;
+        await video.play();
+        await new Promise(r => setTimeout(r, 350)); // let the frame settle
+        const cv = document.createElement('canvas');
+        cv.width = video.videoWidth || 1280; cv.height = video.videoHeight || 720;
+        cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
+        stream.getTracks().forEach(t => t.stop());
+        lastBlob = await new Promise(res => cv.toBlob(res, 'image/png'));
+        const name = `Snip ${new Date().toLocaleString().replace(/[/:]/g, '-')}.png`;
+        shotImg.src = URL.createObjectURL(lastBlob);
+        body.querySelector('.empty').innerHTML = `${ic('camera', 38)}<b>Snip captured</b><p>${fmtBytes(lastBlob.size)} — saved to Pictures (cloud)</p>`;
+        // persist into the user's Pictures folder (syncs to cloud)
+        const roots = await FS.ensureRoots();
+        await FS.addFile(roots.Pictures, name, lastBlob);
+        Notify.toast('Snip saved', `${name} → Pictures`, 'camera');
+        document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+      } catch (e) {
+        Notify.toast('Capture failed', esc(e.message || String(e)), 'alert');
+        try { stream.getTracks().forEach(t => t.stop()); } catch (e2) { /* already stopped */ }
+      }
+    });
+    shotImg.addEventListener('dblclick', () => { if (lastBlob) downloadBlob(lastBlob, 'snip.png'); });
+  },
+});
+
+/* ---------------- To-Do (real, synced task list) ---------------- */
+Apps.register({
+  id: 'todo', name: 'To-Do', icon: 'check', color: 'linear-gradient(135deg,#f472b6,#be185d)',
+  cat: 'Productivity', desc: 'Personal task list with completion, priorities and cloud sync.', w: 520, h: 560, single: true, core: true,
+  factory(body, win) {
+    body.innerHTML = `<div class="app">
+      <div class="app-bar"><b style="font-size:13.5px">My Tasks</b><span style="flex:1"></span><span class="badge" data-a="count"></span></div>
+      <div style="display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--stroke)">
+        <input class="input" data-a="new" placeholder="Add a task and press Enter…" style="flex:1">
+        <select data-a="prio" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px"><option value="">Normal</option><option value="high">High</option><option value="low">Low</option></select>
+      </div>
+      <div data-a="list" style="overflow:auto;flex:1;padding:6px 10px"></div>
+      <div class="statusbar"><span data-a="s1"></span><span>Saved to your CloudDesk profile</span></div>
+    </div>`;
+    let tasks = null; // loaded async
+    const listEl = body.querySelector('[data-a=list]');
+    const save = () => { KV.set('todoTasks', tasks || []).catch(() => {}); };
+    function render() {
+      const t = tasks || [];
+      const open = t.filter(x => !x.done), doneN = t.length - open.length;
+      body.querySelector('[data-a=count]').textContent = `${open.length} open`;
+      body.querySelector('[data-a=s1]').textContent = doneN ? `${doneN} completed` : '';
+      listEl.innerHTML = t.length ? t.map((x, i) => `
+        <div class="wrow side-row" data-i="${i}" style="${x.done ? 'opacity:.55' : ''}">
+          <input type="checkbox" data-chk="${i}" ${x.done ? 'checked' : ''} style="accent-color:var(--accent)">
+          <span class="n" style="${x.done ? 'text-decoration:line-through' : ''}${x.prio === 'high' && !x.done ? ';color:var(--err,#dc2626);font-weight:600' : ''}">${esc(x.text)}</span>
+          <span class="c">${x.prio === 'high' ? 'High' : x.prio === 'low' ? 'Low' : ''}</span>
+          <button class="ibtn" data-del="${i}" title="Delete">${ic('x', 12)}</button>
+        </div>`).join('') : `<div class="empty">${ic('check', 34)}<b>All clear</b><p>Add your first task above.</p></div>`;
+      listEl.querySelectorAll('[data-chk]').forEach(c => c.addEventListener('change', () => { tasks[+c.dataset.chk].done = c.checked; save(); render(); }));
+      listEl.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { tasks.splice(+b.dataset.del, 1); save(); render(); }));
+    }
+    KV.get('todoTasks', []).then(t => { tasks = Array.isArray(t) ? t : []; render(); });
+    const inp = body.querySelector('[data-a=new]');
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && inp.value.trim()) {
+        tasks = tasks || [];
+        tasks.unshift({ text: inp.value.trim().slice(0, 200), done: false, prio: body.querySelector('[data-a=prio]').value, ts: Date.now() });
+        inp.value = ''; save(); render();
+      }
+    });
+  },
+});
 /* ==================================================================
    CloudDesk — App Store, Settings, Sticky Notes, Clock, 2048
    ================================================================== */
@@ -8370,6 +8951,13 @@ window.CloudDesk = {
     return ok ? 'zip-roundtrip OK' : 'zip-roundtrip FAILED';
   },
 };
+
+/* PWA: offline shell (service worker) — only over http(s), never file:// */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    console.log('[WebOS] offline shell active, scope', reg.scope);
+  }).catch(e => console.warn('[WebOS] service worker unavailable:', e.message));
+}
 </script>
 </body>
 </html>

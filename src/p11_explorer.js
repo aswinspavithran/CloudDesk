@@ -20,6 +20,62 @@ const Expl = {
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
     DesktopUI.render();
   },
+  // real compression utility on top of the built-in ZIP engine
+  async compressSel(target) {
+    if (!this.clipboard && true) { /* selection comes from the explorer state */ }
+    const sel = this._selectedIds || [];
+    if (!sel.length) { Notify.toast('Compress', 'Select files or folders first.', 'info'); return; }
+    const roots = await FS.ensureRoots();
+    const dest = target === 'desktop' ? roots.Desktop : target;
+    const entries = [];
+    const walk = async (id, prefix) => {
+      const f = await FS.getAny(id);
+      if (!f) return;
+      if (f.kind === 'folder') {
+        const kids = await FS.list(f.id);
+        if (!kids.length) entries.push({ name: prefix + f.name + '/.keep', data: new Uint8Array(0) });
+        for (const k of kids) await walk(k.id, prefix + f.name + '/');
+      } else {
+        if (!f.data) return;
+        entries.push({ name: prefix + f.name, data: new Uint8Array(await f.data.arrayBuffer()) });
+      }
+    };
+    let n = 0;
+    for (const id of sel) { const f = await FS.getAny(id); if (f && !f.trashed) { await walk(id, ''); n++; } }
+    if (!entries.length) { Notify.toast('Compress', 'Nothing to compress.', 'info'); return; }
+    const blob = await Zip.create(entries);
+    const zipName = (n === 1 ? (await FS.getAny(sel[0])).name.replace(/\.[^.]+$/, '') : 'Archive') + '-' + new Date().toISOString().slice(0, 10) + '.zip';
+    await FS.addFile(dest, zipName, blob);
+    Notify.toast('Compressed', `${n} item(s) → ${zipName} (${fmtBytes(blob.size)})`, 'download');
+    document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+    DesktopUI.render();
+  },
+  async extractZip(f) {
+    let entries;
+    try { entries = await Zip.extract(f.data); }
+    catch (e) { Notify.toast('Extract failed', 'Not a readable ZIP file.', 'alert'); return; }
+    const folder = await FS.mkdir(f.parentId, f.name.replace(/\.zip$/i, '') || 'Extracted');
+    let ok = 0, fail = 0;
+    for (const e of entries) {
+      const parts = e.name.split('/').filter(p2 => p2 && p2 !== '.keep');
+      if (!parts.length) continue;
+      let parent = folder.id;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const kids = await FS.list(parent);
+        const ex = kids.find(k => k.kind === 'folder' && k.name === parts[i]);
+        parent = ex ? ex.id : (await FS.mkdir(parent, parts[i])).id;
+      }
+      const isDir = e.name.endsWith('/');
+      try {
+        if (isDir) { const kids = await FS.list(parent); if (!kids.find(k => k.kind === 'folder' && k.name === parts[parts.length - 1])) await FS.mkdir(parent, parts[parts.length - 1]); }
+        else await FS.addFile(parent, parts[parts.length - 1], new Blob([e.data]));
+        ok++;
+      } catch (er) { fail++; }
+    }
+    Notify.toast('Extracted', `${ok} entries into "${folder.name}"${fail ? `, ${fail} failed` : ''}`, 'download');
+    document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+    DesktopUI.render();
+  },
   uploadTo(target) {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.multiple = true;
@@ -70,6 +126,7 @@ function fileMenu(x, y, f, onDone) {
       { sep: true },
       { icon: 'star', label: f.favorite ? 'Remove from favourites' : 'Add to favourites', onClick: async () => { await FS.toggleFav(f.id); onDone && onDone(); } },
       { icon: 'trash', label: 'Move to Recycle Bin', key: 'Del', onClick: async () => { await FS.trash(f.id); onDone && onDone(); DesktopUI.render(); Notify.toast('Moved to Recycle Bin', esc(f.name), 'trash'); } },
+      ...(f.kind === 'file' && f.ext === 'zip' ? [{ icon: 'folder-plus', label: 'Extract here', onClick: () => Expl.extractZip(f) }] : []),
       { icon: 'info', label: 'Properties', onClick: () => Properties.file(f) },
     );
     if (f.kind === 'folder') {
@@ -462,6 +519,7 @@ function ExplorerFactory(body, win, args) {
         if (!e.ctrlKey && !e.metaKey) { st.sel.clear(); }
         if (st.sel.has(id) && st.sel.size === 1 && !e.ctrlKey) { st.sel.clear(); }
         else st.sel.add(id);
+        Expl._selectedIds = [...st.sel];
         syncSel();
       });
       row.addEventListener('dblclick', async () => {
@@ -566,7 +624,7 @@ function ExplorerFactory(body, win, args) {
       } },
       { icon: 'share', label: 'Send a copy to', children: sendToItems },
       { sep: true },
-      ...(item.providerId === 'drive' && item.isGoogleDoc ? [{ icon: 'external', label: 'Open in Google (new tab)', onClick: () => window.open('https://docs.google.com/document/d/' + item.id + '/edit', '_blank') }] : []),
+      ...(item.providerId === 'drive' && item.isGoogleDoc ? [{ icon: 'external', label: `Open in ${Drive.wsProduct(item.mime)} (new tab)`, onClick: () => window.open(Drive.wsUrl(item.mime, item.id), '_blank') }] : []),
       ...(prov.cap.rename ? [{ icon: 'edit', label: 'Rename', onClick: async () => {
         const v = await Modal.prompt('Rename', 'New name:', item.name);
         if (v && v !== item.name) { try { await prov.rename(item, v); onDone && onDone(); } catch (e) { Notify.toast('Rename failed', esc(e.message), 'alert'); } }
@@ -738,6 +796,7 @@ function ExplorerFactory(body, win, args) {
         { icon: 'upload', label: 'Upload files', onClick: () => { Expl.uploadTo(st.cur.id === 'root' ? 'root' : st.cur.id); setTimeout(render, 600); } },
         { sep: true },
         { icon: 'paste', label: 'Paste', disabled: !Expl.clipboard.ids.length, onClick: () => { Expl.pasteTo(st.cur.id === 'root' ? 'root' : st.cur.id); setTimeout(render, 300); } },
+        { icon: 'download', label: 'Compress selected → .zip', disabled: !(st.sel.size > 0 && providerOf() === 'cloud'), onClick: () => Expl.compressSel(st.cur.id === 'root' ? 'root' : st.cur.id) },
         { icon: 'refresh', label: 'Refresh', onClick: render },
       ]);
     } else if (st.cur.type === 'device' || st.cur.type === 'drive') {

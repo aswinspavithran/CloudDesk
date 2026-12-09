@@ -1,0 +1,20 @@
+{
+  "name": "Windows 11 Web OS (CloudDesk)",
+  "short_name": "Web OS",
+  "description": "A Windows 11-inspired web operating system: desktop, windows, files and office apps in your browser.",
+  "start_url": "/CloudDesk.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a1526",
+  "theme_color": "#2f6feb",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "File Explorer", "url": "/CloudDesk.html#explorer" },
+    { "name": "Word · Documents", "url": "/CloudDesk.html#doc" }
+  ]
+}

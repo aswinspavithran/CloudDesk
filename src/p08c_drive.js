@@ -304,4 +304,38 @@ const Drive = {
       throw e;
     }
   },
+
+  /* ---------------- Google Workspace (the REAL Docs/Sheets/Slides) ----------------
+     Google's editors cannot be embedded (X-Frame-Options), so CloudDesk creates
+     or opens the genuine Google files via Drive API and launches them in their
+     own tab. Files created this way are owned by the user (drive.file scope). */
+  WS_MIME: {
+    doc: 'application/vnd.google-apps.document',
+    sheet: 'application/vnd.google-apps.spreadsheet',
+    slides: 'application/vnd.google-apps.presentation',
+  },
+  wsUrl(mime, id) {
+    if (mime === this.WS_MIME.sheet) return `https://docs.google.com/spreadsheets/d/${id}/edit`;
+    if (mime === this.WS_MIME.slides) return `https://docs.google.com/presentation/d/${id}/edit`;
+    return `https://docs.google.com/document/d/${id}/edit`;
+  },
+  wsProduct(mime) {
+    if (mime === this.WS_MIME.sheet) return 'Google Sheets';
+    if (mime === this.WS_MIME.slides) return 'Google Slides';
+    return 'Google Docs';
+  },
+  async createWorkspace(kind, name) {
+    await this.auth();
+    const mime = this.WS_MIME[kind];
+    if (!mime) throw new Error('Unknown Google Workspace type');
+    const r = await this.call('/files?fields=id,name,webViewLink', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name || ('Untitled ' + (kind === 'doc' ? 'document' : kind === 'sheet' ? 'spreadsheet' : 'presentation')), mimeType: mime }),
+    });
+    const j = await r.json();
+    Notify.toast('Created in Google Workspace', `${j.name} — opening in ${this.wsProduct(mime)}.`, 'cloud');
+    window.open(j.webViewLink || this.wsUrl(mime, j.id), '_blank');
+    return j;
+  },
 };
