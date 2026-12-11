@@ -48,6 +48,29 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 
 **Not implemented yet (honest)** — window/remote-collaboration (WebRTC sessions, resource-permission backend), full chat file-upload UI, group chats, voice messages, virtual-desktop persistence, clipboard history, backup/restore, AI assistant, workflow automation. These need the Cloud Functions/WebRTC backend layer; foundation rules ship with this release.
 
+### 0.2b-d Firestore rules v3.9 + deployment (owner action required)
+
+The deployed Firebase project is running **outdated security rules** — verified live: `users/{uid}/kv` and `users/{uid}` writes come back `permission-denied`, which is the exact source of the "Cloud sync blocked by security rules" warning and the username-checker failure. The repo's `firestore.rules` (v3.9) is the corrected set; publishing it is a one-minute owner action (no Firebase credentials are available in this build environment):
+
+```
+npm i -g firebase-tools
+firebase login
+firebase use --add                      # select the Cloud Desk project (the one in src/p05_core.js FIREBASE_CONFIG)
+firebase deploy --only firestore:rules  # publishes firestore.rules from the repo root
+```
+
+Or paste `firestore.rules` into Firebase console → Firestore Database → Rules → Publish.
+
+v3.9 rule changes: adds the four collections the app actually uses but the old rules omitted — `shareSessions` (owner-writable live share, code-gated reads), `storeApps` (admin-curated Store overrides), `auditLog` (append-only, admins), `adminInvites` (Main Owner creates; authorize/revoke may only flip `used`/`revoked`, never creator/email/role). Everything else is unchanged: per-user isolation for `users`, `users/{uid}/kv|settings|integrations|blocks`, `files` + `versions` (ownerId-enforced), conversations/messages/meta (participant-only), `usernames` (create-once atomic reservation, updates denied), `emails` (hash get-only), `Admins`/`admins` (self-read; main_owner bootstrap console-only), catch-all deny remains last. No `allow read, write: if true` anywhere.
+
+Until the rules are published, the app now says so honestly: the Quick settings panel shows **"Sync blocked — permission denied by Firestore rules"**, the welcome toast says cloud sync is blocked, and the username checker reports the actual `permission-denied` error instead of pretending the rules are merely missing a feature.
+
+### 0.2b-e Welcome name resolution + sync status (v3.9)
+
+"Welcome, FORGOTTEN CHANNEL" was the Firebase Auth `displayName` of one account containing placeholder junk. `Cloud.niceName()` now resolves the welcome name and rejects placeholder/internal values (`FORGOTTEN CHANNEL`, `undefined`, `null`, `users/…`, field names, >40-char junk): profile/auth display name first, then the Cloud Desk username, then the email prefix, else **"Welcome to Cloud Desk"**. Verified: junk values fall back to the real account identifier; real names pass through untouched.
+
+Cloud sync now has an accurate status machine (`Cloud.sync`: connected / syncing / synced / offline / denied / error) driven by real Firestore outcomes — file pushes, KV pushes and profile writes flip it, `_syncError` maps `permission-denied` → **denied**, network/transient → **offline**, others → **error**. The claim "your files sync to Firebase" appears only when sync actually succeeded; Quick settings shows the live chip with the failing operation's error code when it isn't.
+
 ### 0.2b-c Google Drive OAuth — client ID handling and diagnostics (v3.8)
 
 The OAuth Client ID has **one source of truth**, resolved in this order:
