@@ -48,6 +48,16 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 
 **Not implemented yet (honest)** — window/remote-collaboration (WebRTC sessions, resource-permission backend), full chat file-upload UI, group chats, voice messages, virtual-desktop persistence, clipboard history, backup/restore, AI assistant, workflow automation. These need the Cloud Functions/WebRTC backend layer; foundation rules ship with this release.
 
+### 0.2b-g v3.9.2 — power-menu fix + chat rules fix
+
+Two verified bugs fixed this pass:
+
+1. **Power button (and every context menu) did nothing.** The `.ctx` CSS rule ships `display:none`, and `Ctx.menu()` never made the element visible — the menu opened invisibly, so Start-menu → power (Lock/Restart/Sign out) and all right-click menus appeared dead. `Ctx.menu()` now shows the menu explicitly *before* measuring it (a `display:none` element reports a 0×0 rect, which also broke the viewport clamping). Verified visually: power menu renders with Lock / Restart / Sign out; the full sign-out flow (confirm modal → Firebase signOut → welcome screen, listeners torn down) passes.
+
+2. **Chat: "Firestore rules needed for conversations".** Live probes against the deployed project show ALL conversation operations denied — the rules currently published don't authorize `conversations` at all. Additionally, list queries can never be authorized by a rule that `get()`s the very document being listed, so `firestore.rules` v3.9.2 moves the conversation `read` rule to the query-constraint form (`request.auth.uid in resource.data.participantIds`), which authorizes both the app's `array-contains` list query and single-document gets with participant-only access. Messages/meta keep the parent-`get()` form (valid for subcollection queries; document access calls are permitted during query evaluation within the documented limits). Deploy with `firebase deploy --only firestore:rules`.
+
+Drive on the new bundle verified up to the Google handoff: Explorer → Google Drive shows the setup panel (status bar: "setup needed (OAuth Client ID)"), the setup modal displays the exact origin to authorize and the least-privilege `drive.file` scope; Google errors map to actionable text naming the exact origin to add.
+
 ### 0.2b-f Live status of the rules rollout + the two remaining owner actions (v3.9.1)
 
 Verified live against the project (`cloud-desk-71703`, 2026-12-11): the owner's rewritten Firestore rules **are deployed and working** — the username availability check now succeeds (`asa` → available), and `users/{uid}` profile + kv writes land. Still denied live: `shareSessions`, `storeApps` (both probed with real writes/reads → `permission-denied`), because the deployed version omits the four collections. **Action 1:** deploy the merged `firestore.rules` (v3.9.1, repo root — owner's rewrite + the four missing sections + the group-chat `meta` fix) with `firebase deploy --only firestore:rules`. The `firebase.json` + `.firebaserc` wiring is now in the repo for both rule sets.

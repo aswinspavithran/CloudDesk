@@ -72,6 +72,12 @@ const Ctx = {
       m.appendChild(d);
     }
     document.body.appendChild(m);
+    // v3.9.2 FIX: .ctx is display:none by default (the static #ctx-menu shell and the
+    // lock-screen popups depend on that). Menus built here must be shown explicitly —
+    // leaving this out made the power menu and every right-click menu render invisibly,
+    // i.e. "clicking the power button does nothing". Show BEFORE measuring, because a
+    // display:none element reports a 0x0 bounding rect and the clamping below would use 0.
+    m.style.display = 'block';
     const r = m.getBoundingClientRect();
     m.style.left = Math.min(x, innerWidth - r.width - 6) + 'px';
     m.style.top = Math.min(y, innerHeight - r.height - 54) + 'px';

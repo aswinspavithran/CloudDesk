@@ -1,9 +1,9 @@
 rules_version = '2';
 
-// CloudDesk — Firestore security rules (v3.9.1)
-// Base: owner-reviewed rewrite · merged: v3.9 additions (shareSessions / storeApps / auditLog /
-// adminInvites) + group-chat meta fix + emails hash shape check.
-// Deploy: firebase deploy --only firestore:rules   (or paste in Firebase console → Firestore → Rules)
+// CloudDesk — Firestore security rules (v3.9.2)
+// Base: owner-reviewed rewrite · v3.9 additions (shareSessions / storeApps / auditLog /
+// adminInvites) + group-chat meta fix + emails hash check · v3.9.2: conversations read
+// moved to the query-constraint form (list queries cannot be authorized by self-get()).
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -149,7 +149,17 @@ service cloud.firestore {
           )
         );
 
-      allow read: if isParticipant(convId);
+      // Query-compatible authorization (v3.9.2): the app lists conversations with
+      // where('participantIds', 'array-contains', uid). List operations must be
+      // provable from the query constraints alone — a get() of the very document
+      // being queried (the old isParticipant form) can never authorize a list and
+      // made every chat read fail with permission-denied. This constraint form
+      // authorizes BOTH the list query and single-document gets while granting
+      // exactly participant-only access. (Messages/meta below keep the parent-get
+      // form — there the get() target is the PARENT document, which is valid for
+      // subcollection queries.)
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.participantIds;
 
       allow update: if isParticipant(convId)
         && request.resource.data.participantIds == resource.data.participantIds
