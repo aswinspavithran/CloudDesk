@@ -52,6 +52,8 @@ const Cloud = {
           if (!done) { done = true; clearTimeout(to); res(); }
         });
       });
+      // explicit redirect-result pickup (defensive; Firebase also auto-handles it)
+      try { await this.auth.getRedirectResult(); } catch (e2) { console.warn('redirect result:', e2 && e2.code); }
     } catch (e) {
       console.warn('Firebase unavailable:', e);
       this.mode = 'unavailable';
@@ -164,17 +166,25 @@ const Cloud = {
     State.settings.volume = State.settings.volume ?? 0.8;
     applySettings();
     this.splash('SYNCING YOUR CLOUD FILES…');
+    try {
+      const meta = await this.db.collection('users').doc(State.user.id).get();
+      this._firstLoginAt = (meta.exists && meta.data().createdAt) || Date.now();
+    } catch (e) { this._firstLoginAt = Date.now(); }
     await this.hydrate();
     // profile doc upsert (merge keeps quota/settings)
     try {
+      const providerId = (fbUser.providerData && fbUser.providerData[0] && fbUser.providerData[0].providerId) || 'password';
       await this.db.collection('users').doc(State.user.id).set({
         uid: State.user.id,
         email: fbUser.email || null,
         displayName: State.user.displayName,
         photoURL: fbUser.photoURL || null,
+        provider: providerId,
+        accountStatus: 'active',
         settings: State.settings,
         quotaBytes: this.FREE_QUOTA,
-        createdAt: Date.now(),
+        createdAt: this._firstLoginAt || Date.now(),
+        lastLoginAt: Date.now(),
         updatedAt: Date.now(),
       }, { merge: true });
     } catch (e) { this._syncError(e); }
@@ -190,6 +200,8 @@ const Cloud = {
     Widgets.render();
     Notify.init();
     PERIPH.init().catch(e => console.warn('[WebOS] peripherals init failed:', e));
+    EXTAPPS.loadOverrides().then(() => EXTAPPS.syncHidden()).catch(e2 => console.warn('[WebOS] store sync:', e2));
+    document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t && window.PERIPH) PERIPH.Shell2 && PERIPH.Shell2.recordCopy(t); } catch (e3) { /* ignore */ } });
     Apps.ensureInstalledDefaults();
     Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
@@ -482,7 +494,8 @@ const Cloud = {
       <div class="lk-row">
         ${signup ? '<input id="au-name" class="input" placeholder="Display name" autocomplete="name">' : ''}
         <input id="au-email" type="email" class="input" placeholder="Email address" autocomplete="email">
-        <input id="au-pass" type="password" class="input" placeholder="Password" autocomplete="current-password">
+        <input id="au-pass" type="password" class="input" placeholder="Password" autocomplete="${signup ? 'new' : 'current'}-password">
+        ${signup ? '<input id="au-pass2" type="password" class="input" placeholder="Confirm password" autocomplete="new-password">' : ''}
         <button id="au-go" class="btn go">${signup ? 'Create account' : 'Sign in'}</button>
         <button id="au-google" class="btn gbtn">${G}<span>Sign in with Google</span></button>
       </div>
@@ -502,6 +515,12 @@ const Cloud = {
       err.textContent = '';
       const email = emailIn.value.trim(), pass = passIn.value;
       if (!email || !pass) { err.textContent = 'Enter your email and password.'; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'That email address looks invalid — check the format.'; return; }
+      if (pass.length < 6) { err.textContent = 'Password must be at least 6 characters (Firebase requirement).'; return; }
+      if (signup) {
+        const pass2 = host.querySelector('#au-pass2');
+        if (pass2 && pass2.value !== pass) { err.textContent = 'Passwords do not match.'; pass2.style.borderColor = 'var(--err)'; return; }
+      }
       try {
         busy(true, signup ? 'Creating account…' : 'Signing in…');
         const u = signup ? await Cloud.signUpEmail(email, pass, host.querySelector('#au-name')?.value || '')

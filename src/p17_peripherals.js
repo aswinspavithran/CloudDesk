@@ -23,7 +23,7 @@ const PERIPH = (() => {
       sens: 1.0, accel: 1.0, scroll: 1.0, invert: false, tapClick: true,
       dblMs: 400, opacity: 0.97, gestures: { twofinger: true, three: true, longpress: true, drag: true },
     },
-    kb: { sound: false, anim: true, numpad: true, scale: 1.0, layout: 'full', emoji: true },
+    kb: { sound: false, anim: true, numpad: true, scale: 1.0, layout: 'full', emoji: true, spacing: 1.0, opacity: 0.97, repeatMs: 45, fnRow: true, navVisible: true, lang: 'qwerty' },
     locked: { mouse: false, kb: false },
     noinput: { mouse: false, kb: false },
     pos: { iconsY: null, mouse: null, kb: null },
@@ -414,22 +414,30 @@ const PERIPH = (() => {
 
   /* ---------------- Virtual Keyboard ---------------- */
   const LSHIFT = { '`': '~', '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')', '-': '_', '=': '+', '[': '{', ']': '}', '\\': '|', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?' };
+  // data-driven registry: label, primary value, shift value, code, category, width, modifier flag
   const ROWS = [
-    [ { k: 'Escape', l: 'Esc', w: 1.3 }, { k: 'F1' }, { k: 'F2' }, { k: 'F3' }, { k: 'F4' }, { k: 'F5' }, { k: 'F6' }, { k: 'F7' }, { k: 'F8' }, { k: 'F9' }, { k: 'F10' }, { k: 'F11' }, { k: 'F12' } ],
+    [ { k: 'Escape', l: 'Esc', w: 1.3 }, { k: 'F1' }, { k: 'F2' }, { k: 'F3' }, { k: 'F4' }, { k: 'F5' }, { k: 'F6' }, { k: 'F7' }, { k: 'F8' }, { k: 'F9' }, { k: 'F10' }, { k: 'F11' }, { k: 'F12' },
+      { k: 'PrintScreen', l: 'PrtSc', act: 'snip' }, { k: 'ScrollLock', l: 'ScrLk', mod: 'scroll' }, { k: 'Pause', l: 'Pause' } ],
     [ { k: '`', s: 1 }, { k: '1', s: 1 }, { k: '2', s: 1 }, { k: '3', s: 1 }, { k: '4', s: 1 }, { k: '5', s: 1 }, { k: '6', s: 1 }, { k: '7', s: 1 }, { k: '8', s: 1 }, { k: '9', s: 1 }, { k: '0', s: 1 }, { k: '-', s: 1 }, { k: '=', s: 1 }, { k: 'Backspace', l: '⌫ Back', w: 2, spec: 'backspace', rep: 1 } ],
-    [ { k: 'Tab', l: 'Tab ⇥', w: 1.5, spec: 'tab' }, ...'qwertyuiop'.split('').map(c => ({ k: c })), { k: '[', s: 1 }, { k: ']', s: 1 } ],
+    [ { k: 'Tab', l: 'Tab ⇥', w: 1.5, spec: 'tab' }, ...'qwertyuiop'.split('').map(c => ({ k: c })), { k: '[', s: 1 }, { k: ']', s: 1 }, { k: '\\', s: 1, w: 1.4 } ],
     [ { k: 'CapsLock', l: 'Caps', w: 1.8, mod: 'caps' }, ...'asdfghjkl'.split('').map(c => ({ k: c })), { k: ';', s: 1 }, { k: "'", s: 1 }, { k: 'Enter', l: 'Enter ⏎', w: 1.6, spec: 'enter' } ],
-    [ { k: 'Shift', l: 'Shift', w: 2.2, mod: 'shift' }, ...'zxcvbnm'.split('').map(c => ({ k: c })), { k: ',', s: 1 }, { k: '.', s: 1 }, { k: '/', s: 1 }, { k: 'Shift', w: 2, mod: 'shift' } ],
-    [ { k: 'Control', l: 'Ctrl', mod: 'ctrl' }, { k: 'Meta', l: '⊞', mod: 'win' }, { k: 'Alt', mod: 'alt' }, { k: ' ', l: 'space', w: 6.2, spec: 'space' }, { k: 'Alt', mod: 'alt' }, { k: 'ContextMenu', l: '☰', spec: 'menu' }, { k: 'Control', l: 'Ctrl', mod: 'ctrl' } ],
+    [ { k: 'Shift', l: 'Shift', w: 2.2, mod: 'shift', loc: 1 }, ...'zxcvbnm'.split('').map(c => ({ k: c })), { k: ',', s: 1 }, { k: '.', s: 1 }, { k: '/', s: 1 }, { k: 'Shift', w: 2.2, mod: 'shift', loc: 2 } ],
+    [ { k: 'Control', l: 'Ctrl', mod: 'ctrl', loc: 1 }, { k: 'Fn', l: 'Fn', mod: 'fn' }, { k: 'Meta', l: '⊞', mod: 'win' }, { k: 'Alt', mod: 'alt', loc: 1 }, { k: ' ', l: 'space', w: 6.2, spec: 'space' }, { k: 'Alt', l: 'AltGr', mod: 'altgr', loc: 2 }, { k: 'ContextMenu', l: '☰', spec: 'menu' }, { k: 'Control', l: 'Ctrl', mod: 'ctrl', loc: 2 } ],
   ];
   const NAV = [ ['Ins', 'Insert'], ['Home', 'Home'], ['PgUp', 'PageUp'], ['Del', 'Delete'], ['End', 'End'], ['PgDn', 'PageDown'] ];
+  // numpad registry with NumLock: primary (num lock on) / secondary (num lock off → navigation)
   const NUMP = [
-    ['7', '8', '9', '/'], ['4', '5', '6', '*'], ['1', '2', '3', '-'], ['0', '.', '=', '+'],
+    [ { k: 'NumLock', l: 'Num', mod: 'num', loc2: 1 }, { k: '/', np: 'divide' }, { k: '*', np: 'multiply' }, { k: '-', np: 'subtract' } ],
+    [ { k: '7', alt: ['Home', '⇖'] }, { k: '8', alt: ['ArrowUp', '↑'] }, { k: '9', alt: ['PageUp', '⇗'] }, { k: '+', np: 'add', tall: 2 } ],
+    [ { k: '4', alt: ['ArrowLeft', '←'] }, { k: '5', alt: ['', '·'] }, { k: '6', alt: ['ArrowRight', '→'] } ],
+    [ { k: '1', alt: ['End', '⇙'] }, { k: '2', alt: ['ArrowDown', '↓'] }, { k: '3', alt: ['PageDown', '⇘'] }, { k: 'Enter', l: '⏎', spec: 'enter', tall: 2, wide: 1 } ],
+    [ { k: '0', alt: ['Insert', '⇓'], wide: 2 }, { k: '.', alt: ['Delete', '·'], np: 'decimal' } ],
   ];
   const EMOJIS = ['😀','😂','😍','🤔','👍','👏','🙏','🔥','✅','❌','⭐','❤️','🎉','🚀','💡','📌','📎','🕐','📅','📧','💰','📈','⚠️','🛠️','🌐','🔒','📝','☕','🌈','☀️'];
 
   const VK = {
-    root: null, state: 'hidden', caps: false, latch: { shift: false, ctrl: false, alt: false, win: false }, emojiOpen: false,
+    root: null, state: 'hidden', caps: false, numlock: true, scrolllock: false, fnLatch: false,
+    latch: { shift: false, ctrl: false, alt: false, altgr: false, win: false }, emojiOpen: false,
     init() {
       const p = cfg.pos.kb;
       this.root = el('div', 'glass virt-ui vpx-panel');
@@ -458,11 +466,12 @@ const PERIPH = (() => {
       const host = this.root.querySelector('[data-a=rows]');
       let html = '';
       for (const row of ROWS) {
-        if (cfg.kb.layout === 'compact' && row === ROWS[0]) continue;
+        if ((cfg.kb.layout === 'compact' || !cfg.kb.fnRow) && row === ROWS[0]) continue; // compact/option hides only the fn strip; no key is ever removed from full/TKL
         html += '<div class="vk-row">';
         for (const key of row) {
           const label = this.label(key);
-          html += `<button class="vkey ${key.mod ? 'vmod' : ''} ${key.spec ? 'vspec' : ''} ${key.k === 'CapsLock' ? 'vcaps' : ''}" data-k="${esc(key.k)}" style="flex:${key.w || 1}"><span>${esc(label)}</span></button>`;
+          const sec = key.s && LSHIFT[key.k] ? `<i class="vsec">${esc(LSHIFT[key.k])}</i>` : '';
+          html += `<button class="vkey ${key.mod ? 'vmod' : ''} ${key.spec ? 'vspec' : ''} ${key.k === 'CapsLock' ? 'vcaps' : ''} ${key.tall ? 'vtall' : ''}" data-k="${esc(key.k)}" data-loc="${key.loc || 0}" style="flex:${key.w || 1}">${sec}<span>${esc(label)}</span></button>`;
         }
         html += '</div>';
       }
@@ -534,12 +543,15 @@ const PERIPH = (() => {
       this.sound();
       // pure modifier / special toggles first
       if (kd.mod === 'caps') { this.caps = !this.caps; this.syncMods(); return; }
+      if (kd.mod === 'num') { this.numlock = !this.numlock; this.refreshNumLabels(); return; }
+      if (kd.mod === 'scroll') { this.scrolllock = !this.scrolllock; this.syncMods(); Notify.toast('Scroll Lock', (this.scrolllock ? 'on — ' : 'off — ') + 'indicator state only; the browser has no system scroll-lock effect.', 'lock'); return; }
+      if (kd.mod === 'fn') { this.fnLatch = !this.fnLatch; this.syncMods(); return; }
       if (kd.mod === 'win') { StartMenu.toggle(); this.syncMods(); return; } // Windows OSK: ⊞ opens Start
       if (kd.mod) { const m = kd.mod; this.latch[m] = !this.latch[m]; this.syncMods(); return; }
       if (kd.spec === 'menu') { VP.rightClick(); return; }
       if (kd.spec === 'emoji') { this.toggleEmoji(); return; }
 
-      const hasMod = this.latch.ctrl || this.latch.alt || this.latch.win;
+      const hasMod = this.latch.ctrl || this.latch.alt || this.latch.altgr || this.latch.win || this.fnLatch;
       const keyDef = { k: kd.k, s: kd.s };
       let key = kd.k === ' ' ? ' ' : kd.k;
       let code = kd.code || (kd.k.length === 1 && /[a-z]/.test(kd.k) ? 'Key' + kd.k.toUpperCase() : (kd.k.length === 1 ? 'Digit' + kd.k : kd.k));
@@ -547,11 +559,25 @@ const PERIPH = (() => {
       else if (this.latch.shift && key.length === 1) key = key.toUpperCase();
       if (this.caps && /^[a-z]$/i.test(key) && !this.latch.shift) key = key.toUpperCase();
 
+      // Fn latch: number row behaves as the function row (laptop Fn behaviour)
+      if (this.fnLatch && /^[0-9]$/.test(key)) {
+        const f = { 1: 'F1', 2: 'F2', 3: 'F3', 4: 'F4', 5: 'F5', 6: 'F6', 7: 'F7', 8: 'F8', 9: 'F9', 0: 'F10' }[key];
+        this.fnLatch = false; this.syncMods();
+        return this.send({ k: f, code: f });
+      }
+      // PrtSc → the real Screenshot tool; F11 → real fullscreen; F1 → help
+      if (kd.k === 'PrintScreen') { Apps.open('snip'); return; }
+      if (kd.k === 'F11') { FS.toggle(); return; }
+      if (kd.k === 'F1') { this.helpModal(); return; }
+      if (kd.k === 'F3') { StartMenu.toggle(true); return; }
+      if (kd.k === 'F5') { DesktopUI.render(); Widgets.render(); Notify.toast('Refreshed', 'Desktop refreshed (F5).', 'refresh'); return; }
+
       const evOpts = {
         key: key.length === 1 ? key : kd.k, code,
         bubbles: true, composed: true, cancelable: true,
-        ctrlKey: this.latch.ctrl, altKey: this.latch.alt, shiftKey: this.latch.shift, metaKey: this.latch.win,
-        location: kd.k === 'Control' ? 2 : 0,
+        ctrlKey: this.latch.ctrl, altKey: this.latch.alt || this.latch.altgr, shiftKey: this.latch.shift, metaKey: this.latch.win,
+        location: kd.loc === 2 ? 2 : (kd.loc === 1 ? 1 : 0),
+        getModifierState: kd.k === 'ScrollLock' || kd.k === 'CapsLock' || kd.k === 'NumLock' ? undefined : undefined,
       };
       const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body;
       let notPrevented = true;
@@ -613,19 +639,27 @@ const PERIPH = (() => {
         }
       }
       // auto-release latched modifiers after a real key (Windows OSK behaviour)
-      this.latch.shift = this.latch.ctrl = this.latch.alt = this.latch.win = false;
+      this.latch.shift = this.latch.ctrl = this.latch.alt = this.latch.altgr = this.latch.win = false;
+      this.fnLatch = false;
       this.syncMods();
     },
     syncMods() {
-      const host = this.root.querySelectorAll('.vkey');
-      host.forEach(b => {
+      this.root.querySelectorAll('.vkey[data-k]').forEach(b => {
         const k = b.dataset.k;
-        b.classList.toggle('on', (k === 'CapsLock' && this.caps) || (k === 'Shift' && this.latch.shift) || (k === 'Control' && this.latch.ctrl) || (k === 'Alt' && this.latch.alt) || (k === 'Meta' && this.latch.win));
-        const kd = { s: 1 };
+        const loc = parseInt(b.dataset.loc || '0');
+        const on = (k === 'CapsLock' && this.caps) ||
+          (k === 'Shift' && this.latch.shift && (loc === 0 || loc === 1)) ||
+          (k === 'Control' && this.latch.ctrl && (loc === 0 || loc === 1)) ||
+          (k === 'Alt' && !b.textContent.includes('AltGr') && this.latch.alt && (loc === 0 || loc === 1)) ||
+          (k === 'Alt' && b.textContent.includes('AltGr') && this.latch.altgr) ||
+          (k === 'Meta' && this.latch.win) || (k === 'Fn' && this.fnLatch) ||
+          (k === 'Control' && loc === 2 && this.latch.ctrl) || (k === 'Shift' && loc === 2 && this.latch.shift);
+        b.classList.toggle('on', on);
         const flat = ROWS.flat().find(x => x.k === k);
         if (flat && flat.s) b.querySelector('span').textContent = this.latch.shift ? LSHIFT[flat.k] : flat.k.toUpperCase();
         if (k === 'CapsLock') b.classList.toggle('vcaps-on', this.caps);
       });
+      if (this._np) this.refreshNumLabels();
     },
     buildNav() {
       const nav = this.root.querySelector('[data-a=nav]');
@@ -642,7 +676,7 @@ const PERIPH = (() => {
       b.addEventListener('pointerdown', e => {
         if (!cfg.enabled.kb || cfg.noinput.kb) return;
         b.classList.add('press'); this.sound(); this.send({ k, code: k });
-        if (['Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) repT = setTimeout(() => { repI = setInterval(() => this.send({ k, code: k }, true), 45); }, 480);
+        if (['Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) repT = setTimeout(() => { repI = setInterval(() => this.send({ k, code: k }, true), cfg.kb.repeatMs || 45); }, 480);
         e.preventDefault();
       });
       const stop = () => { b.classList.remove('press'); clearTimeout(repT); clearInterval(repI); };
@@ -650,23 +684,64 @@ const PERIPH = (() => {
     },
     buildNum() {
       const num = this.root.querySelector('[data-a=num]');
-      num.innerHTML = NUMP.map(r => '<div class="vk-row">' + r.map(c => `<button class="vkey" data-nm="${c}"><span>${c}</span></button>`).join('') + '</div>').join('');
-      num.querySelectorAll('[data-nm]').forEach(b => {
-        const c = b.dataset.nm;
-        b.addEventListener('pointerdown', e => {
-          if (!cfg.enabled.kb || cfg.noinput.kb) return;
-          b.classList.add('press'); this.sound();
-          this.send({ k: c, code: c === '.' ? 'Period' : c === '/' ? 'Slash' : c === '*' ? 'Multiply' : c === '-' ? 'Minus' : c === '+' ? 'Add' : c === '=' ? 'Equal' : 'Numpad' + c });
-          e.preventDefault();
-        });
-        b.addEventListener('pointerup', () => b.classList.remove('press'));
-        b.addEventListener('pointerleave', () => b.classList.remove('press'));
+      num.classList.add('vk-grid');
+      let cell = 0;
+      num.innerHTML = NUMP.flat().map(c2 => {
+        const cs = c2.wide === 2 ? 'grid-column:span 2;' : '';
+        const rs = c2.tall === 2 ? 'grid-row:span 2;' : '';
+        return `<button class="vkey ${c2.tall === 2 ? 'vtall' : ''}" data-nm="${esc(c2.k)}" style="${cs}${rs}"><span>${esc(c2.l || (this.numlock || !c2.alt ? c2.k : c2.alt[1]))}</span></button>`;
+      }).join('');
+      num.querySelectorAll('[data-nm]').forEach(b => this.bindNumKey(b));
+      this.refreshNumLabels();
+    },
+    bindNumKey(b) {
+      const def = (() => { for (const r of NUMP) { const hit = r.find(x => x.k === b.dataset.nm); if (hit) return hit; } return { k: b.dataset.nm }; })();
+      let repT = null, repI = null, holdTs = 0;
+      const npCode = n2 => ({ divide: 'Divide', multiply: 'Multiply', subtract: 'Subtract', add: 'Add', decimal: 'Decimal' }[n2] || 'Numpad' + n2);
+      b.addEventListener('pointerdown', e => {
+        if (!cfg.enabled.kb || cfg.noinput.kb) return;
+        b.classList.add('press'); this.sound();
+        this.sendNumpad(def);
+        if (/^[0-9]$/.test(def.k)) { holdTs = performance.now(); repT = setTimeout(() => { repI = setInterval(() => { if (performance.now() - holdTs > 15000) { stop(); return; } this.sendNumpad(def, true); }, cfg.kb.repeatMs || 45); }, 480); }
+        e.preventDefault();
+      });
+      const stop = () => { b.classList.remove('press'); clearTimeout(repT); clearInterval(repI); repT = repI = null; };
+      b.addEventListener('pointerup', stop);
+      b.addEventListener('pointerleave', stop);
+      this._np = this._np || new Set(); this._np.add(b);
+    },
+    sendNumpad(def, isRepeat) {
+      // NumLock OFF → the keypad behaves as navigation (Windows behaviour)
+      if (!this.numlock && def.alt && def.alt[0]) {
+        this.send({ k: def.alt[0], code: def.alt[0] });
+        return;
+      }
+      const k = def.k;
+      if (k === 'NumLock') { this.numlock = !this.numlock; this.refreshNumLabels(); return; }
+      if (k === 'Enter') { this.send({ k: 'Enter', spec: 'enter' }); return; }
+      this.send({ k: k.length === 1 ? k : k, code: def.np ? npCode(def.np) : (k.length === 1 && /[0-9.]/.test(k) ? (k === '.' ? 'Decimal' : 'Numpad' + k) : k) });
+    },
+    refreshNumLabels() {
+      this.root.querySelectorAll('[data-nm]').forEach(b => {
+        const def = (() => { for (const r of NUMP) { const hit = r.find(x => x.k === b.dataset.nm); if (hit) return hit; } return null; })();
+        if (!def) return;
+        const lbl = this.numlock || !def.alt ? (def.l || def.k) : def.alt[1];
+        b.querySelector('span').textContent = lbl;
+        b.classList.toggle('vmod', def.k === 'NumLock');
+        if (def.k === 'NumLock') b.classList.toggle('on', this.numlock);
       });
     },
     buildEmoji() {
       const em = this.root.querySelector('[data-a=emoji]');
       em.innerHTML = EMOJIS.map(e2 => `<button data-e="${e2}">${e2}</button>`).join('');
       em.querySelectorAll('[data-e]').forEach(b => b.addEventListener('click', () => { this.insertText(b.dataset.e); this.sound(); }));
+    },
+    helpModal() {
+      Modal.open({ title: 'Keyboard help (F1)', wide: true, body: `
+        <p style="font-size:12.5px;line-height:1.8">This is the CloudDesk virtual keyboard — a full PC layout. Every key acts on the focused app through the OS input system.</p>
+        <p style="font-size:12.5px;line-height:1.8"><b>Shortcuts:</b> ⊞ opens Start · ⊞+E Explorer · ⊞+I Settings · ⊞+R Run… · ⊞+L Lock · ⊞+D show desktop · ⊞+M minimise all · ⊞+Shift+M restore · ⊞+Tab window switcher · ⊞+←/→ snap · Alt+F4 close window · Alt+Tab switch apps · Ctrl+Shift+Esc Task Manager · Ctrl+Shift+S Screenshot · F11 fullscreen · PrtSc screenshot · F5 refresh · Fn+number = function keys · NumLock toggles keypad between numbers and navigation.</p>
+        <p style="font-size:11.5px;color:var(--text-3)">Browser note: synthetic events drive the simulated desktop; a few physical-browser behaviours (like native paste of rich data) may require your real keyboard.</p>`,
+        buttons: [{ label: 'Got it' }] });
     },
     toggleEmoji() {
       this.emojiOpen = !this.emojiOpen;
@@ -676,20 +751,30 @@ const PERIPH = (() => {
       const box = this.root.querySelector('[data-a=cfgbox]');
       box.innerHTML = `
         <div class="vm-cfg-in">
-          <div class="row"><span>Layout</span><select data-k="layout" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px"><option value="full"${cfg.kb.layout === 'full' ? ' selected' : ''}>Full (function row)</option><option value="compact"${cfg.kb.layout === 'compact' ? ' selected' : ''}>Compact</option></select></div>
-          <label class="check"><input type="checkbox" data-k="numpad" ${cfg.kb.numpad ? 'checked' : ''}> Numeric keypad & navigation cluster</label>
+          <div class="row"><span>Layout</span><select data-k="layout" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px"><option value="full"${cfg.kb.layout === 'full' ? ' selected' : ''}>Full-size (all sections)</option><option value="tkl"${cfg.kb.layout === 'tkl' ? ' selected' : ''}>Tenkeyless (no keypad)</option><option value="compact"${cfg.kb.layout === 'compact' ? ' selected' : ''}>Compact (no fn row)</option></select></div>
+          <div class="row"><span>Language / mapping</span><select data-k="lang" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px"><option value="qwerty"${cfg.kb.lang === 'qwerty' ? ' selected' : ''}>English QWERTY</option></select></div>
+          <label class="check"><input type="checkbox" data-k="numpad" ${cfg.kb.numpad ? 'checked' : ''}> Numeric keypad</label>
+          <label class="check"><input type="checkbox" data-k="navVisible" ${cfg.kb.navVisible ? 'checked' : ''}> Navigation cluster & arrows</label>
+          <label class="check"><input type="checkbox" data-k="fnRow" ${cfg.kb.fnRow ? 'checked' : ''}> Function key row (full layout)</label>
           <label class="check"><input type="checkbox" data-k="sound" ${cfg.kb.sound ? 'checked' : ''}> Keypress sound</label>
           <label class="check"><input type="checkbox" data-k="anim" ${cfg.kb.anim ? 'checked' : ''}> Keypress animation</label>
           <div class="row"><span>Key size</span><input type="range" min="0.8" max="1.3" step="0.05" value="${cfg.kb.scale}" data-k="scale"></div>
+          <div class="row"><span>Key spacing</span><input type="range" min="0.6" max="2" step="0.1" value="${cfg.kb.spacing}" data-k="spacing"></div>
+          <div class="row"><span>Keyboard opacity</span><input type="range" min="0.5" max="1" step="0.05" value="${cfg.kb.opacity}" data-k="opacity"></div>
+          <div class="row"><span>Repeat speed</span><input type="range" min="20" max="90" step="5" value="${cfg.kb.repeatMs}" data-k="repeatMs"></div>
         </div>`;
-      box.querySelectorAll('[data-k]').forEach(r => r.addEventListener('change', () => {
-        const k = r.dataset.k;
-        if (r.type === 'checkbox') cfg.kb[k] = r.checked; else cfg.kb[k] = r.value;
-        if (k === 'layout') this.renderKeys();
-        if (k === 'numpad') this.root.querySelector('[data-a=num]').style.display = r.checked ? '' : 'none';
-        if (k === 'scale') applyKbScale();
-        save();
-      }));
+      box.querySelectorAll('[data-k]').forEach(r => {
+        const evt = r.tagName === 'SELECT' || r.type === 'checkbox' ? 'change' : 'input';
+        r.addEventListener(evt, () => {
+          const k = r.dataset.k;
+          if (r.type === 'checkbox') cfg.kb[k] = r.checked; else if (k === 'repeatMs') cfg.kb[k] = parseInt(r.value); else cfg.kb[k] = r.value;
+          if (k === 'layout') this.renderKeys();
+          if (k === 'numpad') this.root.querySelector('[data-a=num]').style.display = r.checked ? '' : 'none';
+          if (k === 'navVisible') this.root.querySelector('[data-a=nav]').style.display = r.checked ? '' : 'none';
+          if (['scale', 'spacing', 'opacity'].includes(k)) applyKbScale();
+          save();
+        });
+      });
     },
     toggleCfg() {
       const box = this.root.querySelector('[data-a=cfgbox]');
@@ -707,8 +792,13 @@ const PERIPH = (() => {
 
   function applyKbScale() {
     if (!VK.root) return;
-    VK.root.style.setProperty('--vkscale', cfg.kb.scale);
     document.documentElement.style.setProperty('--vkscale', cfg.kb.scale);
+    document.documentElement.style.setProperty('--vkspacing', cfg.kb.spacing);
+    VK.root.style.opacity = cfg.kb.opacity;
+    const num = VK.root.querySelector('[data-a=num]');
+    if (num) num.style.display = (cfg.kb.numpad && cfg.kb.layout !== 'tkl') ? '' : 'none';
+    const nav = VK.root.querySelector('[data-a=nav]');
+    if (nav) nav.style.display = cfg.kb.navVisible ? '' : 'none';
   }
 
   /* ---------------- Floating icons ---------------- */
@@ -884,20 +974,119 @@ const PERIPH = (() => {
     hideNow() { this.el.classList.remove('show'); this.curBtn = null; },
   };
 
-  /* ---------------- Global OS shortcuts (work in fullscreen too) ---------------- */
+  /* ---------------- Global OS shortcut manager (Windows shortcut set) ----------------
+     Handles OS-level combinations; app-level shortcuts (Ctrl+S in editors etc.)
+     are NOT swallowed — apps get the event first via bubbling, and this manager
+     only acts on keys nothing handled (or on combinations that must stay OS-level). */
+  const Shell2 = {
+    runDlg() {
+      Modal.open({ title: 'Run', body: `
+        <p style="font-size:12.5px;margin-bottom:6px">Type an app name (e.g. <b>notepad</b>, <b>calc</b>, <b>explorer</b>) or a URL to open.</p>
+        <input class="input" id="run-in" placeholder="app name or https://…" autocomplete="off">`,
+        buttons: [
+          { label: 'Cancel' },
+          { label: 'OK', primary: true, onClick: close => {
+            const v = ($('#run-in').value || '').trim();
+            if (!v) return;
+            close();
+            const app = Apps.list().find(a2 => a2.id === v.toLowerCase() || a2.name.toLowerCase() === v.toLowerCase() || (a2.name.toLowerCase().includes(v.toLowerCase()) && v.length > 2));
+            if (app && !app.pending) { Apps.open(app.id); return; }
+            const url = /^https?:\/\//i.test(v) ? v : (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v) ? 'https://' + v : null);
+            if (url) { window.open(url, '_blank', 'noopener'); Notify.toast('Run', 'Opened ' + url + ' in a new browser tab (external site).', 'globe'); return; }
+            Notify.toast('Run', 'No app or site matched “' + esc(v) + '”.', 'alert');
+          } },
+        ] });
+      setTimeout(() => { const i = $('#run-in'); if (i) i.focus(); }, 60);
+    },
+    clipHistory() {
+      const items = this._clip || [];
+      Modal.open({ title: 'Clipboard history (⊞+V)', body: `
+        ${items.length ? items.map((t, i2) => `<div class="clip-row" data-i="${i2}" style="padding:8px 10px;border:1px solid var(--stroke);border-radius:8px;margin-bottom:6px;cursor:pointer;font-size:12.5px;max-height:64px;overflow:hidden;white-space:pre-wrap">${esc(String(t).slice(0, 220))}</div>`).join('') : '<p style="font-size:12.5px">No copied text yet. Copy something with Ctrl+C and it will appear here (last 10 entries, stored per user).</p>'}
+        <p style="font-size:11px;color:var(--text-3);margin-top:8px">Click an entry to paste it into the focused app.</p>`,
+        buttons: [{ label: 'Close' }] });
+      document.querySelectorAll('.clip-row').forEach(r => r.addEventListener('click', () => {
+        const t = this._clip[parseInt(r.dataset.i)];
+        Modal.closeAll ? Modal.closeAll() : null;
+        if (t && PERIPH.VK.insertText(t)) Notify.toast('Pasted', 'Inserted from clipboard history.', 'clipboard');
+        else Notify.toast('Paste', 'Focus a text field first, then paste from history.', 'alert');
+      }));
+    },
+    async recordCopy(text) {
+      if (!text || !String(text).trim()) return;
+      this._clip = this._clip || [];
+      if (this._clip[0] === text) return;
+      this._clip.unshift(String(text));
+      this._clip = this._clip.slice(0, 10);
+      try { await KV.set('clipHistory', this._clip); } catch (e) { /* offline */ }
+    },
+    async restoreClip() { try { this._clip = await KV.get('clipHistory', []); } catch (e) { this._clip = []; } },
+  };
+
   function initShortcuts() {
     document.addEventListener('keydown', e => {
       if (!State.user) return;
       const mod = e.ctrlKey || e.metaKey;
-      // Alt+Shift+Delete → Task Manager style monitor (as requested)
-      if (e.altKey && e.shiftKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Apps.open('sysmon'); return; }
-      // Win+E → Explorer, Win+D → show desktop, Win+Tab → window switcher, Ctrl+Alt+Del → lock
-      if ((e.metaKey || e.getModifierState && e.getModifierState('OS')) && ['e', 'E'].includes(e.key)) { e.preventDefault(); Apps.open('explorer'); return; }
-      if (e.metaKey && ['d', 'D'].includes(e.key)) { e.preventDefault(); $('#show-desk').click(); return; }
-      if (e.metaKey && e.key === 'Tab') { e.preventDefault(); WinMan.cycle(1); return; }
-      if (mod && e.altKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Auth.lock(); return; }
+      const win = e.metaKey || (e.getModifierState && e.getModifierState('OS'));
+      const act = WinMan.active();
+      /* ---- OS-only combinations (never swallowed by apps) ---- */
+      if (e.ctrlKey && e.shiftKey && (e.key === 'Escape' || e.code === 'Escape')) { e.preventDefault(); Apps.open('sysmon'); return; }            // Ctrl+Shift+Esc
+      if (mod && e.altKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Auth.lock(); return; }                            // Ctrl+Alt+Del
+      if (e.altKey && e.shiftKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Apps.open('sysmon'); return; }             // Alt+Shift+Del
+      if (e.altKey && e.key === 'F4') { e.preventDefault(); if (act) WinMan.close(act); return; }                                                 // Alt+F4
+      if (win && e.key === 'Tab') { e.preventDefault(); WinMan.cycle(1); return; }                                                                // Win+Tab
+      if (win && ['e', 'E'].includes(e.key)) { e.preventDefault(); Apps.open('explorer'); return; }                                               // Win+E
+      if (win && ['i', 'I'].includes(e.key)) { e.preventDefault(); Apps.open('settings'); return; }                                               // Win+I
+      if (win && ['r', 'R'].includes(e.key)) { e.preventDefault(); Shell2.runDlg(); return; }                                                     // Win+R
+      if (win && ['l', 'L'].includes(e.key)) { e.preventDefault(); Auth.lock(); return; }                                                         // Win+L
+      if (win && ['s', 'S'].includes(e.key)) { e.preventDefault(); StartMenu.toggle(true); return; }                                              // Win+S
+      if (win && ['v', 'V'].includes(e.key)) { e.preventDefault(); Shell2.clipHistory(); return; }                                                // Win+V
+      if (win && ['d', 'D'].includes(e.key)) { e.preventDefault(); $('#show-desk').click(); return; }                                             // Win+D
+      if (win && ['m', 'M'].includes(e.key) && e.shiftKey) { e.preventDefault(); for (const w2 of [...WinMan.wins]) { WinMan.restore(w2); } return; } // Win+Shift+M
+      if (win && ['m', 'M'].includes(e.key)) { e.preventDefault(); for (const w2 of [...WinMan.wins]) WinMan.minimize(w2); return; }              // Win+M
+      if (win && e.key === 'ArrowLeft') { e.preventDefault(); if (act) WinMan.snapWindow(act, { z: 'left', rect: snapRect('left') }); return; }   // Win+←
+      if (win && e.key === 'ArrowRight') { e.preventDefault(); if (act) WinMan.snapWindow(act, { z: 'right', rect: snapRect('right') }); return; }
+      if (win && e.key === 'ArrowUp') { e.preventDefault(); if (act && !act.maximized) WinMan.toggleMax(act); return; }                           // Win+↑
+      if (win && e.key === 'ArrowDown') { e.preventDefault(); if (act) { if (act.maximized) WinMan.toggleMax(act); else WinMan.minimize(act); } return; } // Win+↓
+      const typing = e.target && e.target.closest && e.target.closest('input,textarea,[contenteditable]');
+      if (e.ctrlKey && e.shiftKey && ['S', 's'].includes(e.key) && !typing) { e.preventDefault(); Apps.open('snip'); return; } // Ctrl+Shift+S → Screenshot
+      if (mod && e.altKey && e.key === 'Tab') { e.preventDefault(); WinMan.cycle(e.shiftKey ? -1 : 1); return; }                                  // Alt(+Shift)+Tab
+      if (e.altKey && e.key === 'Enter') { e.preventDefault(); FS.toggle(); return; }                                                             // Alt+Enter → fullscreen
+      if (mod && e.key === 'w' && !typing) { e.preventDefault(); if (act) WinMan.close(act); return; } // Ctrl+W
+      if (mod && e.key === 'Tab') { e.preventDefault(); e.shiftKey ? cycleExplorerTab(-1) : cycleExplorerTab(1); return; }                        // Ctrl(+Shift)+Tab
+      if (mod && ['Home', 'End'].includes(e.key) && e.target.closest('input,textarea')) {                                                          // Ctrl+Home/End in fields
+        const f = e.target.closest('input,textarea');
+        try { const p2 = e.key === 'Home' ? 0 : (f.value || '').length; f.setSelectionRange(p2, p2); } catch (e2) { /* type=number */ }
+        return;
+      }
+      if (mod && (e.key === 'Backspace' || e.key === 'Delete') && e.target.closest('input,textarea')) {                                            // word deletion
+        const f = e.target.closest('input,textarea');
+        try {
+          let s2 = f.selectionStart, eP = f.selectionEnd;
+          if (s2 === eP) {
+            const v = f.value || '';
+            if (e.key === 'Backspace') { let i2 = s2; while (i2 > 0 && /\s/.test(v[i2 - 1])) i2--; while (i2 > 0 && !/\s/.test(v[i2 - 1])) i2--; f.value = v.slice(0, i2) + v.slice(eP); f.setSelectionRange(i2, i2); }
+            else { let i2 = eP; while (i2 < v.length && /\s/.test(v[i2])) i2++; while (i2 < v.length && !/\s/.test(v[i2])) i2++; f.value = v.slice(0, s2) + v.slice(i2); f.setSelectionRange(s2, s2); }
+            f.dispatchEvent(new Event('input', { bubbles: true }));
+          } else if (e.key === 'Delete') { f.value = v2slice(f, s2, eP); }
+        } catch (e2) { /* type=number */ }
+        e.preventDefault();
+        return;
+      }
     });
+    // clipboard history capture (Ctrl+C / Ctrl+X of plain text)
+    document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t) Shell2.recordCopy(t); } catch (e2) { /* ignore */ } });
+    document.addEventListener('cut', e => { try { const t = document.getSelection().toString(); if (t) Shell2.recordCopy(t); } catch (e2) { /* ignore */ } });
   }
+  function snapRect(side) {
+    const TBH = 56;
+    return side === 'left' ? { x: 0, y: 0, w: Math.round((innerWidth - 8) / 2), h: innerHeight - TBH } : { x: Math.round((innerWidth + 8) / 2), y: 0, w: Math.round((innerWidth - 8) / 2), h: innerHeight - TBH };
+  }
+  function cycleExplorerTab(dir) {
+    const ex = WinMan.allWins.find(w2 => w2.appId === 'explorer' && !w2.minimized);
+    if (ex && ex._tabs && ex._tabs.length > 1) { ex._tabIdx = ((ex._tabIdx ?? 0) + dir + ex._tabs.length) % ex._tabs.length; if (ex.onTabSwitch) ex.onTabSwitch(); }
+    else Notify.toast('Tabs', 'No browser-style tabs are open — Ctrl+Tab applies to File Explorer tabs.', 'list');
+  }
+  function v2slice(f, s2, eP) { return (f.value || '').slice(0, s2) + (f.value || '').slice(eP); }
 
   /* ---------------- Settings → Peripherals page ---------------- */
   const SettingsPage = {
@@ -997,6 +1186,7 @@ const PERIPH = (() => {
     FS.init();
     Previews.init();
     initShortcuts();
+    Shell2.restoreClip();
     if (cfg.autoShow) {
       if (cfg.enabled.mouse) VM.open();
       if (cfg.enabled.kb) VK.open();

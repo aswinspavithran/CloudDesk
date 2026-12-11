@@ -51,13 +51,53 @@ const Drive = {
       await this.acquireToken(true);
       this.connected = true;
       await KV.set('driveConnected', true);
+      // account email for the connection UI (about() may be refused with drive.file — then leave it empty)
+      try {
+        const about = await this.about();
+        if (about && about.user) { this.driveEmail = about.user; await KV.set('driveEmail', about.user); }
+      } catch (e2) { /* quota/permission — UI still works */ }
+      await this.syncMeta('active');
       Notify.toast('Google Drive connected', 'drive.file scope — CloudDesk only sees files it created or that you open through it.', 'cloud');
       document.dispatchEvent(new CustomEvent('cd-drive-changed'));
       return true;
     } catch (e) {
       this.connected = false;
       await KV.set('driveConnected', false);
+      await this.syncMeta('error');
       Notify.toast('Google Drive not connected', esc(this.friendlyError(e)), 'alert');
+      return false;
+    }
+  },
+
+  /* connection metadata in Firestore — never tokens, just non-sensitive status */
+  async syncMeta(status) {
+    if (!Cloud || !Cloud.ok || !State.user || !State.user.cloud) return; // offline/local accounts: KV only
+    try {
+      await Cloud.db.collection('users').doc(State.user.id).collection('integrations').doc('googleDrive').set({
+        connected: this.connected,
+        email: this.driveEmail || (await KV.get('driveEmail', '')) || '',
+        displayName: State.user.displayName || '',
+        connectedAt: this.connected ? Date.now() : (await KV.get('driveConnectedAt', 0)) || 0,
+        lastSyncAt: Date.now(),
+        connectionStatus: status || (this.connected ? 'active' : 'disconnected'),
+      }, { merge: true });
+      if (this.connected) await KV.set('driveConnectedAt', Date.now());
+    } catch (e3) { console.warn('drive meta:', e3 && e3.code); }
+  },
+
+  async reconnect() {
+    // user-visible "Reconnect" — silent re-consent where possible, else popup
+    if (!this.configured()) { this.setupModal(); return false; }
+    try {
+      await this.acquireToken(true);
+      this.connected = true;
+      await KV.set('driveConnected', true);
+      await this.syncMeta('active');
+      Notify.toast('Google Drive reconnected', 'Authorisation restored.', 'cloud');
+      document.dispatchEvent(new CustomEvent('cd-drive-changed'));
+      return true;
+    } catch (e) {
+      Notify.toast('Reconnect failed', esc(this.friendlyError(e)), 'alert');
       return false;
     }
   },
@@ -95,7 +135,9 @@ const Drive = {
     }
     this.token = null;
     this.connected = false;
+    this.driveEmail = null;
     await KV.set('driveConnected', false);
+    await this.syncMeta('disconnected');
     Notify.toast('Google Drive disconnected', 'The access token was revoked.', 'cloud');
     document.dispatchEvent(new CustomEvent('cd-drive-changed'));
   },
@@ -103,7 +145,7 @@ const Drive = {
   setupModal() {
     Modal.open({
       title: 'Connect Google Drive — one-time setup', wide: true, body: `
-      <p>CloudDesk talks to Google Drive with the official <b>Drive API v3</b> and OAuth 2.0 using the least-privilege <b>drive.file</b> scope. No client secrets live in the app — you only need a free OAuth <i>Client ID</i>:</p>
+      <p><b>Developer setup</b> — end users never see this screen. Bake your OAuth Client ID into <code>GOOGLE_CLIENT_ID</code> (top of <code>src/p08c_drive.js</code>) at build time. CloudDesk talks to Google Drive with the official <b>Drive API v3</b> and OAuth 2.0 using the least-privilege <b>drive.file</b> scope. No client secrets live in the app — only the public Client ID is needed:</p>
       <ol style="font-size:12.5px;line-height:1.8;margin:8px 0 8px 18px">
         <li>Open <b>console.cloud.google.com</b> → create/select a project (free).</li>
         <li><b>APIs &amp; Services → Library</b> → enable <b>Google Drive API</b>.</li>

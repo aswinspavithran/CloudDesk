@@ -49,6 +49,32 @@ The File Explorer is now one window into three storage providers. Home shows eve
 
 **One-time Google Drive setup (free):** Google Cloud Console → enable *Google Drive API* → OAuth consent screen (add the `drive.file` scope and yourself as test user) → create an OAuth *Web* Client ID with your JavaScript origins (`http://localhost:4173` for local testing, your deployed domain later) → paste the Client ID into the setup dialog (or into `GOOGLE_CLIENT_ID` in `src/p08c_drive.js`). The Client ID is a public identifier — it is not a secret.
 
+### 0.3 v3.3 — Firebase auth hardening · complete PC keyboard · Drive connection · Cloud Desk Store ecosystem
+
+**Authentication (audited + fixed, all flows tested live)**
+- Signup now has a **confirm-password** field with mismatch detection, client-side email-format validation and a 6-character minimum before Firebase is even called.
+- `users/{uid}` profile docs now carry **provider, accountStatus, createdAt (stable, read from the existing doc first) and lastLoginAt** (updated on every login via the same merge write — no duplicate documents, no passwords stored).
+- Defensive `getRedirectResult()` pickup after init; popup→redirect fallback already seamless; actionable fix modals for `unauthorized-domain` / provider-disabled.
+- Verified live: signup→auto-login, wrong-password error text, logout→login screen, re-login, **session restored after browser reload**, reset-email path, duplicate-email mapping. Test table in §Auth tests.
+
+**Virtual keyboard — complete PC layout (upgraded in place, same floating panel)**
+- Full data-driven registry: **104 keys** — function row incl. **PrtSc / Scroll Lock / Pause**, complete symbol rows with **secondary shift labels on the keycaps**, backslash, both Shifts, **Ctrl / Fn / ⊞ / Alt / AltGr / ☰ / Ctrl** bottom row, navigation cluster with inverted-T arrows, and a **numeric keypad with NumLock** (off = navigation behaviour), tall Enter/+, wide 0.
+- Fn+number = function keys (laptop behaviour); F1 help · F3 search · F5 refresh · F11 fullscreen · PrtSc opens the real Screenshot tool; Scroll Lock shows an honest indicator-only toast.
+- **Full Windows shortcut set** through the OS shortcut manager (apps always see events first): ⊞+D/E/I/R/L/M/Shift+M/S/V/Tab/←→↑↓, Alt+F4/Tab(+Shift)/Enter, Ctrl+W/Tab(+Shift)/Shift+Esc/Shift+S, Ctrl+Home/End and word-wise Ctrl+Backspace/Delete, **Run dialog (⊞+R)** and **Clipboard history (⊞+V)**.
+- Settings: layout (full / tenkeyless / compact — no key is ever removed), key size, key spacing, opacity, repeat speed, sound, animation, fn-row & navigation visibility, language mapping. All live-applied and persisted.
+
+**Google Drive — one-click connection (real API, least privilege)**
+- Storage settings now has the Fluent **Google Drive card**: *Sign in with Google Drive* → connect · connected status + account email · **Reconnect** · Disconnect. The OAuth Client ID is a developer build-time constant — end users never configure anything.
+- Non-sensitive connection metadata syncs to `users/{uid}/integrations/googleDrive` (connected, email, displayName, connectedAt, lastSyncAt, connectionStatus) — **never tokens**. Tokens stay in memory only and are revoked on disconnect.
+- Explorer already lists Google Drive as a real storage location (Drive API v3: list with pagination, resumable uploads with progress, rename, trash, delete, export). Per-user isolation comes from user-scoped storage keys.
+- Honest limits (also in §Drive): a pure-static site cannot hold a token-exchange backend. The GIS implicit flow avoids refresh tokens entirely (most secure frontend-only option); the authorization-code + backend-refresh-token design (Cloud Functions) is documented as the upgrade path when a backend exists. Deploy `firestore.rules` (includes the new `integrations` rule) via Firebase CLI.
+
+**Cloud Desk Store — application ecosystem (real services, no mock data)**
+- Catalog expanded with **55+ official third-party web apps** across 8 verified categories (Google Workspace, Microsoft Office, design, video/audio, development, communication, project management, PDF tools) with real launch URLs, publisher, pricing class, authentication requirements and **launch mode** — `embed` only for services that permit iframes (Photopea, Excalidraw, draw.io, VS Code Web, CodePen, StackBlitz, JSFiddle, Maps, Smallpdf, iLovePDF, PDFescape…), everything else opens **externally in its own browser tab** with honest in-window messaging. No iframe bypassing, no fake editors.
+- Store UI: featured banner, category chips, search across name/publisher/keywords, **details page** (website, opening method, pricing, auth), **My Library** (installed/last-opened dates, Open, Pin/unpin taskbar, desktop-shortcut toggle, uninstall), install → Start menu + desktop + taskbar pinning, uninstall removes only the registration and shortcuts.
+- Per-user libraries (user-scoped storage; boot sync re-applies installed state). Admin panel (gated by `ADMIN_EMAILS`) edits catalog metadata as validated overrides — users can never inject arbitrary apps or trust frontend launch URLs for built-ins.
+- Verified live: search → details → install → desktop/Start presence → launch (external-mode window with real Open action) → My Library → uninstall cleanup.
+
 ### 0.4 v3.2 — Floating Virtual Mouse & Keyboard (global OS subsystem)
 
 A Windows-11-styled peripheral layer that actually controls the whole desktop — windows, taskbar, Start, context menus, apps, text fields — as an OS-level subsystem, not per-app code. Physical mouse/keyboard are never blocked.

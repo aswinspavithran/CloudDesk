@@ -212,6 +212,17 @@ Apps.register({
 });
 
 /* ---------------- CloudDesk App Store ---------------- */
+/* per-user library metadata (installedAt, lastOpenedAt, shortcut prefs) */
+const Store = {
+  async libraryMeta(id, patch) {
+    const lib = (await KV.get('storeLibrary', {})) || {};
+    lib[id] = Object.assign({ installedAt: Date.now(), lastOpenedAt: null, desktopShortcut: true }, lib[id] || {}, patch || {});
+    await KV.set('storeLibrary', lib);
+    return lib[id];
+  },
+  async library() { return (await KV.get('storeLibrary', {})) || {}; },
+};
+
 const CATALOG = [
   { id: 'sticky', ver: '1.2.0', stars: '★★★★☆', downloads: '12.4k' },
   { id: 'clock', ver: '1.1.0', stars: '★★★★★', downloads: '9.8k' },
@@ -225,16 +236,18 @@ Apps.register({
   id: 'store', name: 'CloudDesk App Store', icon: 'store', color: 'linear-gradient(135deg,#7c3aed,#4c1d95)',
   cat: 'System', desc: 'Discover and install apps for your CloudDesk.', w: 940, h: 620, single: true, core: true,
   factory(body, win, args) {
-    let cat = 'All', q = (args && args.search) || '', mine = false;
+    let cat = 'All', q = (args && args.search) || '', mine = false, sort = 'default';
     body.innerHTML = `
       <div class="app">
         <div class="as-hero">
           <b>CloudDesk App Store</b>
-          <p>Install extra apps for your desktop. Everything is open technology running locally in your browser — no accounts, no ads, no tracking.</p>
+          <p>Real applications for your desktop — built-ins plus official third-party web apps. Installation registers launch configurations per account; nothing is faked.</p>
         </div>
+        <div class="as-card" data-a="feat" style="display:none;margin:0 0 12px"></div>
         <div class="as-tools">
-          <div class="ex-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="Search apps" data-a="q"></div>
-          <button class="btn sm" data-a="mine">My apps</button>
+          <div class="ex-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="Search apps, categories, publishers" data-a="q"></div>
+          <select data-a="sort" style="border-radius:9px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px;height:32px"><option value="default">Sort: default</option><option value="name">Sort: name</option><option value="category">Sort: category</option></select>
+          <button class="btn sm" data-a="mine">My library</button>
         </div>
         <div class="as-cats" data-a="cats"></div>
         <div class="as-grid" data-a="grid"></div>
@@ -242,31 +255,69 @@ Apps.register({
     const grid = body.querySelector('[data-a=grid]');
     const catsEl = body.querySelector('[data-a=cats]');
     body.querySelector('[data-a=q]').value = q;
-    const CATS = ['All', 'Productivity', 'Utilities', 'Developer', 'Games', 'Coming soon'];
+    let view = 'grid'; // grid | details | library | admin
+    let detailId = null;
+    const FEAT_ID = 'vscode';
+    body.querySelector('[data-a=sort]').addEventListener('change', e => { sort = e.target.value; render(); });
+    body.querySelector('[data-a=mine]').addEventListener('click', () => { view = view === 'library' ? 'grid' : 'library'; render(); });
     async function render() {
-      catsEl.innerHTML = CATS.map(c => `<button class="${c === cat && !mine ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('');
-      catsEl.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { cat = b.dataset.cat; mine = false; render(); }));
-      body.querySelector('[data-a=mine]').addEventListener('click', () => { mine = !mine; render(); });
+      const lib = await Store.library();
       const installed = await Apps.installedIds();
-      let apps = CATALOG.filter(c => c.pending ? cat === 'Coming soon' : true).map(c => {
-        if (c.id === 'remote') return { ...c, app: null };
-        const app = Apps.get(c.id);
-        return { ...c, app };
-      }).filter(c => c.app);
-      if (cat !== 'All' && cat !== 'Coming soon') apps = apps.filter(c => c.app.cat === cat);
-      if (mine) apps = apps.filter(c => installed.includes(c.id));
-      if (q) apps = apps.filter(c => c.app.name.toLowerCase().includes(q.toLowerCase()) || (c.app.desc || '').toLowerCase().includes(q.toLowerCase()));
+      const exts = EXTAPPS.catalog().map(a => ({ id: a.id, app: Apps.get(a.id) || null, ext: a }));
+      // register ext apps lazily so cards always exist
+      for (const e of exts) if (!e.app) { EXTAPPS.register(e.ext); e.app = Apps.get(e.ext.id); }
+      const builtin = CATALOG.filter(c => !c.pending).map(c => ({ id: c.id, app: Apps.get(c.id), ext: null })).filter(c => c.app);
+      const all = builtin.concat(exts).filter(c => c.app);
+      const feat = all.find(c => c.id === FEAT_ID);
+
+      /* category chips */
+      const CATS = ['All', 'Built-ins', 'Office & Productivity', 'Design & Creativity', 'Video & Audio', 'Programming & Development', 'Communication', 'Project Management', 'PDF & Documents', 'Google Workspace'];
+      const mineBtn = body.querySelector('[data-a=mine]');
+      catsEl.innerHTML = CATS.map(c => `<button class="${c === cat && view === 'grid' ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('') +
+        (EXTAPPS.isAdmin() ? `<button data-admin="${EXTAPPS.isAdmin()}" class="${view === 'admin' ? 'on' : ''}">${ic('edit', 11)} Admin</button>` : '');
+      catsEl.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { cat = b.dataset.cat; view = 'grid'; render(); }));
+      catsEl.querySelectorAll('[data-admin]').forEach(b => b.addEventListener('click', () => { view = view === 'admin' ? 'grid' : 'admin'; render(); }));
+      mineBtn.classList.toggle('on', view === 'library');
+
+      /* admin view */
+      if (view === 'admin') { renderAdmin(); return; }
+
+      /* details view */
+      if (view === 'details' && detailId) { renderDetail(await Store.library()); return; }
+
+      /* library view */
+      if (view === 'library') { renderLibrary(lib, installed); return; }
+
+      /* grid view */
+      let apps = all.slice();
+      if (cat === 'Built-ins') apps = builtin;
+      else if (cat !== 'All') apps = apps.filter(c => (c.ext ? c.ext.cat : c.app.cat) === cat);
+      if (q) apps = apps.filter(c => c.app.name.toLowerCase().includes(q.toLowerCase()) || (c.app.desc || '').toLowerCase().includes(q.toLowerCase()) || (c.ext && (c.ext.publisher || '').toLowerCase().includes(q.toLowerCase())) || (c.ext && (c.ext.cat || '').toLowerCase().includes(q.toLowerCase())));
+      if (sort === 'name') apps.sort((a, b) => a.app.name.localeCompare(b.app.name));
+      if (sort === 'category') apps.sort((a, b) => (a.ext ? a.ext.cat : '').localeCompare(b.ext ? b.ext.cat : ''));
+      const featBan = body.querySelector('[data-a=feat]');
+      if (feat && featBan && cat === 'All' && !q) {
+        featBan.style.display = '';
+        featBan.innerHTML = `<div class="top"><span class="tile" style="--tbg:${feat.app.color};width:52px;height:52px;border-radius:14px">${ic(feat.app.icon, 28)}</span>
+          <div style="min-width:0"><div class="nm" style="font-size:16px">Featured · ${esc(feat.app.name)}</div><div class="ds" style="color:var(--text-2)">${esc(feat.app.desc)}</div></div>
+          <button class="btn primary" data-f-open>${ic(installed.includes(feat.id) ? 'zap' : 'download', 13)} ${installed.includes(feat.id) ? 'Open' : 'Install'}</button></div>`;
+        featBan.querySelector('[data-f-open]').addEventListener('click', () => { installed.includes(feat.id) ? Apps.open(feat.id) : EXTAPPS.install(feat.id).then(render); });
+      } else if (featBan) featBan.style.display = 'none';
+
       grid.innerHTML = apps.length ? '' : '<div class="empty" style="grid-column:1/-1"><b>Nothing found</b><p>Try a different search or category.</p></div>';
       for (const c of apps) {
         const isInst = installed.includes(c.id);
+        const meta = lib[c.id] || {};
         const card = el('div', 'as-card');
+        const pub = c.ext ? c.ext.publisher : 'CloudDesk';
         card.innerHTML = `
           <div class="top"><span class="tile" style="--tbg:${c.app.color}">${ic(c.app.icon, 24)}</span>
-            <div style="min-width:0"><div class="nm">${esc(c.app.name)}</div><div class="cat">${esc(c.app.cat)} · ${c.downloads || '—'}</div></div></div>
+            <div style="min-width:0"><div class="nm">${esc(c.app.name)}</div><div class="cat">${esc(c.ext ? c.ext.cat : c.app.cat)} · ${esc(pub || '—')}</div></div>
+            ${isInst ? '<span style="font-size:10px;color:var(--ok,#16a34a);font-weight:700;margin-left:auto">INSTALLED</span>' : ''}</div>
           <div class="ds">${esc(c.app.desc)}</div>
           <div class="foot">
-            <span class="stars">${c.stars || ''}</span>
-            <span class="ver">v${c.ver}</span>
+            <span class="ver">${c.ext ? esc(c.ext.pricing || 'Free') : 'v' + (c.ver || '1.0')}</span>
+            <span class="ver">${c.ext ? (c.ext.mode === 'embed' ? 'embeds in window' : 'opens externally') : 'local app'}</span>
           </div>
           <div class="foot">
             <span style="flex:1"></span>
@@ -274,9 +325,10 @@ Apps.register({
               ? `<button class="btn sm" data-un>Uninstall</button><button class="btn sm primary" data-op>Open</button>`
               : `<button class="btn sm primary" data-in>${ic('download', 12)} Install</button>`}
           </div>`;
-        card.querySelector('[data-in]')?.addEventListener('click', () => Apps.install(c.id).then(render));
-        card.querySelector('[data-un]')?.addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(c.app.name)} from this device?`, true)) Apps.uninstall(c.id).then(render); });
-        card.querySelector('[data-op]')?.addEventListener('click', () => Apps.open(c.id));
+        card.addEventListener('click', e => { if (!e.target.closest('button')) { detailId = c.id; view = 'details'; render(); } });
+        card.querySelector('[data-in]')?.addEventListener('click', () => (c.ext ? EXTAPPS.install(c.id) : Apps.install(c.id)).then(render));
+        card.querySelector('[data-un]')?.addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(c.app.name)} from your library? (Third-party accounts and files are never affected.)`, true)) (c.ext ? EXTAPPS.uninstall(c.id) : Apps.uninstall(c.id)).then(render); });
+        card.querySelector('[data-op]')?.addEventListener('click', () => (c.ext ? EXTAPPS.launch(c.id) : Apps.open(c.id)));
         grid.appendChild(card);
       }
       const remote = el('div', 'as-card');
@@ -300,6 +352,106 @@ Apps.register({
         buttons: [{ label: 'OK', primary: true }],
       }));
       grid.appendChild(remote);
+    }
+
+    async function renderDetail(lib) {
+      const installed = await Apps.installedIds();
+      const c = [{ id: null, app: Apps.get(detailId), ext: null }, ...EXTAPPS.catalog().map(a => ({ id: a.id, app: Apps.get(a.id), ext: a }))].find(x => x.id === detailId && x.app) || { app: Apps.get(detailId), ext: EXTAPPS.get(detailId) };
+      if (!c || !c.app) { view = 'grid'; render(); return; }
+      const isInst = installed.includes(detailId);
+      const ext = c.ext;
+      grid.innerHTML = `
+        <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:10px"><button class="btn sm" data-back>${ic('chev-left', 12)} Back</button><b style="flex:1"></b></div>
+          <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+            <span class="tile" style="--tbg:${c.app.color};width:84px;height:84px;border-radius:20px">${ic(c.app.icon, 44)}</span>
+            <div style="flex:1;min-width:220px">
+              <div style="font-size:20px;font-weight:700">${esc(c.app.name)}</div>
+              <div style="font-size:12px;color:var(--text-3);margin:4px 0 8px">${esc(ext ? ext.cat : c.app.cat)} · ${esc(ext ? ext.publisher : 'CloudDesk built-in')}</div>
+              <p style="font-size:13px;line-height:1.7">${esc(c.app.desc)}</p>
+              <div class="cap-table" style="margin-top:10px">
+                ${ext ? `
+                  <div class="kv"><span>Official website</span><b><a href="${esc(ext.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${esc(ext.url.replace('https://', ''))}</a></b></div>
+                  <div class="kv"><span>Opening method</span><b>${ext.mode === 'embed' ? 'Embedded in a desktop window (service permits iframes)' : 'External browser tab (service blocks embedding)'}</b></div>
+                  <div class="kv"><span>Pricing</span><b>${esc(ext.pricing || '—')}</b></div>
+                  <div class="kv"><span>Authentication</span><b>${esc(ext.auth || '—')}</b></div>
+                  <div class="kv"><span>Integration status</span><b>Launch registered · real official service</b></div>`
+                : `<div class="kv"><span>Type</span><b>CloudDesk built-in web app (runs fully inside the OS)</b></div>
+                   <div class="kv"><span>Pricing</span><b>Free · part of CloudDesk</b></div>`}
+              </div>
+              <div style="display:flex;gap:8px;margin-top:14px">
+                ${isInst
+                  ? `<button class="btn primary" data-op>${ic('zap', 13)} Open</button><button class="btn sm" data-un>${ic('trash', 13)} Uninstall</button><button class="btn sm" data-site>${ic('external', 13)} Website</button>`
+                  : `<button class="btn primary" data-in>${ic('download', 13)} Install</button>${ext ? `<button class="btn sm" data-site>${ic('external', 13)} Visit site</button>` : ''}`}
+              </div>
+              <p style="font-size:11px;color:var(--text-3);margin-top:10px">Installation registers the launch configuration and shortcuts in CloudDesk for your account. It never touches third-party accounts or files. For external apps, sign in on the provider\'s official site — CloudDesk never collects third-party passwords.</p>
+            </div>
+          </div>
+        </div>`;
+      grid.querySelector('[data-back]').addEventListener('click', () => { view = 'grid'; render(); });
+      grid.querySelector('[data-in]')?.addEventListener('click', () => (ext ? EXTAPPS.install(detailId) : Apps.install(detailId)).then(render));
+      grid.querySelector('[data-un]')?.addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(c.app.name)}?`, true)) (ext ? EXTAPPS.uninstall(detailId) : Apps.uninstall(detailId)).then(render); });
+      grid.querySelector('[data-op]')?.addEventListener('click', () => (ext ? EXTAPPS.launch(detailId) : Apps.open(detailId)));
+      grid.querySelector('[data-site]')?.addEventListener('click', () => window.open(ext.url, '_blank', 'noopener'));
+    }
+
+    async function renderLibrary(lib) {
+      const installed = await Apps.installedIds();
+      grid.innerHTML = installed.length ? '' : '<div class="empty" style="grid-column:1/-1"><b>Your library is empty</b><p>Install apps from the store to see them here.</p></div>';
+      for (const id of installed) {
+        const app = Apps.get(id); if (!app) continue;
+        const meta = lib[id] || {};
+        const ext = EXTAPPS.get(id);
+        const pinned = (await KV.get('pinned', [])).includes(id);
+        const card = el('div', 'as-card');
+        card.innerHTML = `
+          <div class="top"><span class="tile" style="--tbg:${app.color}">${ic(app.icon, 24)}</span>
+            <div style="min-width:0"><div class="nm">${esc(app.name)}</div><div class="cat">${esc(ext ? ext.cat : app.cat)}</div></div></div>
+          <div class="ds" style="font-size:11.5px;color:var(--text-3)">Installed ${meta.installedAt ? new Date(meta.installedAt).toLocaleDateString() : '—'} · Last opened ${meta.lastOpenedAt ? new Date(meta.lastOpenedAt).toLocaleDateString() : 'never'}</div>
+          <div class="foot" style="flex-wrap:wrap;gap:6px">
+            <button class="btn sm primary" data-op>Open</button>
+            <button class="btn sm" data-pin>${pinned ? 'Unpin' : 'Pin'} taskbar</button>
+            <button class="btn sm" data-sc>Desktop shortcut: ${meta.desktopShortcut === false ? 'off' : 'on'}</button>
+            <button class="btn sm" data-un>Uninstall</button>
+          </div>`;
+        card.querySelector('[data-op]').addEventListener('click', () => (ext ? EXTAPPS.launch(id) : Apps.open(id)));
+        card.querySelector('[data-pin]').addEventListener('click', async () => {
+          const pins = await KV.get('pinned', []);
+          if (pinned.includes(id)) await KV.set('pinned', pins.filter(i2 => i2 !== id)); else pins.push(id);
+          await KV.set('pinned', pins); await Taskbar.render(); render();
+        });
+        card.querySelector('[data-sc]').addEventListener('click', async () => { await Store.libraryMeta(id, { desktopShortcut: meta.desktopShortcut === false }); await DesktopUI.render(); render(); });
+        card.querySelector('[data-un]').addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(app.name)}?`, true)) (ext ? EXTAPPS.uninstall(id) : Apps.uninstall(id)).then(render); });
+        grid.appendChild(card);
+      }
+    }
+
+    async function renderAdmin() {
+      grid.innerHTML = `<div style="grid-column:1/-1"><h3 style="font-size:15px">Store admin — catalog management</h3>
+        <p style="font-size:12px;color:var(--text-3);margin:6px 0 12px">Signed in as <b>${esc(State.user.username)}</b>. Administrators can edit catalog metadata (description, URL, category, featured/availability). Changes are per-install overrides stored in KV and validated against the built-in catalog — users can never inject new arbitrary apps.</p>
+        <p style="font-size:11.5px;color:var(--text-3)">Add your email to <code>ADMIN_EMAILS</code> in src/p11c_store.js (or KV key <code>u:&lt;uid&gt;:storeAdmins</code> via the console) to gain admin access.</p></div>`;
+      for (const a of EXTAPPS.catalog()) {
+        const ov = EXTAPPS.overrides()[a.id] || {};
+        const card = el('div', 'as-card');
+        card.innerHTML = `
+          <div class="top"><span class="tile" style="--tbg:${a.color}">${ic(a.icon, 20)}</span>
+            <div style="min-width:0"><div class="nm">${esc(a.name)}${ov.featured ? ' ★' : ''}</div><div class="cat">${esc(a.cat)} · ${esc(a.mode)}</div></div></div>
+          <input class="input" data-f="url" value="${esc(ov.url || a.url)}" style="font-size:11px;margin:6px 0">
+          <div class="foot" style="gap:6px;flex-wrap:wrap">
+            <button class="btn sm" data-fs>Save URL</button>
+            <button class="btn sm" data-fd>${ov.featured ? 'Unfeature' : 'Feature'}</button>
+            <button class="btn sm" data-fx>${ov.enabled === false ? 'Enable' : 'Disable'}</button>
+          </div>`;
+        card.querySelector('[data-fs]').addEventListener('click', async () => {
+          const v = card.querySelector('[data-f=url]').value.trim();
+          if (!/^https:\/\//.test(v)) { Notify.toast('Invalid URL', 'Launch URLs must be official https:// addresses.', 'alert'); return; }
+          await EXTAPPS.saveOverride(a.id, { url: v });
+          Notify.toast('Catalog updated', a.name + ' launch URL saved (override).', 'check');
+        });
+        card.querySelector('[data-fd]').addEventListener('click', async () => { await EXTAPPS.saveOverride(a.id, { featured: !ov.featured }); renderAdmin(); });
+        card.querySelector('[data-fx]').addEventListener('click', async () => { await EXTAPPS.saveOverride(a.id, { enabled: ov.enabled === false }); renderAdmin(); });
+        grid.appendChild(card);
+      }
     }
     body.querySelector('[data-a=q]').addEventListener('input', debounce(e => { q = e.target.value; render(); }, 200));
     render();
@@ -489,6 +641,9 @@ Apps.register({
         const used = await FS.usage();
         const quota = State.user.quotaBytes;
         const est = await storageEstimate();
+        const dConn = Drive.configured() && Drive.connected;
+        const dEmail = Drive.driveEmail || (await KV.get('driveEmail', ''));
+        const dSetup = !Drive.configured();
         const rows = await DB.byIndex('files', 'owner', State.user.id);
         const byKind = {};
         for (const f of rows) if (!f.trashed && f.kind === 'file') { const k = kindOfExt(f.ext); byKind[k] = (byKind[k] || 0) + (f.size || 0); }
@@ -496,6 +651,23 @@ Apps.register({
         const pct = Math.min(100, Math.round(used / quota * 100));
         pageEl.innerHTML = `
           <h2>Storage</h2><p class="desc">CloudDesk keeps your files in the browser's persistent IndexedDB store.</p>
+          <div class="st-card"><h3>${ic('globe', 14)} Google Drive</h3>
+            ${dSetup ? `
+              <p style="font-size:12.5px;margin-bottom:8px">Connect your Google Drive to access your cloud files. The connection uses the official Drive API with the least-privilege <b>drive.file</b> scope.</p>
+              <button class="btn primary" data-a="d-connect">${ic('globe', 14)} Sign in with Google Drive</button>
+              <p style="font-size:11px;color:var(--text-3);margin-top:6px">One-time developer configuration (OAuth Client ID) is documented in README §Drive.</p>`
+            : dConn ? `
+              <div class="st-row"><span class="lab">Status</span><span style="color:var(--ok,#16a34a);font-weight:600">Connected</span></div>
+              <div class="st-row"><span class="lab">Account</span><b>${dEmail ? esc(dEmail) : '<span style="color:var(--text-3)">connected (email not exposed by drive.file scope)</span>'}</b></div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button class="btn sm" data-a="d-reconnect">${ic('refresh', 13)} Reconnect</button>
+                <button class="btn sm" data-a="d-disconnect">${ic('x', 13)} Disconnect</button>
+              </div>
+              <p style="font-size:11px;color:var(--text-3);margin-top:6px">Each Web OS account connects its own Google account — credentials are never shared between users. Tokens stay in memory only.</p>`
+            : `
+              <p style="font-size:12.5px;margin-bottom:8px">Connection needs your authorisation${Drive.connected ? ' — the session expired.' : '.'}</p>
+              <button class="btn primary" data-a="d-connect">${ic('globe', 14)} Sign in with Google Drive</button>`}
+          </div>
           <div class="st-card"><h3>CloudDesk usage</h3>
             <div class="progress" style="height:10px"><i style="width:${pct}%"></i></div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-top:8px"><span>${fmtBytes(used)} used</span><span>${fmtBytes(quota - used)} free</span></div>
@@ -512,6 +684,9 @@ Apps.register({
             </div>
             <p style="font-size:11.5px;color:var(--text-3);margin-top:8px">“Reset” deletes every local account and file on this device. Export a backup first.</p>
           </div>`;
+        pageEl.querySelectorAll('[data-a=d-connect]').forEach(b => b.addEventListener('click', () => Drive.connect().then(() => render())));
+        pageEl.querySelectorAll('[data-a=d-reconnect]').forEach(b => b.addEventListener('click', () => Drive.reconnect().then(() => render())));
+        pageEl.querySelectorAll('[data-a=d-disconnect]').forEach(b => b.addEventListener('click', () => Drive.disconnect().then(() => render())));
         pageEl.querySelector('[data-a=empty]').addEventListener('click', async () => { if (await Modal.confirm('Empty Recycle Bin', 'Permanently delete all items?', true)) { await FS.emptyTrash(); Notify.toast('Done', 'Recycle Bin emptied.', 'trash'); render(); DesktopUI.render(); } });
         pageEl.querySelector('[data-a=cache]').addEventListener('click', async () => { await KV.set('calcHistory', []); await KV.set('notifs', []); Notify.toast('Caches cleared', 'Calculator history and notifications were cleared.', 'check'); });
         pageEl.querySelector('[data-a=reset]').addEventListener('click', async () => {

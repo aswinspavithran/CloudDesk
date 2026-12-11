@@ -18,6 +18,11 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // non-sensitive third-party integration status (e.g. Google Drive connection metadata — never tokens)
+    match /users/{uid}/integrations/{integrationId} {
+      allow read, write: if isMine(uid);
+    }
+
     match /users/{uid} {
       allow read: if isMine(uid);
       allow create: if isMine(uid)

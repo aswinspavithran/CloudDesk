@@ -264,7 +264,13 @@ const WinMan = (() => {
     cycle._t = setTimeout(() => { ov.classList.remove('show'); focus(wins[altIdx]); altIdx = 0; }, 700);
   }
 
-  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile,
+  function snapWindow(win, zone) {
+    if (!win) return;
+    if (win.minimized) restore(win);
+    focus(win);
+    applySnap(win, zone);
+  }
+  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile, snapWindow,
     get wins() { return State.win; },
     get allWins() { return State.winAll || State.win; } };
 })();

@@ -487,6 +487,18 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
 .tbprev-x:hover{background:var(--err,#dc2626)}
 #tray-fs{border:0;background:transparent;color:var(--text);height:34px;padding:0 8px;border-radius:8px;display:flex;align-items:center;cursor:pointer}
 #tray-fs:hover{background:var(--hover)}
+
+/* v3.3 keyboard completeness: secondary labels, tall/wide numpad keys, spacing var, clip rows */
+.vk-rows{gap:calc(4px * var(--vkspacing,1))}
+.vk-row{gap:calc(4px * var(--vkspacing,1))}
+.vkey{position:relative}
+.vkey .vsec{position:absolute;top:2px;right:4px;font-size:calc(8.5px * var(--vkscale,1));color:var(--text-3);font-style:normal;pointer-events:none}
+.vkey.press .vsec{color:rgba(255,255,255,.8)}
+.vkey.vtall{min-height:52px}
+.vk-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:calc(4px * var(--vkspacing,1));flex:1}
+.vk-grid .vkey{min-width:0}
+.clip-row:hover{background:var(--hover);border-color:var(--accent)!important}
+
 @media (max-width:640px){
   #vpx-icons{right:4px}
   .vpx-btn{width:38px;height:38px}

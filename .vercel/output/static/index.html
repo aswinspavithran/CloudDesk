@@ -859,6 +859,18 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
 .tbprev-x:hover{background:var(--err,#dc2626)}
 #tray-fs{border:0;background:transparent;color:var(--text);height:34px;padding:0 8px;border-radius:8px;display:flex;align-items:center;cursor:pointer}
 #tray-fs:hover{background:var(--hover)}
+
+/* v3.3 keyboard completeness: secondary labels, tall/wide numpad keys, spacing var, clip rows */
+.vk-rows{gap:calc(4px * var(--vkspacing,1))}
+.vk-row{gap:calc(4px * var(--vkspacing,1))}
+.vkey{position:relative}
+.vkey .vsec{position:absolute;top:2px;right:4px;font-size:calc(8.5px * var(--vkscale,1));color:var(--text-3);font-style:normal;pointer-events:none}
+.vkey.press .vsec{color:rgba(255,255,255,.8)}
+.vkey.vtall{min-height:52px}
+.vk-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:calc(4px * var(--vkspacing,1));flex:1}
+.vk-grid .vkey{min-width:0}
+.clip-row:hover{background:var(--hover);border-color:var(--accent)!important}
+
 @media (max-width:640px){
   #vpx-icons{right:4px}
   .vpx-btn{width:38px;height:38px}
@@ -2052,6 +2064,8 @@ const Cloud = {
           if (!done) { done = true; clearTimeout(to); res(); }
         });
       });
+      // explicit redirect-result pickup (defensive; Firebase also auto-handles it)
+      try { await this.auth.getRedirectResult(); } catch (e2) { console.warn('redirect result:', e2 && e2.code); }
     } catch (e) {
       console.warn('Firebase unavailable:', e);
       this.mode = 'unavailable';
@@ -2164,17 +2178,25 @@ const Cloud = {
     State.settings.volume = State.settings.volume ?? 0.8;
     applySettings();
     this.splash('SYNCING YOUR CLOUD FILES…');
+    try {
+      const meta = await this.db.collection('users').doc(State.user.id).get();
+      this._firstLoginAt = (meta.exists && meta.data().createdAt) || Date.now();
+    } catch (e) { this._firstLoginAt = Date.now(); }
     await this.hydrate();
     // profile doc upsert (merge keeps quota/settings)
     try {
+      const providerId = (fbUser.providerData && fbUser.providerData[0] && fbUser.providerData[0].providerId) || 'password';
       await this.db.collection('users').doc(State.user.id).set({
         uid: State.user.id,
         email: fbUser.email || null,
         displayName: State.user.displayName,
         photoURL: fbUser.photoURL || null,
+        provider: providerId,
+        accountStatus: 'active',
         settings: State.settings,
         quotaBytes: this.FREE_QUOTA,
-        createdAt: Date.now(),
+        createdAt: this._firstLoginAt || Date.now(),
+        lastLoginAt: Date.now(),
         updatedAt: Date.now(),
       }, { merge: true });
     } catch (e) { this._syncError(e); }
@@ -2190,6 +2212,8 @@ const Cloud = {
     Widgets.render();
     Notify.init();
     PERIPH.init().catch(e => console.warn('[WebOS] peripherals init failed:', e));
+    EXTAPPS.loadOverrides().then(() => EXTAPPS.syncHidden()).catch(e2 => console.warn('[WebOS] store sync:', e2));
+    document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t && window.PERIPH) PERIPH.Shell2 && PERIPH.Shell2.recordCopy(t); } catch (e3) { /* ignore */ } });
     Apps.ensureInstalledDefaults();
     Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
@@ -2482,7 +2506,8 @@ const Cloud = {
       <div class="lk-row">
         ${signup ? '<input id="au-name" class="input" placeholder="Display name" autocomplete="name">' : ''}
         <input id="au-email" type="email" class="input" placeholder="Email address" autocomplete="email">
-        <input id="au-pass" type="password" class="input" placeholder="Password" autocomplete="current-password">
+        <input id="au-pass" type="password" class="input" placeholder="Password" autocomplete="${signup ? 'new' : 'current'}-password">
+        ${signup ? '<input id="au-pass2" type="password" class="input" placeholder="Confirm password" autocomplete="new-password">' : ''}
         <button id="au-go" class="btn go">${signup ? 'Create account' : 'Sign in'}</button>
         <button id="au-google" class="btn gbtn">${G}<span>Sign in with Google</span></button>
       </div>
@@ -2502,6 +2527,12 @@ const Cloud = {
       err.textContent = '';
       const email = emailIn.value.trim(), pass = passIn.value;
       if (!email || !pass) { err.textContent = 'Enter your email and password.'; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'That email address looks invalid — check the format.'; return; }
+      if (pass.length < 6) { err.textContent = 'Password must be at least 6 characters (Firebase requirement).'; return; }
+      if (signup) {
+        const pass2 = host.querySelector('#au-pass2');
+        if (pass2 && pass2.value !== pass) { err.textContent = 'Passwords do not match.'; pass2.style.borderColor = 'var(--err)'; return; }
+      }
       try {
         busy(true, signup ? 'Creating account…' : 'Signing in…');
         const u = signup ? await Cloud.signUpEmail(email, pass, host.querySelector('#au-name')?.value || '')
@@ -2632,13 +2663,53 @@ const Drive = {
       await this.acquireToken(true);
       this.connected = true;
       await KV.set('driveConnected', true);
+      // account email for the connection UI (about() may be refused with drive.file — then leave it empty)
+      try {
+        const about = await this.about();
+        if (about && about.user) { this.driveEmail = about.user; await KV.set('driveEmail', about.user); }
+      } catch (e2) { /* quota/permission — UI still works */ }
+      await this.syncMeta('active');
       Notify.toast('Google Drive connected', 'drive.file scope — CloudDesk only sees files it created or that you open through it.', 'cloud');
       document.dispatchEvent(new CustomEvent('cd-drive-changed'));
       return true;
     } catch (e) {
       this.connected = false;
       await KV.set('driveConnected', false);
+      await this.syncMeta('error');
       Notify.toast('Google Drive not connected', esc(this.friendlyError(e)), 'alert');
+      return false;
+    }
+  },
+
+  /* connection metadata in Firestore — never tokens, just non-sensitive status */
+  async syncMeta(status) {
+    if (!Cloud || !Cloud.ok || !State.user || !State.user.cloud) return; // offline/local accounts: KV only
+    try {
+      await Cloud.db.collection('users').doc(State.user.id).collection('integrations').doc('googleDrive').set({
+        connected: this.connected,
+        email: this.driveEmail || (await KV.get('driveEmail', '')) || '',
+        displayName: State.user.displayName || '',
+        connectedAt: this.connected ? Date.now() : (await KV.get('driveConnectedAt', 0)) || 0,
+        lastSyncAt: Date.now(),
+        connectionStatus: status || (this.connected ? 'active' : 'disconnected'),
+      }, { merge: true });
+      if (this.connected) await KV.set('driveConnectedAt', Date.now());
+    } catch (e3) { console.warn('drive meta:', e3 && e3.code); }
+  },
+
+  async reconnect() {
+    // user-visible "Reconnect" — silent re-consent where possible, else popup
+    if (!this.configured()) { this.setupModal(); return false; }
+    try {
+      await this.acquireToken(true);
+      this.connected = true;
+      await KV.set('driveConnected', true);
+      await this.syncMeta('active');
+      Notify.toast('Google Drive reconnected', 'Authorisation restored.', 'cloud');
+      document.dispatchEvent(new CustomEvent('cd-drive-changed'));
+      return true;
+    } catch (e) {
+      Notify.toast('Reconnect failed', esc(this.friendlyError(e)), 'alert');
       return false;
     }
   },
@@ -2676,7 +2747,9 @@ const Drive = {
     }
     this.token = null;
     this.connected = false;
+    this.driveEmail = null;
     await KV.set('driveConnected', false);
+    await this.syncMeta('disconnected');
     Notify.toast('Google Drive disconnected', 'The access token was revoked.', 'cloud');
     document.dispatchEvent(new CustomEvent('cd-drive-changed'));
   },
@@ -2684,7 +2757,7 @@ const Drive = {
   setupModal() {
     Modal.open({
       title: 'Connect Google Drive — one-time setup', wide: true, body: `
-      <p>CloudDesk talks to Google Drive with the official <b>Drive API v3</b> and OAuth 2.0 using the least-privilege <b>drive.file</b> scope. No client secrets live in the app — you only need a free OAuth <i>Client ID</i>:</p>
+      <p><b>Developer setup</b> — end users never see this screen. Bake your OAuth Client ID into <code>GOOGLE_CLIENT_ID</code> (top of <code>src/p08c_drive.js</code>) at build time. CloudDesk talks to Google Drive with the official <b>Drive API v3</b> and OAuth 2.0 using the least-privilege <b>drive.file</b> scope. No client secrets live in the app — only the public Client ID is needed:</p>
       <ol style="font-size:12.5px;line-height:1.8;margin:8px 0 8px 18px">
         <li>Open <b>console.cloud.google.com</b> → create/select a project (free).</li>
         <li><b>APIs &amp; Services → Library</b> → enable <b>Google Drive API</b>.</li>
@@ -3186,7 +3259,13 @@ const WinMan = (() => {
     cycle._t = setTimeout(() => { ov.classList.remove('show'); focus(wins[altIdx]); altIdx = 0; }, 700);
   }
 
-  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile,
+  function snapWindow(win, zone) {
+    if (!win) return;
+    if (win.minimized) restore(win);
+    focus(win);
+    applySnap(win, zone);
+  }
+  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile, snapWindow,
     get wins() { return State.win; },
     get allWins() { return State.winAll || State.win; } };
 })();
@@ -4341,6 +4420,188 @@ const StoreCore = {
   },
 };
 StoreCore.providers = { cloud: StoreCore.cloud, device: StoreCore.device, drive: StoreCore.drive };
+/* ==================================================================
+   CloudDesk v3.3 — Cloud Desk Store: real third-party application ecosystem
+   Centralised catalog · launch manager (embedded / external) · My Library ·
+   per-user installs via the existing Apps registry + KV · admin overrides.
+
+   Rules honoured here:
+   - Real launch URLs only (official services). No fake editors, no mock data.
+   - Embed ONLY services known to allow iframes; everything else = external tab.
+   - Never bypass iframe restrictions or proxy third-party sites.
+   - Installation = registering the launch configuration + shortcuts. It never
+     touches third-party accounts or files.
+   ================================================================== */
+
+const EXTAPPS = (() => {
+  const G = c => 'linear-gradient(135deg,' + c[0] + ',' + c[1] + ')';
+
+  /* catalog: every entry verified public URL; publisher/pricing stated only where factually known */
+  const CATALOG = [
+    /* ---- Office & productivity ---- */
+    { id: 'gdocs', name: 'Google Docs', icon: 'file', color: G(['#4285f4', '#1a73e8']), cat: 'Office & Productivity', desc: 'Google\'s official web word processor. Create and edit real documents in your Google account.', url: 'https://docs.google.com/document/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gsheets', name: 'Google Sheets', icon: 'table', color: G(['#34a853', '#0f9d58']), cat: 'Office & Productivity', desc: 'Google\'s official web spreadsheet app.', url: 'https://docs.google.com/spreadsheets/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gslides', name: 'Google Slides', icon: 'presentation', color: G(['#fbbc05', '#f4a900']), cat: 'Office & Productivity', desc: 'Google\'s official web presentation app.', url: 'https://docs.google.com/presentation/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gforms', name: 'Google Forms', icon: 'list', color: G(['#7248b9', '#5b3a99']), cat: 'Office & Productivity', desc: 'Google\'s official form and survey builder.', url: 'https://docs.google.com/forms/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gkeep', name: 'Google Keep', icon: 'sticky', color: G(['#fbbc05', '#ea8600']), cat: 'Office & Productivity', desc: 'Google\'s official notes service.', url: 'https://keep.google.com/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'word', name: 'Microsoft Word Online', icon: 'file', color: G(['#2b579a', '#1b3a6b']), cat: 'Office & Productivity', desc: 'Microsoft Word for the web via the official Office launcher.', url: 'https://www.office.com/launch/word', publisher: 'Microsoft', pricing: 'Free tier (Microsoft account)', auth: 'Microsoft account', mode: 'external' },
+    { id: 'excel', name: 'Microsoft Excel Online', icon: 'table', color: G(['#217346', '#14532d']), cat: 'Office & Productivity', desc: 'Microsoft Excel for the web via the official Office launcher.', url: 'https://www.office.com/launch/excel', publisher: 'Microsoft', pricing: 'Free tier (Microsoft account)', auth: 'Microsoft account', mode: 'external' },
+    { id: 'ppt', name: 'Microsoft PowerPoint Online', icon: 'presentation', color: G(['#d24726', '#a03215']), cat: 'Office & Productivity', desc: 'Microsoft PowerPoint for the web via the official Office launcher.', url: 'https://www.office.com/launch/powerpoint', publisher: 'Microsoft', pricing: 'Free tier (Microsoft account)', auth: 'Microsoft account', mode: 'external' },
+    { id: 'onenote', name: 'Microsoft OneNote', icon: 'book', color: G(['#7719aa', '#5b0f86']), cat: 'Office & Productivity', desc: 'Microsoft OneNote notebooks on the web.', url: 'https://www.office.com/launch/onenote', publisher: 'Microsoft', pricing: 'Free tier (Microsoft account)', auth: 'Microsoft account', mode: 'external' },
+    { id: 'notion', name: 'Notion', icon: 'grid', color: G(['#111827', '#0b1220']), cat: 'Office & Productivity', desc: 'Notion workspace: docs, wikis and databases (official web app).', url: 'https://www.notion.so/login', publisher: 'Notion Labs', pricing: 'Free tier + paid plans', auth: 'Notion account', mode: 'external' },
+    /* ---- Design & creativity ---- */
+    { id: 'canva', name: 'Canva', icon: 'palette', color: G(['#00c4cc', '#7d2ae8']), cat: 'Design & Creativity', desc: 'Canva\'s official web design studio.', url: 'https://www.canva.com/', publisher: 'Canva', pricing: 'Free tier + Pro', auth: 'Canva account (optional)', mode: 'external' },
+    { id: 'figma', name: 'Figma', icon: 'pen', color: G(['#f24e1e', '#a259ff']), cat: 'Design & Creativity', desc: 'Figma collaborative interface design (official web app).', url: 'https://www.figma.com/files/recent', publisher: 'Figma', pricing: 'Free tier + paid plans', auth: 'Figma account', mode: 'external' },
+    { id: 'photopea', name: 'Photopea', icon: 'image', color: G(['#18a0fb', '#0b6bb2']), cat: 'Design & Creativity', desc: 'Free browser image editor that opens PSD/ XD/ Sketch files. Official app, embeddable.', url: 'https://www.photopea.com/', publisher: 'Ivan Kutskir', pricing: 'Free (ads) / Premium', auth: 'None required', mode: 'embed' },
+    { id: 'pixlr', name: 'Pixlr', icon: 'brush', color: G(['#2f6feb', '#0e4fb2']), cat: 'Design & Creativity', desc: 'Pixlr online photo editor (official web app).', url: 'https://pixlr.com/e/', publisher: 'Pixlr (INMAGINE)', pricing: 'Free tier + paid plans', auth: 'None required', mode: 'embed' },
+    { id: 'adobeexpress', name: 'Adobe Express', icon: 'palette', color: G(['#ff3366', '#c9173f']), cat: 'Design & Creativity', desc: 'Adobe Express quick design tool (official web app).', url: 'https://www.adobe.com/express/', publisher: 'Adobe', pricing: 'Free tier + Premium', auth: 'Adobe ID', mode: 'external' },
+    { id: 'excalidraw', name: 'Excalidraw', icon: 'pen', color: G(['#6965db', '#3e3ccc']), cat: 'Design & Creativity', desc: 'Virtual whiteboard for sketching hand-drawn diagrams. Official app, embeddable.', url: 'https://excalidraw.com/', publisher: 'Excalidraw (open source)', pricing: 'Free', auth: 'None required', mode: 'embed' },
+    { id: 'diagrams', name: 'draw.io (diagrams.net)', icon: 'grid', color: G(['#f08705', '#c96a00']), cat: 'Design & Creativity', desc: 'Official diagrams.net diagram editor, embeddable.', url: 'https://app.diagrams.net/', publisher: 'JGraph (open source)', pricing: 'Free', auth: 'None (Drive sign-in optional)', mode: 'embed' },
+    /* ---- Video & audio ---- */
+    { id: 'capcut', name: 'CapCut', icon: 'video', color: G(['#111827', '#0b1220']), cat: 'Video & Audio', desc: 'CapCut online video editor (official web app).', url: 'https://www.capcut.com/', publisher: 'ByteDance', pricing: 'Free tier + Pro', auth: 'CapCut account', mode: 'external' },
+    { id: 'clipchamp', name: 'Clipchamp', icon: 'video', color: G(['#8b5cf6', '#5b21b6']), cat: 'Video & Audio', desc: 'Clipchamp video editor (official web app, now part of Microsoft).', url: 'https://app.clipchamp.com/', publisher: 'Microsoft', pricing: 'Free tier + paid plans', auth: 'Microsoft account', mode: 'external' },
+    { id: 'bandlab', name: 'BandLab', icon: 'music', color: G(['#f00a5a', '#b80644']), cat: 'Video & Audio', desc: 'BandLab online music studio (official web app).', url: 'https://www.bandlab.com/', publisher: 'BandLab Technologies', pricing: 'Free', auth: 'BandLab account', mode: 'external' },
+    { id: 'soundtrap', name: 'Soundtrap', icon: 'music', color: G(['#2f8ded', '#1a5ea8']), cat: 'Video & Audio', desc: 'Soundtrap Studio online DAW by Spotify (official web app).', url: 'https://www.soundtrap.com/studio/', publisher: 'Spotify', pricing: 'Free trial + paid plans', auth: 'Soundtrap account', mode: 'external' },
+    /* ---- Programming & development ---- */
+    { id: 'vscode', name: 'VS Code for the Web', icon: 'code', color: G(['#007acc', '#005a9e']), cat: 'Programming & Development', desc: 'Official vscode.dev — Visual Studio Code in the browser.', url: 'https://vscode.dev/', publisher: 'Microsoft', pricing: 'Free', auth: 'None (GitHub sync optional)', mode: 'embed' },
+    { id: 'replit', name: 'Replit', icon: 'terminal', color: G(['#f26207', '#c2410c']), cat: 'Programming & Development', desc: 'Replit online IDE (official web app).', url: 'https://replit.com/login', publisher: 'Replit', pricing: 'Free tier + paid plans', auth: 'Replit account', mode: 'external' },
+    { id: 'codepen', name: 'CodePen', icon: 'code', color: G(['#111827', '#0b1220']), cat: 'Programming & Development', desc: 'CodePen front-end playground (official web app, embeddable).', url: 'https://codepen.io/pen/', publisher: 'CodePen', pricing: 'Free tier + Pro', auth: 'None required', mode: 'embed' },
+    { id: 'stackblitz', name: 'StackBlitz', icon: 'terminal', color: G(['#1389fd', '#0b62bd']), cat: 'Programming & Development', desc: 'StackBlitz online IDE powered by WebContainers (embeddable).', url: 'https://stackblitz.com/', publisher: 'StackBlitz', pricing: 'Free tier + paid plans', auth: 'None required', mode: 'embed' },
+    { id: 'github', name: 'GitHub', icon: 'globe', color: G(['#24292f', '#0d1117']), cat: 'Programming & Development', desc: 'GitHub code hosting (official web app).', url: 'https://github.com/', publisher: 'GitHub (Microsoft)', pricing: 'Free tier + paid plans', auth: 'GitHub account', mode: 'external' },
+    { id: 'jsfiddle', name: 'JSFiddle', icon: 'code', color: G(['#1e293b', '#0f172a']), cat: 'Programming & Development', desc: 'JSFiddle web playground (embeddable).', url: 'https://jsfiddle.net/', publisher: 'JSFiddle', pricing: 'Free', auth: 'None required', mode: 'embed' },
+    /* ---- Communication ---- */
+    { id: 'gmail', name: 'Gmail', icon: 'external', color: G(['#ea4335', '#c5221f']), cat: 'Communication', desc: 'Gmail webmail (official app).', url: 'https://mail.google.com/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gmeet', name: 'Google Meet', icon: 'video', color: G(['#00832d', '#0e6b25']), cat: 'Communication', desc: 'Google Meet video meetings (official app).', url: 'https://meet.google.com/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'zoom', name: 'Zoom Web', icon: 'video', color: G(['#2d8cff', '#1c5fb8']), cat: 'Communication', desc: 'Zoom web client — join and start meetings.', url: 'https://zoom.us/', publisher: 'Zoom', pricing: 'Free tier + paid plans', auth: 'Zoom account (join often none)', mode: 'external' },
+    { id: 'slack', name: 'Slack', icon: 'user', color: G(['#4a154b', '#2e0d2f']), cat: 'Communication', desc: 'Slack web app (official).', url: 'https://app.slack.com/client', publisher: 'Salesforce', pricing: 'Free tier + paid plans', auth: 'Slack workspace', mode: 'external' },
+    { id: 'discord', name: 'Discord', icon: 'gamepad', color: G(['#5865f2', '#3c45a5']), cat: 'Communication', desc: 'Discord web client (official).', url: 'https://discord.com/app', publisher: 'Discord Inc.', pricing: 'Free + Nitro', auth: 'Discord account', mode: 'external' },
+    { id: 'teams', name: 'Microsoft Teams', icon: 'user', color: G(['#6264a7', '#464775']), cat: 'Communication', desc: 'Microsoft Teams web app (official).', url: 'https://teams.microsoft.com/', publisher: 'Microsoft', pricing: 'Free tier + paid plans', auth: 'Microsoft account', mode: 'external' },
+    /* ---- Project management ---- */
+    { id: 'trello', name: 'Trello', icon: 'list', color: G(['#0079bf', '#005a8c']), cat: 'Project Management', desc: 'Trello boards (official web app).', url: 'https://trello.com/', publisher: 'Atlassian', pricing: 'Free tier + paid plans', auth: 'Trello/Atlassian account', mode: 'external' },
+    { id: 'asana', name: 'Asana', icon: 'check', color: G(['#f06a6a', '#c94f4f']), cat: 'Project Management', desc: 'Asana work management (official web app).', url: 'https://app.asana.com/', publisher: 'Asana', pricing: 'Free tier + paid plans', auth: 'Asana account', mode: 'external' },
+    { id: 'clickup', name: 'ClickUp', icon: 'check', color: G(['#7b68ee', '#5a4bc4']), cat: 'Project Management', desc: 'ClickUp productivity platform (official web app).', url: 'https://app.clickup.com/', publisher: 'ClickUp', pricing: 'Free tier + paid plans', auth: 'ClickUp account', mode: 'external' },
+    { id: 'todoist', name: 'Todoist', icon: 'check', color: G(['#e44332', '#b52f20']), cat: 'Project Management', desc: 'Todoist task manager (official web app).', url: 'https://todoist.com/app/', publisher: 'Doist', pricing: 'Free tier + Pro', auth: 'Todoist account', mode: 'external' },
+    { id: 'miro', name: 'Miro', icon: 'grid', color: G(['#ffd02f', '#e6a800']), cat: 'Project Management', desc: 'Miro collaborative whiteboard (official web app).', url: 'https://miro.com/app/', publisher: 'Miro', pricing: 'Free tier + paid plans', auth: 'Miro account', mode: 'external' },
+    { id: 'monday', name: 'Monday.com', icon: 'list', color: G(['#ff3d57', '#c72a40']), cat: 'Project Management', desc: 'Monday.com work OS (official web app).', url: 'https://monday.com/', publisher: 'monday.com', pricing: 'Free trial + paid plans', auth: 'monday.com account', mode: 'external' },
+    /* ---- PDF & documents ---- */
+    { id: 'acrobat', name: 'Adobe Acrobat Online', icon: 'file', color: G(['#ec1c24', '#b3121a']), cat: 'PDF & Documents', desc: 'Adobe Acrobat online PDF tools (official).', url: 'https://www.adobe.com/acrobat/online.html', publisher: 'Adobe', pricing: 'Free tools + paid plans', auth: 'Adobe ID for some tools', mode: 'external' },
+    { id: 'smallpdf', name: 'Smallpdf', icon: 'file', color: G(['#f44336', '#c62828']), cat: 'PDF & Documents', desc: 'Smallpdf PDF tools (official web app).', url: 'https://smallpdf.com/', publisher: 'Smallpdf', pricing: 'Free tier + Pro', auth: 'None required', mode: 'embed' },
+    { id: 'ilovepdf', name: 'iLovePDF', icon: 'file', color: G(['#e5322d', '#b3211d']), cat: 'PDF & Documents', desc: 'iLovePDF online PDF tools (official web app).', url: 'https://www.ilovepdf.com/', publisher: 'iLovePDF', pricing: 'Free tier + Premium', auth: 'None required', mode: 'embed' },
+    { id: 'dochub', name: 'DocHub', icon: 'edit', color: G(['#0f6fc6', '#0a4d8c']), cat: 'PDF & Documents', desc: 'DocHub PDF signing and editing (official web app).', url: 'https://www.dochub.com/', publisher: 'DocHub', pricing: 'Free tier + Pro', auth: 'DocHub/Google account', mode: 'external' },
+    { id: 'pdfescape', name: 'PDFescape', icon: 'edit', color: G(['#e67e22', '#b35f13']), cat: 'PDF & Documents', desc: 'PDFescape online PDF editor (official web app).', url: 'https://www.pdfescape.com/web/pdfescape/', publisher: 'PDFescape (Caphyon)', pricing: 'Free tier + Premium', auth: 'None required', mode: 'embed' },
+    /* ---- Google Workspace ---- */
+    { id: 'gcalendar', name: 'Google Calendar', icon: 'calendar', color: G(['#4285f4', '#1a73e8']), cat: 'Google Workspace', desc: 'Google Calendar (official web app).', url: 'https://calendar.google.com/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gdrive', name: 'Google Drive', icon: 'globe', color: G(['#34a853', '#1a73e8']), cat: 'Google Workspace', desc: 'Google Drive web app. For deeper OS integration, connect Drive in Settings → Storage.', url: 'https://drive.google.com/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gphotos', name: 'Google Photos', icon: 'image', color: G(['#ea4335', '#4285f4']), cat: 'Google Workspace', desc: 'Google Photos (official web app).', url: 'https://photos.google.com/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gmaps', name: 'Google Maps', icon: 'globe', color: G(['#34a853', '#1a73e8']), cat: 'Google Workspace', desc: 'Google Maps (official web app).', url: 'https://maps.google.com/', publisher: 'Google', pricing: 'Free', auth: 'None required', mode: 'embed' },
+    { id: 'gcontacts', name: 'Google Contacts', icon: 'user', color: G(['#4285f4', '#1a73e8']), cat: 'Google Workspace', desc: 'Google Contacts (official web app).', url: 'https://contacts.google.com/u/0/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gchat', name: 'Google Chat', icon: 'user', color: G(['#34a853', '#0f9d58']), cat: 'Google Workspace', desc: 'Google Chat (official web app).', url: 'https://chat.google.com/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gsites', name: 'Google Sites', icon: 'grid', color: G(['#4285f4', '#2264c7']), cat: 'Google Workspace', desc: 'Google Sites website builder (official web app).', url: 'https://sites.google.com/', publisher: 'Google', pricing: 'Free (Google account)', auth: 'Google account', mode: 'external' },
+    { id: 'gvids', name: 'Google Vids', icon: 'video', color: G(['#ea4335', '#fbbc05']), cat: 'Google Workspace', desc: 'Google Vids video creator for Workspace (official web app).', url: 'https://vids.google.com/', publisher: 'Google', pricing: 'Workspace plans', auth: 'Google Workspace account', mode: 'external' },
+  ];
+
+  /* per-install admin allow-list (emails) — set via KV from the console or by editing ADMIN_EMAILS here */
+  const ADMIN_EMAILS = [];
+  function isAdmin() {
+    const em = (State.user && (State.user.email || State.user.username) || '').toLowerCase();
+    try { const extra = (KV._syncGet ? KV._syncGet('storeAdmins') : null) || []; return ADMIN_EMAILS.includes(em) || extra.includes(em); } catch (e) { return ADMIN_EMAILS.includes(em); }
+  }
+
+  /* catalog overrides (admin edits) merge on top of the built-in catalog */
+  let overrides = {};
+  async function loadOverrides() { try { overrides = (await KV.get('storeCatalogOverrides', {})) || {}; } catch (e) { overrides = {}; } }
+  function catalog() {
+    return CATALOG.map(a => overrides[a.id] ? Object.assign({}, a, overrides[a.id]) : a)
+      .filter(a => overrides[a.id] ? overrides[a.id].enabled !== false : true);
+  }
+  function get(id) { return catalog().find(a => a.id === id) || null; }
+
+  /* ---------- install/uninstall through the existing Apps registry ---------- */
+  const REGISTERED = new Set();
+  function register(ext) {
+    if (REGISTERED.has(ext.id)) return;
+    REGISTERED.add(ext.id);
+    Apps.register({
+      id: ext.id, name: ext.name, icon: ext.icon, color: ext.color,
+      cat: ext.cat, desc: ext.desc, w: ext.mode === 'embed' ? 1000 : 860, h: 640, single: true, core: false,
+      ext: true, hidden: true, // hidden until installed (desktop + Start filters hide:true)
+      factory(body, win) {
+        if (ext.mode === 'embed') {
+          body.innerHTML = `<div class="app"><div class="app-bar"><b>${esc(ext.name)}</b><span style="font-size:11px;color:var(--text-3);flex:1;text-align:right">embedded official app · ${esc(ext.url)}</span>
+            <button class="ibtn" data-a="ext" title="Open in a browser tab instead">${ic('external', 14)}</button></div>
+            <iframe src="${esc(ext.url)}" style="flex:1;border:0;width:100%;background:#fff" referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write"></iframe>
+            <div data-a="hint" style="display:none;padding:10px;font-size:12.5px;color:var(--text-2)">This page appears blank because the service blocks embedding. <button class="btn sm" data-a="ext2">Open in a browser tab</button></div></div>`;
+          const open = () => window.open(ext.url, '_blank', 'noopener');
+          body.querySelector('[data-a=ext]').addEventListener('click', open);
+          body.querySelector('[data-a=ext2]').addEventListener('click', open);
+          const fr = body.querySelector('iframe');
+          setTimeout(() => { try { if (!fr.contentDocument && !fr.contentWindow.length) body.querySelector('[data-a=hint]').style.display = 'block'; } catch (e) { /* cross-origin embed is fine */ } }, 3500);
+        } else {
+          body.innerHTML = `<div class="app"><div class="app-bar"><b>${esc(ext.name)}</b></div>
+            <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;text-align:center">
+              <span class="tile" style="--tbg:${ext.color};width:64px;height:64px;border-radius:16px">${ic(ext.icon, 34)}</span>
+              <div style="font-size:15px;font-weight:600">${esc(ext.name)}</div>
+              <p style="max-width:420px;font-size:12.5px;color:var(--text-2)">${esc(ext.desc)}</p>
+              <p style="max-width:420px;font-size:11.5px;color:var(--text-3)">${esc(ext.name)} runs as a real external application in its own browser tab — ${esc(ext.publisher || 'the provider')} does not allow embedding inside other apps. Your session opens on their official site.</p>
+              <button class="btn primary" data-a="launch">${ic('external', 14)} Open ${esc(ext.name)}</button>
+              <span style="font-size:11px;color:var(--text-3)">${esc(ext.url)}</span>
+            </div></div>`;
+          body.querySelector('[data-a=launch]').addEventListener('click', () => {
+            window.open(ext.url, '_blank', 'noopener');
+            Store.libraryMeta(ext.id, { lastOpenedAt: Date.now() });
+            Notify.toast('Opened externally', `${ext.name} opened in a new browser tab. Return here anytime.`, 'external');
+          });
+        }
+      },
+    });
+  }
+
+  async function syncHidden() {
+    const installed = await Apps.installedIds();
+    for (const ext of catalog()) {
+      register(ext);
+      const app = Apps.get(ext.id);
+      if (app) app.hidden = !installed.includes(ext.id);
+    }
+  }
+
+  async function install(id) {
+    const ext = get(id);
+    if (!ext) { Notify.toast('Not in catalog', 'This application is not part of the official catalog.', 'alert'); return false; }
+    if (await Apps.isInstalled(id)) { Notify.toast('Already installed', ext.name + ' is already in your library.', 'check'); return true; }
+    const cur = await KV.get('installed', []);
+    cur.push(id); await KV.set('installed', cur);
+    await Store.libraryMeta(id, { installedAt: Date.now() });
+    const app = Apps.get(id); if (app) app.hidden = false;
+    await DesktopUI.render(); Taskbar.render();
+    Notify.toast('App installed', `${ext.name} added to Start, desktop and your library.`, 'store');
+    return true;
+  }
+
+  async function uninstall(id) {
+    const ext = get(id);
+    if (!ext) return;
+    await KV.set('installed', (await KV.get('installed', [])).filter(i => i !== id));
+    const app = Apps.get(id); if (app) app.hidden = true;
+    WinMan.closeByApp(id);
+    const pins = await KV.get('pinned', []);
+    if (pins.includes(id)) { await KV.set('pinned', pins.filter(i => i !== id)); }
+    await Taskbar.render(); await DesktopUI.render();
+    Notify.toast('Uninstalled', `${ext.name} was removed. Registration and shortcuts only — their account and files are untouched.`, 'store');
+  }
+
+  /* launch through the central manager (respects mode) */
+  function launch(id) {
+    const ext = get(id);
+    if (!ext) return;
+    const app = Apps.get(id);
+    if (!app) return;
+    Apps.open(id);
+    Store.libraryMeta(id, { lastOpenedAt: Date.now() });
+  }
+
+  return { CATALOG, catalog, get, register, syncHidden, install, uninstall, launch, isAdmin, loadOverrides, overrides: () => overrides, saveOverride: async (id, patch) => { overrides[id] = Object.assign({}, overrides[id] || {}, patch); await KV.set('storeCatalogOverrides', overrides); } };
+})();
 /* ==================================================================
    CloudDesk — File Explorer
    ================================================================== */
@@ -8607,6 +8868,17 @@ Apps.register({
 });
 
 /* ---------------- CloudDesk App Store ---------------- */
+/* per-user library metadata (installedAt, lastOpenedAt, shortcut prefs) */
+const Store = {
+  async libraryMeta(id, patch) {
+    const lib = (await KV.get('storeLibrary', {})) || {};
+    lib[id] = Object.assign({ installedAt: Date.now(), lastOpenedAt: null, desktopShortcut: true }, lib[id] || {}, patch || {});
+    await KV.set('storeLibrary', lib);
+    return lib[id];
+  },
+  async library() { return (await KV.get('storeLibrary', {})) || {}; },
+};
+
 const CATALOG = [
   { id: 'sticky', ver: '1.2.0', stars: '★★★★☆', downloads: '12.4k' },
   { id: 'clock', ver: '1.1.0', stars: '★★★★★', downloads: '9.8k' },
@@ -8620,16 +8892,18 @@ Apps.register({
   id: 'store', name: 'CloudDesk App Store', icon: 'store', color: 'linear-gradient(135deg,#7c3aed,#4c1d95)',
   cat: 'System', desc: 'Discover and install apps for your CloudDesk.', w: 940, h: 620, single: true, core: true,
   factory(body, win, args) {
-    let cat = 'All', q = (args && args.search) || '', mine = false;
+    let cat = 'All', q = (args && args.search) || '', mine = false, sort = 'default';
     body.innerHTML = `
       <div class="app">
         <div class="as-hero">
           <b>CloudDesk App Store</b>
-          <p>Install extra apps for your desktop. Everything is open technology running locally in your browser — no accounts, no ads, no tracking.</p>
+          <p>Real applications for your desktop — built-ins plus official third-party web apps. Installation registers launch configurations per account; nothing is faked.</p>
         </div>
+        <div class="as-card" data-a="feat" style="display:none;margin:0 0 12px"></div>
         <div class="as-tools">
-          <div class="ex-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="Search apps" data-a="q"></div>
-          <button class="btn sm" data-a="mine">My apps</button>
+          <div class="ex-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="Search apps, categories, publishers" data-a="q"></div>
+          <select data-a="sort" style="border-radius:9px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px;height:32px"><option value="default">Sort: default</option><option value="name">Sort: name</option><option value="category">Sort: category</option></select>
+          <button class="btn sm" data-a="mine">My library</button>
         </div>
         <div class="as-cats" data-a="cats"></div>
         <div class="as-grid" data-a="grid"></div>
@@ -8637,31 +8911,69 @@ Apps.register({
     const grid = body.querySelector('[data-a=grid]');
     const catsEl = body.querySelector('[data-a=cats]');
     body.querySelector('[data-a=q]').value = q;
-    const CATS = ['All', 'Productivity', 'Utilities', 'Developer', 'Games', 'Coming soon'];
+    let view = 'grid'; // grid | details | library | admin
+    let detailId = null;
+    const FEAT_ID = 'vscode';
+    body.querySelector('[data-a=sort]').addEventListener('change', e => { sort = e.target.value; render(); });
+    body.querySelector('[data-a=mine]').addEventListener('click', () => { view = view === 'library' ? 'grid' : 'library'; render(); });
     async function render() {
-      catsEl.innerHTML = CATS.map(c => `<button class="${c === cat && !mine ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('');
-      catsEl.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { cat = b.dataset.cat; mine = false; render(); }));
-      body.querySelector('[data-a=mine]').addEventListener('click', () => { mine = !mine; render(); });
+      const lib = await Store.library();
       const installed = await Apps.installedIds();
-      let apps = CATALOG.filter(c => c.pending ? cat === 'Coming soon' : true).map(c => {
-        if (c.id === 'remote') return { ...c, app: null };
-        const app = Apps.get(c.id);
-        return { ...c, app };
-      }).filter(c => c.app);
-      if (cat !== 'All' && cat !== 'Coming soon') apps = apps.filter(c => c.app.cat === cat);
-      if (mine) apps = apps.filter(c => installed.includes(c.id));
-      if (q) apps = apps.filter(c => c.app.name.toLowerCase().includes(q.toLowerCase()) || (c.app.desc || '').toLowerCase().includes(q.toLowerCase()));
+      const exts = EXTAPPS.catalog().map(a => ({ id: a.id, app: Apps.get(a.id) || null, ext: a }));
+      // register ext apps lazily so cards always exist
+      for (const e of exts) if (!e.app) { EXTAPPS.register(e.ext); e.app = Apps.get(e.ext.id); }
+      const builtin = CATALOG.filter(c => !c.pending).map(c => ({ id: c.id, app: Apps.get(c.id), ext: null })).filter(c => c.app);
+      const all = builtin.concat(exts).filter(c => c.app);
+      const feat = all.find(c => c.id === FEAT_ID);
+
+      /* category chips */
+      const CATS = ['All', 'Built-ins', 'Office & Productivity', 'Design & Creativity', 'Video & Audio', 'Programming & Development', 'Communication', 'Project Management', 'PDF & Documents', 'Google Workspace'];
+      const mineBtn = body.querySelector('[data-a=mine]');
+      catsEl.innerHTML = CATS.map(c => `<button class="${c === cat && view === 'grid' ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('') +
+        (EXTAPPS.isAdmin() ? `<button data-admin="${EXTAPPS.isAdmin()}" class="${view === 'admin' ? 'on' : ''}">${ic('edit', 11)} Admin</button>` : '');
+      catsEl.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { cat = b.dataset.cat; view = 'grid'; render(); }));
+      catsEl.querySelectorAll('[data-admin]').forEach(b => b.addEventListener('click', () => { view = view === 'admin' ? 'grid' : 'admin'; render(); }));
+      mineBtn.classList.toggle('on', view === 'library');
+
+      /* admin view */
+      if (view === 'admin') { renderAdmin(); return; }
+
+      /* details view */
+      if (view === 'details' && detailId) { renderDetail(await Store.library()); return; }
+
+      /* library view */
+      if (view === 'library') { renderLibrary(lib, installed); return; }
+
+      /* grid view */
+      let apps = all.slice();
+      if (cat === 'Built-ins') apps = builtin;
+      else if (cat !== 'All') apps = apps.filter(c => (c.ext ? c.ext.cat : c.app.cat) === cat);
+      if (q) apps = apps.filter(c => c.app.name.toLowerCase().includes(q.toLowerCase()) || (c.app.desc || '').toLowerCase().includes(q.toLowerCase()) || (c.ext && (c.ext.publisher || '').toLowerCase().includes(q.toLowerCase())) || (c.ext && (c.ext.cat || '').toLowerCase().includes(q.toLowerCase())));
+      if (sort === 'name') apps.sort((a, b) => a.app.name.localeCompare(b.app.name));
+      if (sort === 'category') apps.sort((a, b) => (a.ext ? a.ext.cat : '').localeCompare(b.ext ? b.ext.cat : ''));
+      const featBan = body.querySelector('[data-a=feat]');
+      if (feat && featBan && cat === 'All' && !q) {
+        featBan.style.display = '';
+        featBan.innerHTML = `<div class="top"><span class="tile" style="--tbg:${feat.app.color};width:52px;height:52px;border-radius:14px">${ic(feat.app.icon, 28)}</span>
+          <div style="min-width:0"><div class="nm" style="font-size:16px">Featured · ${esc(feat.app.name)}</div><div class="ds" style="color:var(--text-2)">${esc(feat.app.desc)}</div></div>
+          <button class="btn primary" data-f-open>${ic(installed.includes(feat.id) ? 'zap' : 'download', 13)} ${installed.includes(feat.id) ? 'Open' : 'Install'}</button></div>`;
+        featBan.querySelector('[data-f-open]').addEventListener('click', () => { installed.includes(feat.id) ? Apps.open(feat.id) : EXTAPPS.install(feat.id).then(render); });
+      } else if (featBan) featBan.style.display = 'none';
+
       grid.innerHTML = apps.length ? '' : '<div class="empty" style="grid-column:1/-1"><b>Nothing found</b><p>Try a different search or category.</p></div>';
       for (const c of apps) {
         const isInst = installed.includes(c.id);
+        const meta = lib[c.id] || {};
         const card = el('div', 'as-card');
+        const pub = c.ext ? c.ext.publisher : 'CloudDesk';
         card.innerHTML = `
           <div class="top"><span class="tile" style="--tbg:${c.app.color}">${ic(c.app.icon, 24)}</span>
-            <div style="min-width:0"><div class="nm">${esc(c.app.name)}</div><div class="cat">${esc(c.app.cat)} · ${c.downloads || '—'}</div></div></div>
+            <div style="min-width:0"><div class="nm">${esc(c.app.name)}</div><div class="cat">${esc(c.ext ? c.ext.cat : c.app.cat)} · ${esc(pub || '—')}</div></div>
+            ${isInst ? '<span style="font-size:10px;color:var(--ok,#16a34a);font-weight:700;margin-left:auto">INSTALLED</span>' : ''}</div>
           <div class="ds">${esc(c.app.desc)}</div>
           <div class="foot">
-            <span class="stars">${c.stars || ''}</span>
-            <span class="ver">v${c.ver}</span>
+            <span class="ver">${c.ext ? esc(c.ext.pricing || 'Free') : 'v' + (c.ver || '1.0')}</span>
+            <span class="ver">${c.ext ? (c.ext.mode === 'embed' ? 'embeds in window' : 'opens externally') : 'local app'}</span>
           </div>
           <div class="foot">
             <span style="flex:1"></span>
@@ -8669,9 +8981,10 @@ Apps.register({
               ? `<button class="btn sm" data-un>Uninstall</button><button class="btn sm primary" data-op>Open</button>`
               : `<button class="btn sm primary" data-in>${ic('download', 12)} Install</button>`}
           </div>`;
-        card.querySelector('[data-in]')?.addEventListener('click', () => Apps.install(c.id).then(render));
-        card.querySelector('[data-un]')?.addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(c.app.name)} from this device?`, true)) Apps.uninstall(c.id).then(render); });
-        card.querySelector('[data-op]')?.addEventListener('click', () => Apps.open(c.id));
+        card.addEventListener('click', e => { if (!e.target.closest('button')) { detailId = c.id; view = 'details'; render(); } });
+        card.querySelector('[data-in]')?.addEventListener('click', () => (c.ext ? EXTAPPS.install(c.id) : Apps.install(c.id)).then(render));
+        card.querySelector('[data-un]')?.addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(c.app.name)} from your library? (Third-party accounts and files are never affected.)`, true)) (c.ext ? EXTAPPS.uninstall(c.id) : Apps.uninstall(c.id)).then(render); });
+        card.querySelector('[data-op]')?.addEventListener('click', () => (c.ext ? EXTAPPS.launch(c.id) : Apps.open(c.id)));
         grid.appendChild(card);
       }
       const remote = el('div', 'as-card');
@@ -8695,6 +9008,106 @@ Apps.register({
         buttons: [{ label: 'OK', primary: true }],
       }));
       grid.appendChild(remote);
+    }
+
+    async function renderDetail(lib) {
+      const installed = await Apps.installedIds();
+      const c = [{ id: null, app: Apps.get(detailId), ext: null }, ...EXTAPPS.catalog().map(a => ({ id: a.id, app: Apps.get(a.id), ext: a }))].find(x => x.id === detailId && x.app) || { app: Apps.get(detailId), ext: EXTAPPS.get(detailId) };
+      if (!c || !c.app) { view = 'grid'; render(); return; }
+      const isInst = installed.includes(detailId);
+      const ext = c.ext;
+      grid.innerHTML = `
+        <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:10px"><button class="btn sm" data-back>${ic('chev-left', 12)} Back</button><b style="flex:1"></b></div>
+          <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+            <span class="tile" style="--tbg:${c.app.color};width:84px;height:84px;border-radius:20px">${ic(c.app.icon, 44)}</span>
+            <div style="flex:1;min-width:220px">
+              <div style="font-size:20px;font-weight:700">${esc(c.app.name)}</div>
+              <div style="font-size:12px;color:var(--text-3);margin:4px 0 8px">${esc(ext ? ext.cat : c.app.cat)} · ${esc(ext ? ext.publisher : 'CloudDesk built-in')}</div>
+              <p style="font-size:13px;line-height:1.7">${esc(c.app.desc)}</p>
+              <div class="cap-table" style="margin-top:10px">
+                ${ext ? `
+                  <div class="kv"><span>Official website</span><b><a href="${esc(ext.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${esc(ext.url.replace('https://', ''))}</a></b></div>
+                  <div class="kv"><span>Opening method</span><b>${ext.mode === 'embed' ? 'Embedded in a desktop window (service permits iframes)' : 'External browser tab (service blocks embedding)'}</b></div>
+                  <div class="kv"><span>Pricing</span><b>${esc(ext.pricing || '—')}</b></div>
+                  <div class="kv"><span>Authentication</span><b>${esc(ext.auth || '—')}</b></div>
+                  <div class="kv"><span>Integration status</span><b>Launch registered · real official service</b></div>`
+                : `<div class="kv"><span>Type</span><b>CloudDesk built-in web app (runs fully inside the OS)</b></div>
+                   <div class="kv"><span>Pricing</span><b>Free · part of CloudDesk</b></div>`}
+              </div>
+              <div style="display:flex;gap:8px;margin-top:14px">
+                ${isInst
+                  ? `<button class="btn primary" data-op>${ic('zap', 13)} Open</button><button class="btn sm" data-un>${ic('trash', 13)} Uninstall</button><button class="btn sm" data-site>${ic('external', 13)} Website</button>`
+                  : `<button class="btn primary" data-in>${ic('download', 13)} Install</button>${ext ? `<button class="btn sm" data-site>${ic('external', 13)} Visit site</button>` : ''}`}
+              </div>
+              <p style="font-size:11px;color:var(--text-3);margin-top:10px">Installation registers the launch configuration and shortcuts in CloudDesk for your account. It never touches third-party accounts or files. For external apps, sign in on the provider\'s official site — CloudDesk never collects third-party passwords.</p>
+            </div>
+          </div>
+        </div>`;
+      grid.querySelector('[data-back]').addEventListener('click', () => { view = 'grid'; render(); });
+      grid.querySelector('[data-in]')?.addEventListener('click', () => (ext ? EXTAPPS.install(detailId) : Apps.install(detailId)).then(render));
+      grid.querySelector('[data-un]')?.addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(c.app.name)}?`, true)) (ext ? EXTAPPS.uninstall(detailId) : Apps.uninstall(detailId)).then(render); });
+      grid.querySelector('[data-op]')?.addEventListener('click', () => (ext ? EXTAPPS.launch(detailId) : Apps.open(detailId)));
+      grid.querySelector('[data-site]')?.addEventListener('click', () => window.open(ext.url, '_blank', 'noopener'));
+    }
+
+    async function renderLibrary(lib) {
+      const installed = await Apps.installedIds();
+      grid.innerHTML = installed.length ? '' : '<div class="empty" style="grid-column:1/-1"><b>Your library is empty</b><p>Install apps from the store to see them here.</p></div>';
+      for (const id of installed) {
+        const app = Apps.get(id); if (!app) continue;
+        const meta = lib[id] || {};
+        const ext = EXTAPPS.get(id);
+        const pinned = (await KV.get('pinned', [])).includes(id);
+        const card = el('div', 'as-card');
+        card.innerHTML = `
+          <div class="top"><span class="tile" style="--tbg:${app.color}">${ic(app.icon, 24)}</span>
+            <div style="min-width:0"><div class="nm">${esc(app.name)}</div><div class="cat">${esc(ext ? ext.cat : app.cat)}</div></div></div>
+          <div class="ds" style="font-size:11.5px;color:var(--text-3)">Installed ${meta.installedAt ? new Date(meta.installedAt).toLocaleDateString() : '—'} · Last opened ${meta.lastOpenedAt ? new Date(meta.lastOpenedAt).toLocaleDateString() : 'never'}</div>
+          <div class="foot" style="flex-wrap:wrap;gap:6px">
+            <button class="btn sm primary" data-op>Open</button>
+            <button class="btn sm" data-pin>${pinned ? 'Unpin' : 'Pin'} taskbar</button>
+            <button class="btn sm" data-sc>Desktop shortcut: ${meta.desktopShortcut === false ? 'off' : 'on'}</button>
+            <button class="btn sm" data-un>Uninstall</button>
+          </div>`;
+        card.querySelector('[data-op]').addEventListener('click', () => (ext ? EXTAPPS.launch(id) : Apps.open(id)));
+        card.querySelector('[data-pin]').addEventListener('click', async () => {
+          const pins = await KV.get('pinned', []);
+          if (pinned.includes(id)) await KV.set('pinned', pins.filter(i2 => i2 !== id)); else pins.push(id);
+          await KV.set('pinned', pins); await Taskbar.render(); render();
+        });
+        card.querySelector('[data-sc]').addEventListener('click', async () => { await Store.libraryMeta(id, { desktopShortcut: meta.desktopShortcut === false }); await DesktopUI.render(); render(); });
+        card.querySelector('[data-un]').addEventListener('click', async () => { if (await Modal.confirm('Uninstall', `Remove ${esc(app.name)}?`, true)) (ext ? EXTAPPS.uninstall(id) : Apps.uninstall(id)).then(render); });
+        grid.appendChild(card);
+      }
+    }
+
+    async function renderAdmin() {
+      grid.innerHTML = `<div style="grid-column:1/-1"><h3 style="font-size:15px">Store admin — catalog management</h3>
+        <p style="font-size:12px;color:var(--text-3);margin:6px 0 12px">Signed in as <b>${esc(State.user.username)}</b>. Administrators can edit catalog metadata (description, URL, category, featured/availability). Changes are per-install overrides stored in KV and validated against the built-in catalog — users can never inject new arbitrary apps.</p>
+        <p style="font-size:11.5px;color:var(--text-3)">Add your email to <code>ADMIN_EMAILS</code> in src/p11c_store.js (or KV key <code>u:&lt;uid&gt;:storeAdmins</code> via the console) to gain admin access.</p></div>`;
+      for (const a of EXTAPPS.catalog()) {
+        const ov = EXTAPPS.overrides()[a.id] || {};
+        const card = el('div', 'as-card');
+        card.innerHTML = `
+          <div class="top"><span class="tile" style="--tbg:${a.color}">${ic(a.icon, 20)}</span>
+            <div style="min-width:0"><div class="nm">${esc(a.name)}${ov.featured ? ' ★' : ''}</div><div class="cat">${esc(a.cat)} · ${esc(a.mode)}</div></div></div>
+          <input class="input" data-f="url" value="${esc(ov.url || a.url)}" style="font-size:11px;margin:6px 0">
+          <div class="foot" style="gap:6px;flex-wrap:wrap">
+            <button class="btn sm" data-fs>Save URL</button>
+            <button class="btn sm" data-fd>${ov.featured ? 'Unfeature' : 'Feature'}</button>
+            <button class="btn sm" data-fx>${ov.enabled === false ? 'Enable' : 'Disable'}</button>
+          </div>`;
+        card.querySelector('[data-fs]').addEventListener('click', async () => {
+          const v = card.querySelector('[data-f=url]').value.trim();
+          if (!/^https:\/\//.test(v)) { Notify.toast('Invalid URL', 'Launch URLs must be official https:// addresses.', 'alert'); return; }
+          await EXTAPPS.saveOverride(a.id, { url: v });
+          Notify.toast('Catalog updated', a.name + ' launch URL saved (override).', 'check');
+        });
+        card.querySelector('[data-fd]').addEventListener('click', async () => { await EXTAPPS.saveOverride(a.id, { featured: !ov.featured }); renderAdmin(); });
+        card.querySelector('[data-fx]').addEventListener('click', async () => { await EXTAPPS.saveOverride(a.id, { enabled: ov.enabled === false }); renderAdmin(); });
+        grid.appendChild(card);
+      }
     }
     body.querySelector('[data-a=q]').addEventListener('input', debounce(e => { q = e.target.value; render(); }, 200));
     render();
@@ -8884,6 +9297,9 @@ Apps.register({
         const used = await FS.usage();
         const quota = State.user.quotaBytes;
         const est = await storageEstimate();
+        const dConn = Drive.configured() && Drive.connected;
+        const dEmail = Drive.driveEmail || (await KV.get('driveEmail', ''));
+        const dSetup = !Drive.configured();
         const rows = await DB.byIndex('files', 'owner', State.user.id);
         const byKind = {};
         for (const f of rows) if (!f.trashed && f.kind === 'file') { const k = kindOfExt(f.ext); byKind[k] = (byKind[k] || 0) + (f.size || 0); }
@@ -8891,6 +9307,23 @@ Apps.register({
         const pct = Math.min(100, Math.round(used / quota * 100));
         pageEl.innerHTML = `
           <h2>Storage</h2><p class="desc">CloudDesk keeps your files in the browser's persistent IndexedDB store.</p>
+          <div class="st-card"><h3>${ic('globe', 14)} Google Drive</h3>
+            ${dSetup ? `
+              <p style="font-size:12.5px;margin-bottom:8px">Connect your Google Drive to access your cloud files. The connection uses the official Drive API with the least-privilege <b>drive.file</b> scope.</p>
+              <button class="btn primary" data-a="d-connect">${ic('globe', 14)} Sign in with Google Drive</button>
+              <p style="font-size:11px;color:var(--text-3);margin-top:6px">One-time developer configuration (OAuth Client ID) is documented in README §Drive.</p>`
+            : dConn ? `
+              <div class="st-row"><span class="lab">Status</span><span style="color:var(--ok,#16a34a);font-weight:600">Connected</span></div>
+              <div class="st-row"><span class="lab">Account</span><b>${dEmail ? esc(dEmail) : '<span style="color:var(--text-3)">connected (email not exposed by drive.file scope)</span>'}</b></div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button class="btn sm" data-a="d-reconnect">${ic('refresh', 13)} Reconnect</button>
+                <button class="btn sm" data-a="d-disconnect">${ic('x', 13)} Disconnect</button>
+              </div>
+              <p style="font-size:11px;color:var(--text-3);margin-top:6px">Each Web OS account connects its own Google account — credentials are never shared between users. Tokens stay in memory only.</p>`
+            : `
+              <p style="font-size:12.5px;margin-bottom:8px">Connection needs your authorisation${Drive.connected ? ' — the session expired.' : '.'}</p>
+              <button class="btn primary" data-a="d-connect">${ic('globe', 14)} Sign in with Google Drive</button>`}
+          </div>
           <div class="st-card"><h3>CloudDesk usage</h3>
             <div class="progress" style="height:10px"><i style="width:${pct}%"></i></div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-top:8px"><span>${fmtBytes(used)} used</span><span>${fmtBytes(quota - used)} free</span></div>
@@ -8907,6 +9340,9 @@ Apps.register({
             </div>
             <p style="font-size:11.5px;color:var(--text-3);margin-top:8px">“Reset” deletes every local account and file on this device. Export a backup first.</p>
           </div>`;
+        pageEl.querySelectorAll('[data-a=d-connect]').forEach(b => b.addEventListener('click', () => Drive.connect().then(() => render())));
+        pageEl.querySelectorAll('[data-a=d-reconnect]').forEach(b => b.addEventListener('click', () => Drive.reconnect().then(() => render())));
+        pageEl.querySelectorAll('[data-a=d-disconnect]').forEach(b => b.addEventListener('click', () => Drive.disconnect().then(() => render())));
         pageEl.querySelector('[data-a=empty]').addEventListener('click', async () => { if (await Modal.confirm('Empty Recycle Bin', 'Permanently delete all items?', true)) { await FS.emptyTrash(); Notify.toast('Done', 'Recycle Bin emptied.', 'trash'); render(); DesktopUI.render(); } });
         pageEl.querySelector('[data-a=cache]').addEventListener('click', async () => { await KV.set('calcHistory', []); await KV.set('notifs', []); Notify.toast('Caches cleared', 'Calculator history and notifications were cleared.', 'check'); });
         pageEl.querySelector('[data-a=reset]').addEventListener('click', async () => {
@@ -9098,7 +9534,7 @@ const PERIPH = (() => {
       sens: 1.0, accel: 1.0, scroll: 1.0, invert: false, tapClick: true,
       dblMs: 400, opacity: 0.97, gestures: { twofinger: true, three: true, longpress: true, drag: true },
     },
-    kb: { sound: false, anim: true, numpad: true, scale: 1.0, layout: 'full', emoji: true },
+    kb: { sound: false, anim: true, numpad: true, scale: 1.0, layout: 'full', emoji: true, spacing: 1.0, opacity: 0.97, repeatMs: 45, fnRow: true, navVisible: true, lang: 'qwerty' },
     locked: { mouse: false, kb: false },
     noinput: { mouse: false, kb: false },
     pos: { iconsY: null, mouse: null, kb: null },
@@ -9489,22 +9925,30 @@ const PERIPH = (() => {
 
   /* ---------------- Virtual Keyboard ---------------- */
   const LSHIFT = { '`': '~', '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')', '-': '_', '=': '+', '[': '{', ']': '}', '\\': '|', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?' };
+  // data-driven registry: label, primary value, shift value, code, category, width, modifier flag
   const ROWS = [
-    [ { k: 'Escape', l: 'Esc', w: 1.3 }, { k: 'F1' }, { k: 'F2' }, { k: 'F3' }, { k: 'F4' }, { k: 'F5' }, { k: 'F6' }, { k: 'F7' }, { k: 'F8' }, { k: 'F9' }, { k: 'F10' }, { k: 'F11' }, { k: 'F12' } ],
+    [ { k: 'Escape', l: 'Esc', w: 1.3 }, { k: 'F1' }, { k: 'F2' }, { k: 'F3' }, { k: 'F4' }, { k: 'F5' }, { k: 'F6' }, { k: 'F7' }, { k: 'F8' }, { k: 'F9' }, { k: 'F10' }, { k: 'F11' }, { k: 'F12' },
+      { k: 'PrintScreen', l: 'PrtSc', act: 'snip' }, { k: 'ScrollLock', l: 'ScrLk', mod: 'scroll' }, { k: 'Pause', l: 'Pause' } ],
     [ { k: '`', s: 1 }, { k: '1', s: 1 }, { k: '2', s: 1 }, { k: '3', s: 1 }, { k: '4', s: 1 }, { k: '5', s: 1 }, { k: '6', s: 1 }, { k: '7', s: 1 }, { k: '8', s: 1 }, { k: '9', s: 1 }, { k: '0', s: 1 }, { k: '-', s: 1 }, { k: '=', s: 1 }, { k: 'Backspace', l: '⌫ Back', w: 2, spec: 'backspace', rep: 1 } ],
-    [ { k: 'Tab', l: 'Tab ⇥', w: 1.5, spec: 'tab' }, ...'qwertyuiop'.split('').map(c => ({ k: c })), { k: '[', s: 1 }, { k: ']', s: 1 } ],
+    [ { k: 'Tab', l: 'Tab ⇥', w: 1.5, spec: 'tab' }, ...'qwertyuiop'.split('').map(c => ({ k: c })), { k: '[', s: 1 }, { k: ']', s: 1 }, { k: '\\', s: 1, w: 1.4 } ],
     [ { k: 'CapsLock', l: 'Caps', w: 1.8, mod: 'caps' }, ...'asdfghjkl'.split('').map(c => ({ k: c })), { k: ';', s: 1 }, { k: "'", s: 1 }, { k: 'Enter', l: 'Enter ⏎', w: 1.6, spec: 'enter' } ],
-    [ { k: 'Shift', l: 'Shift', w: 2.2, mod: 'shift' }, ...'zxcvbnm'.split('').map(c => ({ k: c })), { k: ',', s: 1 }, { k: '.', s: 1 }, { k: '/', s: 1 }, { k: 'Shift', w: 2, mod: 'shift' } ],
-    [ { k: 'Control', l: 'Ctrl', mod: 'ctrl' }, { k: 'Meta', l: '⊞', mod: 'win' }, { k: 'Alt', mod: 'alt' }, { k: ' ', l: 'space', w: 6.2, spec: 'space' }, { k: 'Alt', mod: 'alt' }, { k: 'ContextMenu', l: '☰', spec: 'menu' }, { k: 'Control', l: 'Ctrl', mod: 'ctrl' } ],
+    [ { k: 'Shift', l: 'Shift', w: 2.2, mod: 'shift', loc: 1 }, ...'zxcvbnm'.split('').map(c => ({ k: c })), { k: ',', s: 1 }, { k: '.', s: 1 }, { k: '/', s: 1 }, { k: 'Shift', w: 2.2, mod: 'shift', loc: 2 } ],
+    [ { k: 'Control', l: 'Ctrl', mod: 'ctrl', loc: 1 }, { k: 'Fn', l: 'Fn', mod: 'fn' }, { k: 'Meta', l: '⊞', mod: 'win' }, { k: 'Alt', mod: 'alt', loc: 1 }, { k: ' ', l: 'space', w: 6.2, spec: 'space' }, { k: 'Alt', l: 'AltGr', mod: 'altgr', loc: 2 }, { k: 'ContextMenu', l: '☰', spec: 'menu' }, { k: 'Control', l: 'Ctrl', mod: 'ctrl', loc: 2 } ],
   ];
   const NAV = [ ['Ins', 'Insert'], ['Home', 'Home'], ['PgUp', 'PageUp'], ['Del', 'Delete'], ['End', 'End'], ['PgDn', 'PageDown'] ];
+  // numpad registry with NumLock: primary (num lock on) / secondary (num lock off → navigation)
   const NUMP = [
-    ['7', '8', '9', '/'], ['4', '5', '6', '*'], ['1', '2', '3', '-'], ['0', '.', '=', '+'],
+    [ { k: 'NumLock', l: 'Num', mod: 'num', loc2: 1 }, { k: '/', np: 'divide' }, { k: '*', np: 'multiply' }, { k: '-', np: 'subtract' } ],
+    [ { k: '7', alt: ['Home', '⇖'] }, { k: '8', alt: ['ArrowUp', '↑'] }, { k: '9', alt: ['PageUp', '⇗'] }, { k: '+', np: 'add', tall: 2 } ],
+    [ { k: '4', alt: ['ArrowLeft', '←'] }, { k: '5', alt: ['', '·'] }, { k: '6', alt: ['ArrowRight', '→'] } ],
+    [ { k: '1', alt: ['End', '⇙'] }, { k: '2', alt: ['ArrowDown', '↓'] }, { k: '3', alt: ['PageDown', '⇘'] }, { k: 'Enter', l: '⏎', spec: 'enter', tall: 2, wide: 1 } ],
+    [ { k: '0', alt: ['Insert', '⇓'], wide: 2 }, { k: '.', alt: ['Delete', '·'], np: 'decimal' } ],
   ];
   const EMOJIS = ['😀','😂','😍','🤔','👍','👏','🙏','🔥','✅','❌','⭐','❤️','🎉','🚀','💡','📌','📎','🕐','📅','📧','💰','📈','⚠️','🛠️','🌐','🔒','📝','☕','🌈','☀️'];
 
   const VK = {
-    root: null, state: 'hidden', caps: false, latch: { shift: false, ctrl: false, alt: false, win: false }, emojiOpen: false,
+    root: null, state: 'hidden', caps: false, numlock: true, scrolllock: false, fnLatch: false,
+    latch: { shift: false, ctrl: false, alt: false, altgr: false, win: false }, emojiOpen: false,
     init() {
       const p = cfg.pos.kb;
       this.root = el('div', 'glass virt-ui vpx-panel');
@@ -9533,11 +9977,12 @@ const PERIPH = (() => {
       const host = this.root.querySelector('[data-a=rows]');
       let html = '';
       for (const row of ROWS) {
-        if (cfg.kb.layout === 'compact' && row === ROWS[0]) continue;
+        if ((cfg.kb.layout === 'compact' || !cfg.kb.fnRow) && row === ROWS[0]) continue; // compact/option hides only the fn strip; no key is ever removed from full/TKL
         html += '<div class="vk-row">';
         for (const key of row) {
           const label = this.label(key);
-          html += `<button class="vkey ${key.mod ? 'vmod' : ''} ${key.spec ? 'vspec' : ''} ${key.k === 'CapsLock' ? 'vcaps' : ''}" data-k="${esc(key.k)}" style="flex:${key.w || 1}"><span>${esc(label)}</span></button>`;
+          const sec = key.s && LSHIFT[key.k] ? `<i class="vsec">${esc(LSHIFT[key.k])}</i>` : '';
+          html += `<button class="vkey ${key.mod ? 'vmod' : ''} ${key.spec ? 'vspec' : ''} ${key.k === 'CapsLock' ? 'vcaps' : ''} ${key.tall ? 'vtall' : ''}" data-k="${esc(key.k)}" data-loc="${key.loc || 0}" style="flex:${key.w || 1}">${sec}<span>${esc(label)}</span></button>`;
         }
         html += '</div>';
       }
@@ -9609,12 +10054,15 @@ const PERIPH = (() => {
       this.sound();
       // pure modifier / special toggles first
       if (kd.mod === 'caps') { this.caps = !this.caps; this.syncMods(); return; }
+      if (kd.mod === 'num') { this.numlock = !this.numlock; this.refreshNumLabels(); return; }
+      if (kd.mod === 'scroll') { this.scrolllock = !this.scrolllock; this.syncMods(); Notify.toast('Scroll Lock', (this.scrolllock ? 'on — ' : 'off — ') + 'indicator state only; the browser has no system scroll-lock effect.', 'lock'); return; }
+      if (kd.mod === 'fn') { this.fnLatch = !this.fnLatch; this.syncMods(); return; }
       if (kd.mod === 'win') { StartMenu.toggle(); this.syncMods(); return; } // Windows OSK: ⊞ opens Start
       if (kd.mod) { const m = kd.mod; this.latch[m] = !this.latch[m]; this.syncMods(); return; }
       if (kd.spec === 'menu') { VP.rightClick(); return; }
       if (kd.spec === 'emoji') { this.toggleEmoji(); return; }
 
-      const hasMod = this.latch.ctrl || this.latch.alt || this.latch.win;
+      const hasMod = this.latch.ctrl || this.latch.alt || this.latch.altgr || this.latch.win || this.fnLatch;
       const keyDef = { k: kd.k, s: kd.s };
       let key = kd.k === ' ' ? ' ' : kd.k;
       let code = kd.code || (kd.k.length === 1 && /[a-z]/.test(kd.k) ? 'Key' + kd.k.toUpperCase() : (kd.k.length === 1 ? 'Digit' + kd.k : kd.k));
@@ -9622,11 +10070,25 @@ const PERIPH = (() => {
       else if (this.latch.shift && key.length === 1) key = key.toUpperCase();
       if (this.caps && /^[a-z]$/i.test(key) && !this.latch.shift) key = key.toUpperCase();
 
+      // Fn latch: number row behaves as the function row (laptop Fn behaviour)
+      if (this.fnLatch && /^[0-9]$/.test(key)) {
+        const f = { 1: 'F1', 2: 'F2', 3: 'F3', 4: 'F4', 5: 'F5', 6: 'F6', 7: 'F7', 8: 'F8', 9: 'F9', 0: 'F10' }[key];
+        this.fnLatch = false; this.syncMods();
+        return this.send({ k: f, code: f });
+      }
+      // PrtSc → the real Screenshot tool; F11 → real fullscreen; F1 → help
+      if (kd.k === 'PrintScreen') { Apps.open('snip'); return; }
+      if (kd.k === 'F11') { FS.toggle(); return; }
+      if (kd.k === 'F1') { this.helpModal(); return; }
+      if (kd.k === 'F3') { StartMenu.toggle(true); return; }
+      if (kd.k === 'F5') { DesktopUI.render(); Widgets.render(); Notify.toast('Refreshed', 'Desktop refreshed (F5).', 'refresh'); return; }
+
       const evOpts = {
         key: key.length === 1 ? key : kd.k, code,
         bubbles: true, composed: true, cancelable: true,
-        ctrlKey: this.latch.ctrl, altKey: this.latch.alt, shiftKey: this.latch.shift, metaKey: this.latch.win,
-        location: kd.k === 'Control' ? 2 : 0,
+        ctrlKey: this.latch.ctrl, altKey: this.latch.alt || this.latch.altgr, shiftKey: this.latch.shift, metaKey: this.latch.win,
+        location: kd.loc === 2 ? 2 : (kd.loc === 1 ? 1 : 0),
+        getModifierState: kd.k === 'ScrollLock' || kd.k === 'CapsLock' || kd.k === 'NumLock' ? undefined : undefined,
       };
       const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body;
       let notPrevented = true;
@@ -9688,19 +10150,27 @@ const PERIPH = (() => {
         }
       }
       // auto-release latched modifiers after a real key (Windows OSK behaviour)
-      this.latch.shift = this.latch.ctrl = this.latch.alt = this.latch.win = false;
+      this.latch.shift = this.latch.ctrl = this.latch.alt = this.latch.altgr = this.latch.win = false;
+      this.fnLatch = false;
       this.syncMods();
     },
     syncMods() {
-      const host = this.root.querySelectorAll('.vkey');
-      host.forEach(b => {
+      this.root.querySelectorAll('.vkey[data-k]').forEach(b => {
         const k = b.dataset.k;
-        b.classList.toggle('on', (k === 'CapsLock' && this.caps) || (k === 'Shift' && this.latch.shift) || (k === 'Control' && this.latch.ctrl) || (k === 'Alt' && this.latch.alt) || (k === 'Meta' && this.latch.win));
-        const kd = { s: 1 };
+        const loc = parseInt(b.dataset.loc || '0');
+        const on = (k === 'CapsLock' && this.caps) ||
+          (k === 'Shift' && this.latch.shift && (loc === 0 || loc === 1)) ||
+          (k === 'Control' && this.latch.ctrl && (loc === 0 || loc === 1)) ||
+          (k === 'Alt' && !b.textContent.includes('AltGr') && this.latch.alt && (loc === 0 || loc === 1)) ||
+          (k === 'Alt' && b.textContent.includes('AltGr') && this.latch.altgr) ||
+          (k === 'Meta' && this.latch.win) || (k === 'Fn' && this.fnLatch) ||
+          (k === 'Control' && loc === 2 && this.latch.ctrl) || (k === 'Shift' && loc === 2 && this.latch.shift);
+        b.classList.toggle('on', on);
         const flat = ROWS.flat().find(x => x.k === k);
         if (flat && flat.s) b.querySelector('span').textContent = this.latch.shift ? LSHIFT[flat.k] : flat.k.toUpperCase();
         if (k === 'CapsLock') b.classList.toggle('vcaps-on', this.caps);
       });
+      if (this._np) this.refreshNumLabels();
     },
     buildNav() {
       const nav = this.root.querySelector('[data-a=nav]');
@@ -9717,7 +10187,7 @@ const PERIPH = (() => {
       b.addEventListener('pointerdown', e => {
         if (!cfg.enabled.kb || cfg.noinput.kb) return;
         b.classList.add('press'); this.sound(); this.send({ k, code: k });
-        if (['Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) repT = setTimeout(() => { repI = setInterval(() => this.send({ k, code: k }, true), 45); }, 480);
+        if (['Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) repT = setTimeout(() => { repI = setInterval(() => this.send({ k, code: k }, true), cfg.kb.repeatMs || 45); }, 480);
         e.preventDefault();
       });
       const stop = () => { b.classList.remove('press'); clearTimeout(repT); clearInterval(repI); };
@@ -9725,23 +10195,64 @@ const PERIPH = (() => {
     },
     buildNum() {
       const num = this.root.querySelector('[data-a=num]');
-      num.innerHTML = NUMP.map(r => '<div class="vk-row">' + r.map(c => `<button class="vkey" data-nm="${c}"><span>${c}</span></button>`).join('') + '</div>').join('');
-      num.querySelectorAll('[data-nm]').forEach(b => {
-        const c = b.dataset.nm;
-        b.addEventListener('pointerdown', e => {
-          if (!cfg.enabled.kb || cfg.noinput.kb) return;
-          b.classList.add('press'); this.sound();
-          this.send({ k: c, code: c === '.' ? 'Period' : c === '/' ? 'Slash' : c === '*' ? 'Multiply' : c === '-' ? 'Minus' : c === '+' ? 'Add' : c === '=' ? 'Equal' : 'Numpad' + c });
-          e.preventDefault();
-        });
-        b.addEventListener('pointerup', () => b.classList.remove('press'));
-        b.addEventListener('pointerleave', () => b.classList.remove('press'));
+      num.classList.add('vk-grid');
+      let cell = 0;
+      num.innerHTML = NUMP.flat().map(c2 => {
+        const cs = c2.wide === 2 ? 'grid-column:span 2;' : '';
+        const rs = c2.tall === 2 ? 'grid-row:span 2;' : '';
+        return `<button class="vkey ${c2.tall === 2 ? 'vtall' : ''}" data-nm="${esc(c2.k)}" style="${cs}${rs}"><span>${esc(c2.l || (this.numlock || !c2.alt ? c2.k : c2.alt[1]))}</span></button>`;
+      }).join('');
+      num.querySelectorAll('[data-nm]').forEach(b => this.bindNumKey(b));
+      this.refreshNumLabels();
+    },
+    bindNumKey(b) {
+      const def = (() => { for (const r of NUMP) { const hit = r.find(x => x.k === b.dataset.nm); if (hit) return hit; } return { k: b.dataset.nm }; })();
+      let repT = null, repI = null, holdTs = 0;
+      const npCode = n2 => ({ divide: 'Divide', multiply: 'Multiply', subtract: 'Subtract', add: 'Add', decimal: 'Decimal' }[n2] || 'Numpad' + n2);
+      b.addEventListener('pointerdown', e => {
+        if (!cfg.enabled.kb || cfg.noinput.kb) return;
+        b.classList.add('press'); this.sound();
+        this.sendNumpad(def);
+        if (/^[0-9]$/.test(def.k)) { holdTs = performance.now(); repT = setTimeout(() => { repI = setInterval(() => { if (performance.now() - holdTs > 15000) { stop(); return; } this.sendNumpad(def, true); }, cfg.kb.repeatMs || 45); }, 480); }
+        e.preventDefault();
+      });
+      const stop = () => { b.classList.remove('press'); clearTimeout(repT); clearInterval(repI); repT = repI = null; };
+      b.addEventListener('pointerup', stop);
+      b.addEventListener('pointerleave', stop);
+      this._np = this._np || new Set(); this._np.add(b);
+    },
+    sendNumpad(def, isRepeat) {
+      // NumLock OFF → the keypad behaves as navigation (Windows behaviour)
+      if (!this.numlock && def.alt && def.alt[0]) {
+        this.send({ k: def.alt[0], code: def.alt[0] });
+        return;
+      }
+      const k = def.k;
+      if (k === 'NumLock') { this.numlock = !this.numlock; this.refreshNumLabels(); return; }
+      if (k === 'Enter') { this.send({ k: 'Enter', spec: 'enter' }); return; }
+      this.send({ k: k.length === 1 ? k : k, code: def.np ? npCode(def.np) : (k.length === 1 && /[0-9.]/.test(k) ? (k === '.' ? 'Decimal' : 'Numpad' + k) : k) });
+    },
+    refreshNumLabels() {
+      this.root.querySelectorAll('[data-nm]').forEach(b => {
+        const def = (() => { for (const r of NUMP) { const hit = r.find(x => x.k === b.dataset.nm); if (hit) return hit; } return null; })();
+        if (!def) return;
+        const lbl = this.numlock || !def.alt ? (def.l || def.k) : def.alt[1];
+        b.querySelector('span').textContent = lbl;
+        b.classList.toggle('vmod', def.k === 'NumLock');
+        if (def.k === 'NumLock') b.classList.toggle('on', this.numlock);
       });
     },
     buildEmoji() {
       const em = this.root.querySelector('[data-a=emoji]');
       em.innerHTML = EMOJIS.map(e2 => `<button data-e="${e2}">${e2}</button>`).join('');
       em.querySelectorAll('[data-e]').forEach(b => b.addEventListener('click', () => { this.insertText(b.dataset.e); this.sound(); }));
+    },
+    helpModal() {
+      Modal.open({ title: 'Keyboard help (F1)', wide: true, body: `
+        <p style="font-size:12.5px;line-height:1.8">This is the CloudDesk virtual keyboard — a full PC layout. Every key acts on the focused app through the OS input system.</p>
+        <p style="font-size:12.5px;line-height:1.8"><b>Shortcuts:</b> ⊞ opens Start · ⊞+E Explorer · ⊞+I Settings · ⊞+R Run… · ⊞+L Lock · ⊞+D show desktop · ⊞+M minimise all · ⊞+Shift+M restore · ⊞+Tab window switcher · ⊞+←/→ snap · Alt+F4 close window · Alt+Tab switch apps · Ctrl+Shift+Esc Task Manager · Ctrl+Shift+S Screenshot · F11 fullscreen · PrtSc screenshot · F5 refresh · Fn+number = function keys · NumLock toggles keypad between numbers and navigation.</p>
+        <p style="font-size:11.5px;color:var(--text-3)">Browser note: synthetic events drive the simulated desktop; a few physical-browser behaviours (like native paste of rich data) may require your real keyboard.</p>`,
+        buttons: [{ label: 'Got it' }] });
     },
     toggleEmoji() {
       this.emojiOpen = !this.emojiOpen;
@@ -9751,20 +10262,30 @@ const PERIPH = (() => {
       const box = this.root.querySelector('[data-a=cfgbox]');
       box.innerHTML = `
         <div class="vm-cfg-in">
-          <div class="row"><span>Layout</span><select data-k="layout" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px"><option value="full"${cfg.kb.layout === 'full' ? ' selected' : ''}>Full (function row)</option><option value="compact"${cfg.kb.layout === 'compact' ? ' selected' : ''}>Compact</option></select></div>
-          <label class="check"><input type="checkbox" data-k="numpad" ${cfg.kb.numpad ? 'checked' : ''}> Numeric keypad & navigation cluster</label>
+          <div class="row"><span>Layout</span><select data-k="layout" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px"><option value="full"${cfg.kb.layout === 'full' ? ' selected' : ''}>Full-size (all sections)</option><option value="tkl"${cfg.kb.layout === 'tkl' ? ' selected' : ''}>Tenkeyless (no keypad)</option><option value="compact"${cfg.kb.layout === 'compact' ? ' selected' : ''}>Compact (no fn row)</option></select></div>
+          <div class="row"><span>Language / mapping</span><select data-k="lang" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px"><option value="qwerty"${cfg.kb.lang === 'qwerty' ? ' selected' : ''}>English QWERTY</option></select></div>
+          <label class="check"><input type="checkbox" data-k="numpad" ${cfg.kb.numpad ? 'checked' : ''}> Numeric keypad</label>
+          <label class="check"><input type="checkbox" data-k="navVisible" ${cfg.kb.navVisible ? 'checked' : ''}> Navigation cluster & arrows</label>
+          <label class="check"><input type="checkbox" data-k="fnRow" ${cfg.kb.fnRow ? 'checked' : ''}> Function key row (full layout)</label>
           <label class="check"><input type="checkbox" data-k="sound" ${cfg.kb.sound ? 'checked' : ''}> Keypress sound</label>
           <label class="check"><input type="checkbox" data-k="anim" ${cfg.kb.anim ? 'checked' : ''}> Keypress animation</label>
           <div class="row"><span>Key size</span><input type="range" min="0.8" max="1.3" step="0.05" value="${cfg.kb.scale}" data-k="scale"></div>
+          <div class="row"><span>Key spacing</span><input type="range" min="0.6" max="2" step="0.1" value="${cfg.kb.spacing}" data-k="spacing"></div>
+          <div class="row"><span>Keyboard opacity</span><input type="range" min="0.5" max="1" step="0.05" value="${cfg.kb.opacity}" data-k="opacity"></div>
+          <div class="row"><span>Repeat speed</span><input type="range" min="20" max="90" step="5" value="${cfg.kb.repeatMs}" data-k="repeatMs"></div>
         </div>`;
-      box.querySelectorAll('[data-k]').forEach(r => r.addEventListener('change', () => {
-        const k = r.dataset.k;
-        if (r.type === 'checkbox') cfg.kb[k] = r.checked; else cfg.kb[k] = r.value;
-        if (k === 'layout') this.renderKeys();
-        if (k === 'numpad') this.root.querySelector('[data-a=num]').style.display = r.checked ? '' : 'none';
-        if (k === 'scale') applyKbScale();
-        save();
-      }));
+      box.querySelectorAll('[data-k]').forEach(r => {
+        const evt = r.tagName === 'SELECT' || r.type === 'checkbox' ? 'change' : 'input';
+        r.addEventListener(evt, () => {
+          const k = r.dataset.k;
+          if (r.type === 'checkbox') cfg.kb[k] = r.checked; else if (k === 'repeatMs') cfg.kb[k] = parseInt(r.value); else cfg.kb[k] = r.value;
+          if (k === 'layout') this.renderKeys();
+          if (k === 'numpad') this.root.querySelector('[data-a=num]').style.display = r.checked ? '' : 'none';
+          if (k === 'navVisible') this.root.querySelector('[data-a=nav]').style.display = r.checked ? '' : 'none';
+          if (['scale', 'spacing', 'opacity'].includes(k)) applyKbScale();
+          save();
+        });
+      });
     },
     toggleCfg() {
       const box = this.root.querySelector('[data-a=cfgbox]');
@@ -9782,8 +10303,13 @@ const PERIPH = (() => {
 
   function applyKbScale() {
     if (!VK.root) return;
-    VK.root.style.setProperty('--vkscale', cfg.kb.scale);
     document.documentElement.style.setProperty('--vkscale', cfg.kb.scale);
+    document.documentElement.style.setProperty('--vkspacing', cfg.kb.spacing);
+    VK.root.style.opacity = cfg.kb.opacity;
+    const num = VK.root.querySelector('[data-a=num]');
+    if (num) num.style.display = (cfg.kb.numpad && cfg.kb.layout !== 'tkl') ? '' : 'none';
+    const nav = VK.root.querySelector('[data-a=nav]');
+    if (nav) nav.style.display = cfg.kb.navVisible ? '' : 'none';
   }
 
   /* ---------------- Floating icons ---------------- */
@@ -9959,20 +10485,119 @@ const PERIPH = (() => {
     hideNow() { this.el.classList.remove('show'); this.curBtn = null; },
   };
 
-  /* ---------------- Global OS shortcuts (work in fullscreen too) ---------------- */
+  /* ---------------- Global OS shortcut manager (Windows shortcut set) ----------------
+     Handles OS-level combinations; app-level shortcuts (Ctrl+S in editors etc.)
+     are NOT swallowed — apps get the event first via bubbling, and this manager
+     only acts on keys nothing handled (or on combinations that must stay OS-level). */
+  const Shell2 = {
+    runDlg() {
+      Modal.open({ title: 'Run', body: `
+        <p style="font-size:12.5px;margin-bottom:6px">Type an app name (e.g. <b>notepad</b>, <b>calc</b>, <b>explorer</b>) or a URL to open.</p>
+        <input class="input" id="run-in" placeholder="app name or https://…" autocomplete="off">`,
+        buttons: [
+          { label: 'Cancel' },
+          { label: 'OK', primary: true, onClick: close => {
+            const v = ($('#run-in').value || '').trim();
+            if (!v) return;
+            close();
+            const app = Apps.list().find(a2 => a2.id === v.toLowerCase() || a2.name.toLowerCase() === v.toLowerCase() || (a2.name.toLowerCase().includes(v.toLowerCase()) && v.length > 2));
+            if (app && !app.pending) { Apps.open(app.id); return; }
+            const url = /^https?:\/\//i.test(v) ? v : (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v) ? 'https://' + v : null);
+            if (url) { window.open(url, '_blank', 'noopener'); Notify.toast('Run', 'Opened ' + url + ' in a new browser tab (external site).', 'globe'); return; }
+            Notify.toast('Run', 'No app or site matched “' + esc(v) + '”.', 'alert');
+          } },
+        ] });
+      setTimeout(() => { const i = $('#run-in'); if (i) i.focus(); }, 60);
+    },
+    clipHistory() {
+      const items = this._clip || [];
+      Modal.open({ title: 'Clipboard history (⊞+V)', body: `
+        ${items.length ? items.map((t, i2) => `<div class="clip-row" data-i="${i2}" style="padding:8px 10px;border:1px solid var(--stroke);border-radius:8px;margin-bottom:6px;cursor:pointer;font-size:12.5px;max-height:64px;overflow:hidden;white-space:pre-wrap">${esc(String(t).slice(0, 220))}</div>`).join('') : '<p style="font-size:12.5px">No copied text yet. Copy something with Ctrl+C and it will appear here (last 10 entries, stored per user).</p>'}
+        <p style="font-size:11px;color:var(--text-3);margin-top:8px">Click an entry to paste it into the focused app.</p>`,
+        buttons: [{ label: 'Close' }] });
+      document.querySelectorAll('.clip-row').forEach(r => r.addEventListener('click', () => {
+        const t = this._clip[parseInt(r.dataset.i)];
+        Modal.closeAll ? Modal.closeAll() : null;
+        if (t && PERIPH.VK.insertText(t)) Notify.toast('Pasted', 'Inserted from clipboard history.', 'clipboard');
+        else Notify.toast('Paste', 'Focus a text field first, then paste from history.', 'alert');
+      }));
+    },
+    async recordCopy(text) {
+      if (!text || !String(text).trim()) return;
+      this._clip = this._clip || [];
+      if (this._clip[0] === text) return;
+      this._clip.unshift(String(text));
+      this._clip = this._clip.slice(0, 10);
+      try { await KV.set('clipHistory', this._clip); } catch (e) { /* offline */ }
+    },
+    async restoreClip() { try { this._clip = await KV.get('clipHistory', []); } catch (e) { this._clip = []; } },
+  };
+
   function initShortcuts() {
     document.addEventListener('keydown', e => {
       if (!State.user) return;
       const mod = e.ctrlKey || e.metaKey;
-      // Alt+Shift+Delete → Task Manager style monitor (as requested)
-      if (e.altKey && e.shiftKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Apps.open('sysmon'); return; }
-      // Win+E → Explorer, Win+D → show desktop, Win+Tab → window switcher, Ctrl+Alt+Del → lock
-      if ((e.metaKey || e.getModifierState && e.getModifierState('OS')) && ['e', 'E'].includes(e.key)) { e.preventDefault(); Apps.open('explorer'); return; }
-      if (e.metaKey && ['d', 'D'].includes(e.key)) { e.preventDefault(); $('#show-desk').click(); return; }
-      if (e.metaKey && e.key === 'Tab') { e.preventDefault(); WinMan.cycle(1); return; }
-      if (mod && e.altKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Auth.lock(); return; }
+      const win = e.metaKey || (e.getModifierState && e.getModifierState('OS'));
+      const act = WinMan.active();
+      /* ---- OS-only combinations (never swallowed by apps) ---- */
+      if (e.ctrlKey && e.shiftKey && (e.key === 'Escape' || e.code === 'Escape')) { e.preventDefault(); Apps.open('sysmon'); return; }            // Ctrl+Shift+Esc
+      if (mod && e.altKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Auth.lock(); return; }                            // Ctrl+Alt+Del
+      if (e.altKey && e.shiftKey && (e.key === 'Delete' || e.code === 'Delete')) { e.preventDefault(); Apps.open('sysmon'); return; }             // Alt+Shift+Del
+      if (e.altKey && e.key === 'F4') { e.preventDefault(); if (act) WinMan.close(act); return; }                                                 // Alt+F4
+      if (win && e.key === 'Tab') { e.preventDefault(); WinMan.cycle(1); return; }                                                                // Win+Tab
+      if (win && ['e', 'E'].includes(e.key)) { e.preventDefault(); Apps.open('explorer'); return; }                                               // Win+E
+      if (win && ['i', 'I'].includes(e.key)) { e.preventDefault(); Apps.open('settings'); return; }                                               // Win+I
+      if (win && ['r', 'R'].includes(e.key)) { e.preventDefault(); Shell2.runDlg(); return; }                                                     // Win+R
+      if (win && ['l', 'L'].includes(e.key)) { e.preventDefault(); Auth.lock(); return; }                                                         // Win+L
+      if (win && ['s', 'S'].includes(e.key)) { e.preventDefault(); StartMenu.toggle(true); return; }                                              // Win+S
+      if (win && ['v', 'V'].includes(e.key)) { e.preventDefault(); Shell2.clipHistory(); return; }                                                // Win+V
+      if (win && ['d', 'D'].includes(e.key)) { e.preventDefault(); $('#show-desk').click(); return; }                                             // Win+D
+      if (win && ['m', 'M'].includes(e.key) && e.shiftKey) { e.preventDefault(); for (const w2 of [...WinMan.wins]) { WinMan.restore(w2); } return; } // Win+Shift+M
+      if (win && ['m', 'M'].includes(e.key)) { e.preventDefault(); for (const w2 of [...WinMan.wins]) WinMan.minimize(w2); return; }              // Win+M
+      if (win && e.key === 'ArrowLeft') { e.preventDefault(); if (act) WinMan.snapWindow(act, { z: 'left', rect: snapRect('left') }); return; }   // Win+←
+      if (win && e.key === 'ArrowRight') { e.preventDefault(); if (act) WinMan.snapWindow(act, { z: 'right', rect: snapRect('right') }); return; }
+      if (win && e.key === 'ArrowUp') { e.preventDefault(); if (act && !act.maximized) WinMan.toggleMax(act); return; }                           // Win+↑
+      if (win && e.key === 'ArrowDown') { e.preventDefault(); if (act) { if (act.maximized) WinMan.toggleMax(act); else WinMan.minimize(act); } return; } // Win+↓
+      const typing = e.target && e.target.closest && e.target.closest('input,textarea,[contenteditable]');
+      if (e.ctrlKey && e.shiftKey && ['S', 's'].includes(e.key) && !typing) { e.preventDefault(); Apps.open('snip'); return; } // Ctrl+Shift+S → Screenshot
+      if (mod && e.altKey && e.key === 'Tab') { e.preventDefault(); WinMan.cycle(e.shiftKey ? -1 : 1); return; }                                  // Alt(+Shift)+Tab
+      if (e.altKey && e.key === 'Enter') { e.preventDefault(); FS.toggle(); return; }                                                             // Alt+Enter → fullscreen
+      if (mod && e.key === 'w' && !typing) { e.preventDefault(); if (act) WinMan.close(act); return; } // Ctrl+W
+      if (mod && e.key === 'Tab') { e.preventDefault(); e.shiftKey ? cycleExplorerTab(-1) : cycleExplorerTab(1); return; }                        // Ctrl(+Shift)+Tab
+      if (mod && ['Home', 'End'].includes(e.key) && e.target.closest('input,textarea')) {                                                          // Ctrl+Home/End in fields
+        const f = e.target.closest('input,textarea');
+        try { const p2 = e.key === 'Home' ? 0 : (f.value || '').length; f.setSelectionRange(p2, p2); } catch (e2) { /* type=number */ }
+        return;
+      }
+      if (mod && (e.key === 'Backspace' || e.key === 'Delete') && e.target.closest('input,textarea')) {                                            // word deletion
+        const f = e.target.closest('input,textarea');
+        try {
+          let s2 = f.selectionStart, eP = f.selectionEnd;
+          if (s2 === eP) {
+            const v = f.value || '';
+            if (e.key === 'Backspace') { let i2 = s2; while (i2 > 0 && /\s/.test(v[i2 - 1])) i2--; while (i2 > 0 && !/\s/.test(v[i2 - 1])) i2--; f.value = v.slice(0, i2) + v.slice(eP); f.setSelectionRange(i2, i2); }
+            else { let i2 = eP; while (i2 < v.length && /\s/.test(v[i2])) i2++; while (i2 < v.length && !/\s/.test(v[i2])) i2++; f.value = v.slice(0, s2) + v.slice(i2); f.setSelectionRange(s2, s2); }
+            f.dispatchEvent(new Event('input', { bubbles: true }));
+          } else if (e.key === 'Delete') { f.value = v2slice(f, s2, eP); }
+        } catch (e2) { /* type=number */ }
+        e.preventDefault();
+        return;
+      }
     });
+    // clipboard history capture (Ctrl+C / Ctrl+X of plain text)
+    document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t) Shell2.recordCopy(t); } catch (e2) { /* ignore */ } });
+    document.addEventListener('cut', e => { try { const t = document.getSelection().toString(); if (t) Shell2.recordCopy(t); } catch (e2) { /* ignore */ } });
   }
+  function snapRect(side) {
+    const TBH = 56;
+    return side === 'left' ? { x: 0, y: 0, w: Math.round((innerWidth - 8) / 2), h: innerHeight - TBH } : { x: Math.round((innerWidth + 8) / 2), y: 0, w: Math.round((innerWidth - 8) / 2), h: innerHeight - TBH };
+  }
+  function cycleExplorerTab(dir) {
+    const ex = WinMan.allWins.find(w2 => w2.appId === 'explorer' && !w2.minimized);
+    if (ex && ex._tabs && ex._tabs.length > 1) { ex._tabIdx = ((ex._tabIdx ?? 0) + dir + ex._tabs.length) % ex._tabs.length; if (ex.onTabSwitch) ex.onTabSwitch(); }
+    else Notify.toast('Tabs', 'No browser-style tabs are open — Ctrl+Tab applies to File Explorer tabs.', 'list');
+  }
+  function v2slice(f, s2, eP) { return (f.value || '').slice(0, s2) + (f.value || '').slice(eP); }
 
   /* ---------------- Settings → Peripherals page ---------------- */
   const SettingsPage = {
@@ -10072,6 +10697,7 @@ const PERIPH = (() => {
     FS.init();
     Previews.init();
     initShortcuts();
+    Shell2.restoreClip();
     if (cfg.autoShow) {
       if (cfg.enabled.mouse) VM.open();
       if (cfg.enabled.kb) VK.open();
