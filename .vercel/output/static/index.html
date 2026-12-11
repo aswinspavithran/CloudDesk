@@ -3684,11 +3684,11 @@ const Modal = {
     if (onOpen) onOpen(m, close);
     return { close, root: m };
   },
-  confirm(title, msg, danger = false) {
+  confirm(title, msg, danger = false, confirmLabel = null) {
     return new Promise(res => {
       this.open({ title, body: `<p>${msg}</p>`, buttons: [
         { label: 'Cancel', onClick: c => { c(); res(false); } },
-        { label: danger ? 'Delete' : 'OK', primary: !danger, danger, onClick: c => { c(); res(true); } },
+        { label: confirmLabel || (danger ? 'Delete' : 'OK'), primary: !danger, danger, onClick: c => { c(); res(true); } },
       ] });
     });
   },
@@ -11425,24 +11425,26 @@ const Power = {
   /* Sign out (replaces Shut down): saves state, signs out via Firebase, returns to
      Welcome. Deletes nothing; never revokes Google Drive authorization. */
   async signOut() {
-    const ok = await Modal.confirm('Sign out of Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account and Drive connection stay intact.', true);
+    const ok = await Modal.confirm('Sign out of Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account and Drive connection stay intact.', false, 'Sign out');
     if (!ok) return;
-    Notify.toast('Saving session…', 'Preserving your desktop state before sign-out.', 'save');
+    Notify.toast('Signing out…', 'Closing your session and returning to the login page.', 'signout');
     await this.saveSessionState();
     try { sessionStorage.removeItem('cd:locked'); } catch (e) { /* ignore */ }
-    try { sessionStorage.setItem('cd:guest', '1'); } catch (e) { /* ignore */ }
+    try { sessionStorage.removeItem('cd:guest'); } catch (e) { /* ignore */ }
+    StartMenu.close(); Quick.close();
     WinMan.closeAll();
     if (Cloud && Cloud.state() === 'signed-in') await Cloud.signOutCloud();
-    State.user = null;
+    else { State.user = null; }
     Cloud._cfg = null;
     localStorage.removeItem('cd:lastUser');
-    // Guest / Welcome screen — NOT the authenticated lock screen (spec §5)
+    Notify.close();
+    // Login gateway (Welcome) — NOT the authenticated lock screen (spec §5)
     Welcome.show();
   },
 
   /* ---------- RESTART ---------- */
   async restart() {
-    const ok = await Modal.confirm('Restart Cloud Desk', 'CloudDesk will restart. Your sign-in session is preserved — you will unlock at the Lock Screen and your desktop will be restored.', true);
+    const ok = await Modal.confirm('Restart Cloud Desk', 'CloudDesk will restart. Your sign-in session is preserved — you will unlock at the Lock Screen and your desktop will be restored.', false, 'Restart');
     if (!ok) return;
     Notify.toast('Restarting…', 'Session state saved. Reloading CloudDesk.', 'refresh');
     await this.saveSessionState();

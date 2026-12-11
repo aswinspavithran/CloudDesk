@@ -21,11 +21,11 @@ const Modal = {
     if (onOpen) onOpen(m, close);
     return { close, root: m };
   },
-  confirm(title, msg, danger = false) {
+  confirm(title, msg, danger = false, confirmLabel = null) {
     return new Promise(res => {
       this.open({ title, body: `<p>${msg}</p>`, buttons: [
         { label: 'Cancel', onClick: c => { c(); res(false); } },
-        { label: danger ? 'Delete' : 'OK', primary: !danger, danger, onClick: c => { c(); res(true); } },
+        { label: confirmLabel || (danger ? 'Delete' : 'OK'), primary: !danger, danger, onClick: c => { c(); res(true); } },
       ] });
     });
   },
