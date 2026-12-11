@@ -1,123 +1,168 @@
 rules_version = '2';
 
-// CloudDesk — Firestore security rules (v3.9)
+// CloudDesk — Firestore security rules (v3.9.1)
+// Base: owner-reviewed rewrite · merged: v3.9 additions (shareSessions / storeApps / auditLog /
+// adminInvites) + group-chat meta fix + emails hash shape check.
 // Deploy: firebase deploy --only firestore:rules   (or paste in Firebase console → Firestore → Rules)
-//
-// Layout:
-//   users/{uid}                — profile, settings, quota (owner only)
-//   users/{uid}/kv/{key}       — per-user app state (notes, prefs, history)
-//   users/{uid}/settings/{doc} — lock-screen & chat preferences (owner only)
-//   users/{uid}/integrations/{doc} — non-sensitive third-party status (never tokens)
-//   users/{uid}/blocks/{uid2}  — chat block list (owner only)
-//   usernames/{name}           — atomic username reservations (create once, immutable owner)
-//   emails/{sha256(email)}     — email-hash → minimal public profile (get-only, never list)
-//   conversations/{id}         — 1:1 chats, deterministic participant-pair id
-//   conversations/{id}/messages/{mid} + /meta/{uid}
-//   abuseReports/{id}          — user-submitted reports (create-only for users)
-//   files/{fileId}             — file/folder metadata (owner only, ownerId field enforced)
-//   files/{fileId}/versions/{vid} — version history metadata (owner only)
-//   shareSessions/{code}        — live view-only share (code-gated, owner-writable)
-//   storeApps/{id}              — admin-curated Store catalogue overrides
-//   auditLog/{id}               — admin-only audit trail (create by admins, append-only)
-//   adminInvites/{id}           — Main Owner invitations (immutable after create)
+
 service cloud.firestore {
-  match /databases/{database} {
+  match /databases/{database}/documents {
+
+    // ---------------- COMMON HELPERS ----------------
 
     function signedIn() {
       return request.auth != null;
     }
+
     function isMine(uid) {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // ---------------- users ----------------
-    // non-sensitive third-party integration status (e.g. Google Drive connection metadata — never tokens)
+    // Verify that a username is reserved by the same user.
+    function usernameReservedFor(uid, username) {
+      return username is string
+        && username == username.lower()
+        && username.matches('^[a-z0-9_]{3,20}$')
+        && exists(/databases/$(database)/documents/usernames/$(username))
+        && get(/databases/$(database)/documents/usernames/$(username)).data.uid == uid;
+    }
+
+    // ---------------- USER INTEGRATIONS ----------------
+
     match /users/{uid}/integrations/{integrationId} {
       allow read, write: if isMine(uid);
     }
 
-    // per-user preference documents (lock screen config, chat prefs — no plain-text PINs)
+    // ---------------- USER SETTINGS ----------------
+
     match /users/{uid}/settings/{docId} {
       allow read, write: if isMine(uid);
     }
 
-    // chat block list
+    // ---------------- CHAT BLOCK LIST ----------------
+
     match /users/{uid}/blocks/{blockedUid} {
       allow read, write: if isMine(uid);
     }
 
-    // per-user app state
+    // ---------------- USER APP STATE ----------------
+
     match /users/{uid}/kv/{key} {
       allow read, write: if isMine(uid);
     }
 
+    // ---------------- USER PROFILE ----------------
+
     match /users/{uid} {
+
       allow read: if isMine(uid);
+
+      // A new profile cannot claim an unreserved username.
       allow create: if isMine(uid)
-        && request.resource.data.uid == uid;
+        && request.resource.data.uid == uid
+        && (
+          !('username' in request.resource.data)
+          || usernameReservedFor(uid, request.resource.data.username)
+        );
+
+      // A username must already be reserved by this exact UID.
       allow update: if isMine(uid)
         && request.resource.data.uid == uid
-        // username change must go through the atomic usernames reservation:
-        // a profile update may only SET a username that is already reserved for this uid
-        && (!('username' in request.resource.data)
-            || request.resource.data.username == resource.data.username
-            || exists(/databases/$(database)/documents/usernames/$(request.resource.data.username)));
+        && (
+          !('username' in request.resource.data)
+          || (
+            request.resource.data.username == resource.data.get('username', '')
+          )
+          || usernameReservedFor(uid, request.resource.data.username)
+        );
+
       allow delete: if false;
     }
 
-    // ---------------- usernames (atomic reservation) ----------------
+    // ---------------- USERNAME RESERVATIONS ----------------
+
     match /usernames/{name} {
+
+      // Authenticated users can check one exact username.
       allow get: if signedIn();
-      allow list: if false;                       // no enumeration of the namespace
+
+      // Do not permit enumeration of all usernames.
+      allow list: if false;
+
+      // A username can be reserved only once by its authenticated owner.
       allow create: if signedIn()
         && name == name.lower()
         && name.matches('^[a-z0-9_]{3,20}$')
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.createdAt == request.time;
-      // delete allowed only by the reservation owner (permanent account deletion);
-      // updates stay denied so a username can never be hijacked
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+
+      // Reservations cannot be transferred or edited.
       allow update: if false;
+
+      // Only the reservation owner may release their username.
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid;
     }
 
-    // ---------------- email → uid lookup (privacy-preserving) ----------------
+    // ---------------- EMAIL LOOKUP ----------------
+
     match /emails/{hash} {
-      allow get: if signedIn();                   // exact-match lookup only
-      allow list: if false;                       // cannot enumerate emails
+
+      allow get: if signedIn();
+      allow list: if false;
+
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && hash == hash.lower()
         && hash.matches('^[a-f0-9]{64}$');
+
       allow update, delete: if false;
     }
 
-    // ---------------- conversations ----------------
+    // ---------------- CONVERSATIONS ----------------
+
     function isParticipant(convId) {
       return signedIn()
-        && request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
+        && request.auth.uid in
+          get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
     }
 
     match /conversations/{convId} {
-      // 1:1 pair id, or a grp_ id for group chats (2-50 participants)
+
       function validParticipants() {
         return request.resource.data.participantIds.size() >= 2
           && request.resource.data.participantIds.size() <= 50
           && request.auth.uid in request.resource.data.participantIds;
       }
+
       allow create: if signedIn()
-        && (convId == request.resource.data.participantIds.sort().join('__')
-            || convId.matches('^grp_.{6,40}$'))
+        && (
+          convId == request.resource.data.participantIds.sort().join('__')
+          || convId.matches('^grp_.{6,40}$')
+        )
         && validParticipants()
-        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 60));
+        && (
+          !('name' in request.resource.data)
+          || (
+            request.resource.data.name is string
+            && request.resource.data.name.size() <= 60
+          )
+        );
+
       allow read: if isParticipant(convId);
-      // participants may update ONLY presence-ish metadata fields, never participantIds
+
       allow update: if isParticipant(convId)
         && request.resource.data.participantIds == resource.data.participantIds
         && request.resource.data.createdAt == resource.data.createdAt;
+
       allow delete: if false;
 
+      // ---------------- MESSAGES ----------------
+
       match /messages/{msgId} {
+
         allow read: if isParticipant(convId);
+
         allow create: if isParticipant(convId)
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.messageType == 'text'
@@ -126,164 +171,249 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 2000
           && request.resource.data.readBy.size() == 1
           && request.resource.data.readBy[0] == request.auth.uid;
-        // only the sender may mark their own message as read by adding others
+
         allow update: if isParticipant(convId)
           && request.resource.data.senderId == resource.data.senderId
           && request.resource.data.text == resource.data.text
           && request.auth.uid in request.resource.data.readBy;
+
         allow delete: if false;
       }
 
-      // per-participant read state
+      // ---------------- PARTICIPANT METADATA ----------------
+
       match /meta/{uid} {
-        allow read, write: if isMine(uid) && uid in convId.split('__');
+
+        // Participant check against the conversation document — works for BOTH
+        // 1:1 pair ids (uidA__uidB) and group ids (grp_…). The previous
+        // "uid in convId.split('__')" form denied group-chat read-state writes.
+        allow read, write: if signedIn()
+          && uid == request.auth.uid
+          && request.auth.uid in
+            get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
       }
     }
 
-    // ---------------- abuse reports ----------------
+    // ---------------- ABUSE REPORTS ----------------
+
     match /abuseReports/{reportId} {
+
       allow create: if signedIn()
         && request.resource.data.reporter == request.auth.uid;
-      allow read, update, delete: if false;       // review happens server-side / console
+
+      allow read, update, delete: if false;
     }
 
-    // ---------------- files ----------------
+    // ---------------- FILES ----------------
+
     match /files/{fileId} {
+
       allow read, update, delete: if signedIn()
         && resource.data.ownerId == request.auth.uid;
+
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid;
 
       match /versions/{versionId} {
+
         allow read, write: if signedIn()
-          && get(/databases/$(database)/documents/files/$(fileId)).data.ownerId == request.auth.uid;
+          && get(
+            /databases/$(database)/documents/files/$(fileId)
+          ).data.ownerId == request.auth.uid;
       }
     }
 
-    // ---------------- platform administration ----------------
-    // Trusted authorization, in order:
-    //   1. custom claims set by the Firebase Admin SDK (Cloud Function — README §Admin);
-    //      claims are evaluated OUTSIDE rules (request.auth.token) when present.
-    //   2. the admin record at Admins/{uid} — collection name is CASE-SENSITIVE.
-    //      Legacy admins/{uid} records remain honoured for platformAdmin checks.
-    // A signed-in user may read ONLY their own admin record (for diagnostics);
-    // only the Main Owner manages admin records; NOBODY can create or modify a
-    // main_owner record through the client — that bootstrap stays console/backend-only.
-    function adminRec(uid) {
-      return get(/databases/$(database)/documents/Admins/$(uid)).data;
-    }
+    // ---------------- ADMIN AUTHORIZATION ----------------
+
     function adminRecValid(col) {
-      return exists(/databases/$(database)/documents/$(col)/$(request.auth.uid))
-        && get(/databases/$(database)/documents/$(col)/$(request.auth.uid)).data.active != false
-        && get(/databases/$(database)/documents/$(col)/$(request.auth.uid)).data.role in ['main_owner', 'admin', 'store_manager'];
-    }
-    function isMainOwner() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/Admins/$(request.auth.uid))
-        && adminRec(request.auth.uid).role == 'main_owner'
-        && adminRec(request.auth.uid).active != false;
-    }
-    function platformAdmin() {
-      return signedIn() && (adminRecValid('Admins') || adminRecValid('admins'));
-    }
-    match /Admins/{uid} {
-      // self-read only (login diagnostics); Main Owner may list and read all
-      allow get: if signedIn() && (uid == request.auth.uid || isMainOwner());
-      allow list: if isMainOwner();
-      // Main Owner creates/updates NON-owner admin records only
-      allow create: if isMainOwner()
-        && request.resource.data.role in ['admin', 'store_manager']
-        && (!('active' in request.resource.data) || request.resource.data.active is bool)
-        && (!('email' in request.resource.data) || request.resource.data.email is string);
-      // can never touch a main_owner record (no self-elevation, no owner demotion)
-      allow update, delete: if isMainOwner()
-        && resource.data.role != 'main_owner'
-        && (request.method == 'delete'
-            || (request.resource.data.role in ['admin', 'store_manager']
-                && (!('active' in request.resource.data) || request.resource.data.active is bool)
-                && (!('email' in request.resource.data) || request.resource.data.email is string)));
-    }
-    match /admins/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;                      // legacy records: console / backend only
+      return exists(
+          /databases/$(database)/documents/$(col)/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/$(col)/$(request.auth.uid)
+        ).data.active != false
+        && get(
+          /databases/$(database)/documents/$(col)/$(request.auth.uid)
+        ).data.role in ['main_owner', 'admin', 'store_manager'];
     }
 
-    // feedback: users create + read their own; admins read all, reply, resolve
+    function isMainOwner() {
+      return signedIn()
+        && exists(
+          /databases/$(database)/documents/Admins/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/Admins/$(request.auth.uid)
+        ).data.role == 'main_owner'
+        && get(
+          /databases/$(database)/documents/Admins/$(request.auth.uid)
+        ).data.active != false;
+    }
+
+    function platformAdmin() {
+      return signedIn()
+        && (
+          adminRecValid('Admins')
+          || adminRecValid('admins')
+        );
+    }
+
+    match /Admins/{uid} {
+
+      allow get: if signedIn()
+        && (uid == request.auth.uid || isMainOwner());
+
+      allow list: if isMainOwner();
+
+      // Main Owner can create restricted administrators only.
+      allow create: if isMainOwner()
+        && request.resource.data.role in ['admin', 'store_manager']
+        && (
+          !('active' in request.resource.data)
+          || request.resource.data.active is bool
+        )
+        && (
+          !('email' in request.resource.data)
+          || request.resource.data.email is string
+        );
+
+      // Cannot modify or delete the Main Owner record.
+      allow update: if isMainOwner()
+        && resource.data.role != 'main_owner'
+        && request.resource.data.role in ['admin', 'store_manager']
+        && (
+          !('active' in request.resource.data)
+          || request.resource.data.active is bool
+        )
+        && (
+          !('email' in request.resource.data)
+          || request.resource.data.email is string
+        );
+
+      allow delete: if isMainOwner()
+        && resource.data.role != 'main_owner';
+    }
+
+    // Legacy lowercase admin collection.
+    match /admins/{uid} {
+      allow read: if signedIn()
+        && request.auth.uid == uid;
+
+      allow write: if false;
+    }
+
+    // ---------------- FEEDBACK ----------------
+
     match /feedback/{feedbackId} {
+
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'new'
         && request.resource.data.message is string
         && request.resource.data.message.size() > 0
         && request.resource.data.message.size() <= 4000;
+
       allow read, update: if signedIn()
-        && (resource.data.uid == request.auth.uid || platformAdmin());
+        && (
+          resource.data.uid == request.auth.uid
+          || platformAdmin()
+        );
+
       allow delete: if false;
     }
 
-    // platform announcements: admin writes, everyone signed-in reads
+    // ---------------- ANNOUNCEMENTS ----------------
+
     match /announcements/{announcementId} {
+
       allow read: if signedIn();
       allow write: if platformAdmin();
     }
 
-    // ---------------- live share sessions (view-only, gated by session code) ----------------
-    // The owner streams text; any signed-in user may READ a session it has the code for.
-    // Ownership can never move; text is capped (95 KB) to bound document size.
+    // ---------------- DELETION AUDIT ----------------
+
+    match /deletionLog/{logId} {
+
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+
+      allow read: if platformAdmin();
+
+      allow update, delete: if false;
+    }
+
+    // ---------------- LIVE SHARE SESSIONS (v3.9.1) ----------------
+    // View-only sharing gated by the session code. Only the owner writes;
+    // ownership can never move; text is capped to bound document size.
+
     match /shareSessions/{sessionId} {
+
       allow read: if signedIn();
+
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 95000
         && request.resource.data.title is string;
+
       allow update: if signedIn()
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 95000;
-      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow delete: if signedIn()
+        && resource.data.ownerId == request.auth.uid;
     }
 
-    // ---------------- Store catalogue overrides (admin-curated) ----------------
+    // ---------------- STORE CATALOGUE OVERRIDES (v3.9.1) ----------------
+
     match /storeApps/{appId} {
+
       allow read: if signedIn();
       allow write: if platformAdmin();
     }
 
-    // ---------------- admin audit trail (append-only) ----------------
+    // ---------------- ADMIN AUDIT TRAIL (v3.9.1) ----------------
+    // Append-only: admins create, admins read, nobody edits or removes.
+
     match /auditLog/{logId} {
+
       allow create: if platformAdmin()
         && request.resource.data.actor == request.auth.uid
         && request.resource.data.action is string;
+
       allow read: if platformAdmin();
+
       allow update, delete: if false;
     }
 
-    // ---------------- admin invitations (Main Owner creates; authorize/revoke only) ----------------
+    // ---------------- ADMIN INVITATIONS (v3.9.1) ----------------
+    // Main Owner creates; authorize/revoke may only flip used/revoked —
+    // creator, email and role can never be altered after creation.
+
     match /adminInvites/{inviteId} {
+
       allow read: if platformAdmin();
+
       allow create: if isMainOwner()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.role in ['admin', 'store_manager']
         && request.resource.data.used == false;
-      // authorize/revoke may only flip used/revoked/usedBy/usedAt — creator, email, role immutable
+
       allow update: if platformAdmin()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.email == resource.data.email
         && request.resource.data.role == resource.data.role
         && request.resource.data.used == true;
-      allow delete: if isMainOwner() && resource.data.used == false;
+
+      allow delete: if isMainOwner()
+        && resource.data.used == false;
     }
 
-    // deletion audit trail (self-service + admin)
-    match /deletionLog/{logId} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow read: if platformAdmin();
-      allow update, delete: if false;
-    }
+    // ---------------- DEFAULT DENY ----------------
 
-    // Everything else is denied (including other users' data)
+    // Everything not explicitly authorized above is denied.
     match /{document=**} {
       allow read, write: if false;
     }
