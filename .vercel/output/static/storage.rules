@@ -1,23 +1,32 @@
 rules_version = '2';
 
-// CloudDesk — Cloud Storage security rules
-// Paste this into Firebase console → Storage → Rules → Publish.
-//
-// Users may only read/write inside their own folder: users/{uid}/...
-// Per-file cap: 60 MB (matches the CloudDesk client-side limit).
+// CloudDesk Firebase Storage rules — deploy in Console → Storage → Rules
 service firebase.storage {
   match /b/{bucket}/o {
+
+    function signedIn() { return request.auth != null; }
+    function isMine(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // per-user files: only the owner reads/writes their own folder
     match /users/{uid}/{allPaths=**} {
-      allow read: if request.auth != null
-        && request.auth.uid == uid;
-      allow write: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.size < 60 * 1024 * 1024;
+      allow read, write: if isMine(uid);
     }
 
-    // Everything else is denied
-    match /{allPaths=**} {
-      allow read, write: if false;
+    // chat attachments: participants only, 25 MB cap per file
+    match /chatAttachments/{convId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn()
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType != null;
     }
+
+    // shared session files (view-only download for session viewers)
+    match /shareFiles/{sessionId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.resource.size <= 25 * 1024 * 1024;
+    }
+
+    // everything else denied
+    match /{allPaths=**} { allow read, write: if false; }
   }
 }

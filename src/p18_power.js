@@ -62,8 +62,10 @@ const Power = {
   },
 
   /* ---------- SHUT DOWN ---------- */
-  async shutdown() {
-    const ok = await Modal.confirm('Shut down Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account stays signed in to the browser.', true);
+  /* Sign out (replaces Shut down): saves state, signs out via Firebase, returns to
+     Welcome. Deletes nothing; never revokes Google Drive authorization. */
+  async signOut() {
+    const ok = await Modal.confirm('Sign out of Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account and Drive connection stay intact.', true);
     if (!ok) return;
     Notify.toast('Saving session…', 'Preserving your desktop state before sign-out.', 'save');
     await this.saveSessionState();
@@ -317,7 +319,7 @@ function initPowerLock() {
         Ctx.menu(r.left - 130, r.top - 110, [
           { icon: 'lock', label: 'Lock (stay here)', onClick: () => {} },
           { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
-          { icon: 'power', label: 'Shut down', onClick: () => Power.shutdown() },
+          { icon: 'signout', label: 'Sign out', onClick: () => Power.signOut() },
         ]);
       });
       if (secret && c.unlockMethod !== 'button') setTimeout(() => secret.focus(), 60);

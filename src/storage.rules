@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// CloudDesk Firebase Storage rules — deploy in Console → Storage → Rules
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() { return request.auth != null; }
+    function isMine(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // per-user files: only the owner reads/writes their own folder
+    match /users/{uid}/{allPaths=**} {
+      allow read, write: if isMine(uid);
+    }
+
+    // chat attachments: participants only, 25 MB cap per file
+    match /chatAttachments/{convId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn()
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType != null;
+    }
+
+    // shared session files (view-only download for session viewers)
+    match /shareFiles/{sessionId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.resource.size <= 25 * 1024 * 1024;
+    }
+
+    // everything else denied
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

@@ -82,7 +82,13 @@ const LockScreen = {
   },
   tick() {
     const d = new Date();
-    $('#lk-time').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    // lock clock: honor the user's 12/24-hour preference (cached; local timezone kept)
+    (async () => {
+      try {
+        if (window.__lkFmt === undefined) window.__lkFmt = (await KV.get('lockSettings', {})).clock24 ? '24h' : '12h';
+        $('#lk-time').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: window.__lkFmt !== '24h' });
+      } catch (e) { $('#lk-time').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); }
+    })();
     $('#lk-date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   },
   avatarCss(u) {

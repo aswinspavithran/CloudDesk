@@ -40,6 +40,11 @@ mkdir -p /home/z/my-project/download
   cat p26_account.js
   cat p27_startui.js
   cat p28_extra.js
+  cat p29_lockredesign.js
+  cat p30_store_catalog.js
+  cat p31_admin_login.js
+  cat p32_chat_plus.js
+  cat p33_extras.js
   echo '</script>'
   echo '</body>'
   echo '</html>'

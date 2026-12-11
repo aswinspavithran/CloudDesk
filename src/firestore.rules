@@ -93,11 +93,17 @@ service cloud.firestore {
     }
 
     match /conversations/{convId} {
-      // conversation id must be the sorted participant pair
+      // 1:1 pair id, or a grp_ id for group chats (2-50 participants)
+      function validParticipants() {
+        return request.resource.data.participantIds.size() >= 2
+          && request.resource.data.participantIds.size() <= 50
+          && request.auth.uid in request.resource.data.participantIds;
+      }
       allow create: if signedIn()
-        && convId == request.resource.data.participantIds.sort().join('__')
-        && request.auth.uid in request.resource.data.participantIds
-        && request.resource.data.participantIds.size() == 2;
+        && (convId == request.resource.data.participantIds.sort().join('__')
+            || convId.matches('^grp_.{6,40}$'))
+        && validParticipants()
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 60));
       allow read: if isParticipant(convId);
       // participants may update ONLY presence-ish metadata fields, never participantIds
       allow update: if isParticipant(convId)

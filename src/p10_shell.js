@@ -545,7 +545,7 @@ const StartMenu = {
       Ctx.menu(r.left - 60, r.top - 110, [
         { icon: 'lock', label: 'Lock', onClick: () => Power.lock() },
         { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
-        { icon: 'power', label: 'Shut down', onClick: () => Power.shutdown() },
+        { icon: 'signout', label: 'Sign out', onClick: () => Power.signOut() },
       ]);
     });
   }

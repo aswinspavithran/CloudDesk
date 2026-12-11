@@ -73,12 +73,22 @@ const Chat = {
   async checkAvailable(name) {
     name = name.toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(name)) return { ok: false, why: 'Use 3–20 lowercase letters, numbers or underscores.' };
-    if (['admin', 'administrator', 'system', 'clouddesk', 'support', 'moderator', 'root'].includes(name)) return { ok: false, why: 'That name is reserved for the system.' };
+    if (['admin', 'administrator', 'system', 'clouddesk', 'support', 'moderator', 'root', 'owner'].includes(name)) return { ok: false, why: 'That name is reserved for the system.' };
     try {
       const d = await Cloud.db.collection('usernames').doc(name).get();
       if (d.exists) return { ok: false, why: 'That username is taken.' };
       return { ok: true };
-    } catch (e) { return { ok: false, why: 'Could not check availability (' + (e.code || 'network') + '). Deploy the updated Firestore rules.' }; }
+    } catch (e) {
+      const code = e.code || 'network';
+      const friendly = {
+        'permission-denied': 'Cloud Desk could not verify the name (security rules not published yet). Publish the updated Firestore rules once — then it works everywhere.',
+        'unauthenticated': 'Sign in first, then check a username.',
+        'unavailable': 'Cloud Desk could not reach the name service. Check your connection and try again.',
+        'deadline-exceeded': 'The name service timed out. Try again.',
+        'invalid-argument': 'Invalid name request — use 3–20 lowercase letters, numbers or underscores.'
+      }[code];
+      return { ok: false, why: friendly || 'Could not check availability. Try again.', retry: true, code };
+    }
   },
 
   async reserveUsername(name) {

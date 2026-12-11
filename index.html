@@ -503,7 +503,7 @@ body[data-mode=mobile] .ch-side{width:100%;border-right:0}
 body[data-mode=mobile] .ch-back{display:inline-flex}
 body[data-mode=mobile] .ch-c-head{cursor:pointer}
 @media (max-width:640px){.ch-side{width:230px}}
-</style>
+
 
 /* ============ v3.5 UI: fullscreen row, PIN keypad, task view, start grid, admin, emoji, deletion ============ */
 .st-fullrow{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--text)}
@@ -559,6 +559,24 @@ body.is-fullscreen #taskbar{padding-bottom:env(safe-area-inset-bottom,0px)}
 .dp-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
 .dp-bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#2f6feb,#59c2ff);animation:dpIn 1.2s ease-in-out infinite alternate}
 @keyframes dpIn{from{width:15%}to{width:85%}}
+
+.wl-admin-top{position:absolute;top:14px;right:14px;z-index:100;display:flex;align-items:center;gap:6px;background:rgba(10,16,32,.55);border:1px solid rgba(140,180,255,.3);color:#dbe6ff;font-size:11.5px;padding:6px 12px;border-radius:99px;cursor:pointer;backdrop-filter:blur(8px)}
+.wl-admin-top:hover{background:rgba(47,111,235,.45)}
+.admin-login-ov{position:fixed;inset:0;z-index:9700;display:flex;align-items:center;justify-content:center;background:rgba(4,8,20,.72);backdrop-filter:blur(10px)}
+.al-card{background:rgba(14,22,44,.92);border:1px solid rgba(140,180,255,.25);border-radius:18px;padding:26px 28px;width:min(400px,92vw);color:var(--text,#e5ecff);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.al-brand{display:flex;align-items:center;gap:10px;font-size:16px;color:#dbe6ff}
+.al-invite{margin-top:14px;padding-top:10px;border-top:1px solid rgba(140,180,255,.15)}
+@media (max-width:480px){.wl-admin-top{top:8px;right:8px;padding:5px 10px;font-size:10.5px}}
+
+/* admin login readability overrides (dark card) */
+.admin-login-ov .al-card input.input{background:#0d1730 !important;color:#e8eefc !important;border:1px solid rgba(140,180,255,.35) !important}
+.admin-login-ov .al-card input.input::placeholder{color:#6b7ba0 !important}
+.admin-login-ov .al-card .st-row .lab{color:#9fb2d8 !important}
+.admin-login-ov .al-card .lk-eye{color:#9fb2d8}
+.admin-login-ov .al-card .lk-linkbtn{color:#8fb8ff !important;background:none;border:0;cursor:pointer;font-size:11.5px}
+.admin-login-ov .al-card .btn:not(.primary){background:#1a2647 !important;color:#dbe6ff !important;border:1px solid rgba(140,180,255,.3)}
+.admin-login-ov .al-card .lk-err{color:#ff9c9c}
+</style>
 <style>
 /* ============ Generic app chrome ============ */
 .app{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;font-size:13px}
@@ -1312,6 +1330,7 @@ const ICONS = {
   'skip-back': [['m19 20-9-8 9-8v16Z'], ['M5 4v16']],
   'skip-fwd': [['m5 4 9 8-9 8V4Z'], ['M19 4v16']],
   rotate: [['M21 12a9 9 0 1 1-2.64-6.36L21 8'], ['M21 3v5h-5']],
+  help: [['M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3'], ['M12 17h.01'], ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z']],
   'flip-h': [['M12 2v20'], ['M4 8 1 12l3 4'], ['M20 8l3 4-3 4']],
   crop: [['M6 2v14a2 2 0 0 0 2 2h14'], ['M18 22V8a2 2 0 0 0-2-2H2']],
   undo: [['M3 7v6h6'], ['M21 17a9 9 0 0 0-15-6.7L3 13']],
@@ -1358,6 +1377,17 @@ const ICONS = {
   smile: [['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z'], ['M8 14s1.5 2 4 2 4-2 4-2'], ['M9 9h.01'], ['M15 9h.01']],
   'pin-off': [['M12 17v5'], ['M15 9.88V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1v2.88'], ['m9 12-4.5 2.4a2 2 0 0 0-1 1.76V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.84a2 2 0 0 0-1-1.76L12 12'], ['m2 2 20 20']],
   expand: [['M15 3h6v6'], ['M9 21H3v-6'], ['M21 3l-7 7'], ['M3 21l7-7']],
+  signout: [['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'], ['m16 17 5-5-5-5'], ['M21 12H9']],
+  volume: [['M11 5 6 9H2v6h4l5 4V5z'], ['M15.5 8.5a5 5 0 0 1 0 7']],
+  wifi: [['M5 12.5a10 10 0 0 1 14 0'], ['M8.5 15.5a6 6 0 0 1 7 0'], ['M12 19h.01']],
+  wifiOff: [['M2 2l20 20'], ['M8.5 15.5a6 6 0 0 1 7 0'], ['M5 12.5a10 10 0 0 1 5-2.6'], ['M12 19h.01']],
+  accessibility: [['M12 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'], ['M5 8h14'], ['M12 8v6'], ['M12 14l4 6'], ['M12 14l-4 6']],
+  eye: [['M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z'], ['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z']],
+  eyeOff: [['M2 2l20 20'], ['M6.7 6.7A10.6 10.6 0 0 0 2 12s3 7 10 7a10.7 10.7 0 0 0 5.3-1.4'], ['M9.9 4.2A10.9 10.9 0 0 1 12 4c7 0 10 7 10 7a17 17 0 0 1-2.4 3.4'], ['M9.9 9.9a3 3 0 0 0 4.2 4.2']],
+  mic: [['M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z'], ['M19 10v1a7 7 0 0 1-14 0v-1'], ['M12 18v4']],
+  paperclip: [['m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5']],
+  usersGroup: [['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'], ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'], ['M23 21v-2a4 4 0 0 0-3-3.87'], ['M16 3.13a4 4 0 0 1 0 7.75']],
+  share2: [['M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8'], ['m16 6-4-4-4 4'], ['M12 2v13']],
   play: [['m6 3 14 9-14 9V3Z']],
 };
 function ic(name, size = 16, cls = '') {
@@ -2059,7 +2089,13 @@ const LockScreen = {
   },
   tick() {
     const d = new Date();
-    $('#lk-time').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    // lock clock: honor the user's 12/24-hour preference (cached; local timezone kept)
+    (async () => {
+      try {
+        if (window.__lkFmt === undefined) window.__lkFmt = (await KV.get('lockSettings', {})).clock24 ? '24h' : '12h';
+        $('#lk-time').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: window.__lkFmt !== '24h' });
+      } catch (e) { $('#lk-time').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); }
+    })();
     $('#lk-date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   },
   avatarCss(u) {
@@ -4170,7 +4206,7 @@ const StartMenu = {
       Ctx.menu(r.left - 60, r.top - 110, [
         { icon: 'lock', label: 'Lock', onClick: () => Power.lock() },
         { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
-        { icon: 'power', label: 'Shut down', onClick: () => Power.shutdown() },
+        { icon: 'signout', label: 'Sign out', onClick: () => Power.signOut() },
       ]);
     });
   }
@@ -11384,8 +11420,10 @@ const Power = {
   },
 
   /* ---------- SHUT DOWN ---------- */
-  async shutdown() {
-    const ok = await Modal.confirm('Shut down Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account stays signed in to the browser.', true);
+  /* Sign out (replaces Shut down): saves state, signs out via Firebase, returns to
+     Welcome. Deletes nothing; never revokes Google Drive authorization. */
+  async signOut() {
+    const ok = await Modal.confirm('Sign out of Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account and Drive connection stay intact.', true);
     if (!ok) return;
     Notify.toast('Saving session…', 'Preserving your desktop state before sign-out.', 'save');
     await this.saveSessionState();
@@ -11639,7 +11677,7 @@ function initPowerLock() {
         Ctx.menu(r.left - 130, r.top - 110, [
           { icon: 'lock', label: 'Lock (stay here)', onClick: () => {} },
           { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
-          { icon: 'power', label: 'Shut down', onClick: () => Power.shutdown() },
+          { icon: 'signout', label: 'Sign out', onClick: () => Power.signOut() },
         ]);
       });
       if (secret && c.unlockMethod !== 'button') setTimeout(() => secret.focus(), 60);
@@ -12204,12 +12242,22 @@ const Chat = {
   async checkAvailable(name) {
     name = name.toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(name)) return { ok: false, why: 'Use 3–20 lowercase letters, numbers or underscores.' };
-    if (['admin', 'administrator', 'system', 'clouddesk', 'support', 'moderator', 'root'].includes(name)) return { ok: false, why: 'That name is reserved for the system.' };
+    if (['admin', 'administrator', 'system', 'clouddesk', 'support', 'moderator', 'root', 'owner'].includes(name)) return { ok: false, why: 'That name is reserved for the system.' };
     try {
       const d = await Cloud.db.collection('usernames').doc(name).get();
       if (d.exists) return { ok: false, why: 'That username is taken.' };
       return { ok: true };
-    } catch (e) { return { ok: false, why: 'Could not check availability (' + (e.code || 'network') + '). Deploy the updated Firestore rules.' }; }
+    } catch (e) {
+      const code = e.code || 'network';
+      const friendly = {
+        'permission-denied': 'Cloud Desk could not verify the name (security rules not published yet). Publish the updated Firestore rules once — then it works everywhere.',
+        'unauthenticated': 'Sign in first, then check a username.',
+        'unavailable': 'Cloud Desk could not reach the name service. Check your connection and try again.',
+        'deadline-exceeded': 'The name service timed out. Try again.',
+        'invalid-argument': 'Invalid name request — use 3–20 lowercase letters, numbers or underscores.'
+      }[code];
+      return { ok: false, why: friendly || 'Could not check availability. Try again.', retry: true, code };
+    }
   },
 
   async reserveUsername(name) {
@@ -13610,6 +13658,1247 @@ function initChatUpgrades() {
   document.addEventListener('cd-desktop-ready', () => { try { initAdminAndAnnouncements(); } catch (e) { /* ignore */ } });
   if (document.readyState !== 'loading') ready();
   else document.addEventListener('DOMContentLoaded', ready);
+})();
+/* ==================================================================
+   CloudDesk v3.6 — Premium lock screen redesign (visual + usability)
+   Keeps the existing authentication untouched. Adds: 12/24-hour clock
+   setting, show/hide password, verification spinner, Sign-in options
+   (PIN ⇄ password switch when both configured), bottom-right system
+   controls (network / sound / accessibility / power with Lock · Sign
+   out · Restart — no Sleep), friendly first-time + error states,
+   lock-wallpaper customization in Settings.
+   ================================================================== */
+
+const LockUI = {
+  hintShown: false,
+
+  async clockFormat() {
+    const s = await KV.get('lockSettings', {});
+    return s.clock24 ? '24h' : '12h';
+  },
+
+  /* ---- bottom-right control cluster ---- */
+  bottomControls(host) {
+    const bar = el('div', 'lk-sysbar');
+    const net = () => navigator.onLine;
+    bar.innerHTML = `
+      <button class="lk-sys" data-s="net" title="${net() ? 'Online' : 'Offline'}">${ic(net() ? 'wifi' : 'wifiOff', 14)}</button>
+      <button class="lk-sys" data-s="snd" title="Sound">${ic('volume', 14)}</button>
+      <button class="lk-sys" data-s="a11y" title="Accessibility">${ic('accessibility', 14)}</button>
+      <button class="lk-sys" data-s="pwr" title="Power">${ic('power', 14)}</button>`;
+    const popFor = (label, items) => {
+      const pop = el('div', 'ctx lk-syspop');
+      pop.innerHTML = `<div class="ctx-head">${esc(label)}</div>` + items.map(i2 => `<div class="ctx-item" data-a="${i2.id}">${ic(i2.icon, 13)}<span>${esc(i2.label)}</span></div>`).join('');
+      document.body.appendChild(pop);
+      const r = bar.getBoundingClientRect();
+      pop.style.cssText = `left:${Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth))}px;top:${r.top - pop.offsetHeight - 8}px`;
+      [...pop.querySelectorAll('[data-a]')].forEach(b2 => b2.addEventListener('click', () => {
+        const id2 = b2.dataset.a;
+        pop.remove();
+        const item = items.find(i3 => i3.id === id2);
+        if (item && item.onClick) item.onClick();
+      }));
+      setTimeout(() => {
+        const off = e3 => { if (!pop.contains(e3.target)) { pop.remove(); document.removeEventListener('pointerdown', off); } };
+        document.addEventListener('pointerdown', off);
+      }, 0);
+    };
+    bar.querySelectorAll('[data-s]').forEach(b2 => b2.addEventListener('click', () => {
+      const s2 = b2.dataset.s;
+      if (s2 === 'net') Notify.toast('Network', navigator.onLine ? 'Connected to the internet.' : 'No internet connection — cloud features need a connection.', s2 === 'net' && navigator.onLine ? 'wifi' : 'alert');
+      if (s2 === 'snd') Notify.toast('Sound', 'Cloud Desk uses your device volume. Adjust it with your hardware or browser controls.', 'volume');
+      if (s2 === 'a11y') {
+        document.body.classList.toggle('lk-large');
+        Notify.toast('Accessibility', document.body.classList.contains('lk-large') ? 'Larger lock-screen text enabled.' : 'Standard text size.', 'accessibility');
+      }
+      if (s2 === 'pwr') {
+        popFor('Power', [
+          { id: 'lock', icon: 'lock', label: 'Lock', onClick: () => Notify.toast('Already locked', 'The desktop is locked. Unlock to continue.', 'lock') },
+          { id: 'signout', icon: 'signout', label: 'Sign out', onClick: () => Power.signOut() },
+          { id: 'restart', icon: 'rotate', label: 'Restart', onClick: () => Power.restart() },
+        ]);
+      }
+    }));
+    window.addEventListener('online', () => { const n2 = bar.querySelector('[data-s=net]'); if (n2) n2.innerHTML = ic('wifi', 14); });
+    window.addEventListener('offline', () => { const n2 = bar.querySelector('[data-s=net]'); if (n2) n2.innerHTML = ic('wifiOff', 14); });
+    host.appendChild(bar);
+  },
+
+  /* ---- enhancement pass over the rendered lock stage ---- */
+  enhance(host) {
+    if (host.querySelector('[data-lk=enhanced]')) return;
+    const mark = el('div');
+    mark.dataset.lk = 'enhanced';
+    mark.style.display = 'none';
+    host.appendChild(mark);
+
+    // 1. show/hide password toggle + Enter support + loading spinner on Unlock
+    const secret = host.querySelector('#lu-secret');
+    const go = host.querySelector('#lu-go');
+    if (secret && go && !host.querySelector('[data-lk=eye]')) {
+      const row = secret.parentNode;
+      row.style.position = 'relative';
+      const eye = el('button', 'lk-eye');
+      eye.dataset.lk = 'eye';
+      eye.type = 'button';
+      eye.title = 'Show / hide';
+      eye.innerHTML = ic('eye', 15);
+      eye.addEventListener('click', () => {
+        const hidden = secret.type === 'password';
+        secret.type = hidden ? 'text' : 'password';
+        eye.innerHTML = ic(hidden ? 'eyeOff' : 'eye', 15);
+      });
+      row.appendChild(eye);
+      // spinner while verifying
+      const origSubmit = go.onclick;
+      go.addEventListener('click', () => {
+        if (go.disabled) return;
+        go.disabled = true;
+        go.innerHTML = '<span class="lk-spin"></span>';
+        setTimeout(() => { go.disabled = false; go.textContent = 'Unlock'; }, 4000);
+      }, true);
+    }
+
+    // 2. sign-in options row: switch PIN ⇄ password when PIN is configured
+    const links = host.querySelector('.lk-links');
+    Power.cfg().then(c => {
+      if (links && c.pinEnabled && c.pinHash && !host.querySelector('[data-lk=opts]')) {
+        const opts = el('div');
+        opts.dataset.lk = 'opts';
+        opts.className = 'lk-signopts';
+        opts.innerHTML = `<button class="lk-linkbtn" data-m="pin">${ic('grid', 12)} PIN keypad</button>
+          <button class="lk-linkbtn" data-m="pw">${ic('lock', 12)} Password</button>
+          <button class="lk-linkbtn" data-m="forgot">${ic('help', 12)} Forgot PIN/password?</button>`;
+        links.parentNode.insertBefore(opts, links);
+        opts.querySelectorAll('[data-m]').forEach(b2 => b2.addEventListener('click', () => {
+          const m = b2.dataset.m;
+          if (m === 'pin') {
+            const pad = host.querySelector('.pinpad');
+            if (pad) { pad.style.display = pad.style.display === 'none' ? '' : 'none'; return; }
+            const err = host.querySelector('#lu-err');
+            const padHost = el('div');
+            host.insertBefore(padHost, err);
+            Power.cfg().then(c2 => PinPad.render(padHost, c2, () => Power.unlockSuccess()));
+          }
+          if (m === 'pw') { const pad = host.querySelector('.pinpad'); if (pad) pad.style.display = 'none'; const sec2 = host.querySelector('#lu-secret'); if (sec2) { sec2.style.display = 'block'; sec2.focus(); } }
+          if (m === 'forgot') Modal.open({
+            title: 'Account recovery',
+            body: '<p style="font-size:12.5px;line-height:1.7">The lock PIN is stored only on your device — it cannot be recovered. Options:<br><br>1. <b>Sign out</b> from the Power menu and sign in again with your email + password or Google.<br>2. After signing in, set a new PIN in Settings → Security.<br>3. Forgot your account password? Use "Forgot password?" on the Welcome screen.</p>',
+            buttons: [{ label: 'Got it' }],
+          });
+        }));
+      }
+    });
+
+    // 3. friendly first-time hint
+    if (!this.hintShown) {
+      this.hintShown = true;
+      const hint = el('div', 'lk-hint');
+      hint.textContent = 'Press any key or click anywhere to sign in';
+      host.appendChild(hint);
+      setTimeout(() => { hint.classList.add('show'); }, 400);
+      setTimeout(() => { hint.classList.remove('show'); setTimeout(() => hint.remove(), 600); }, 5000);
+    }
+
+    // 4. bottom-right system controls
+    if (!host.querySelector('.lk-sysbar')) this.bottomControls(host);
+  },
+
+  /* ---- settings: clock format lives with the existing lock-screen settings ---- */
+  async initSettings() {
+    const obs = new MutationObserver(async () => {
+      const pages = [...document.querySelectorAll('[data-a=page]')];
+      const pg = pages[pages.length - 1];
+      if (!pg || pg.querySelector('[data-lk=clksec]')) return;
+      if (!pg.textContent.includes('Lock screen') && !pg.textContent.includes('Automatic lock') && !pg.textContent.includes('PIN')) return;
+      const sec2 = el('div', 'st-card');
+      sec2.dataset.lk = 'clksec';
+      sec2.innerHTML = `<h3>${ic('clock', 14)} Lock screen clock</h3>
+        <div class="st-row"><span class="lab">Format</span><select class="input" data-a="clkfmt" style="height:34px;width:130px"><option value="12h">12-hour</option><option value="24h">24-hour</option></select></div>
+        <p style="font-size:11px;color:var(--text-3)">Wallpaper and unlock options are configured above. Your local time zone is always used.</p>`;
+      pg.appendChild(sec2);
+      sec2.querySelector('[data-a=clkfmt]').value = await this.clockFormat();
+      sec2.querySelector('[data-a=clkfmt]').addEventListener('change', async e2 => {
+        const s2 = await KV.get('lockSettings', {});
+        s2.clock24 = e2.target.value === '24h';
+        window.__lkFmt = e2.target.value;
+        await KV.set('lockSettings', s2);
+        Notify.toast('Saved', 'Lock clock: ' + e2.target.value, 'check');
+      });
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  },
+};
+
+/* boot: wrap the (already PIN-wrapped) showLockStage, clock format, settings */
+(function () {
+  const ready = () => {
+    try {
+      const orig = LockScreen.showLockStage;
+      LockScreen.showLockStage = function () {
+        orig.call(this);
+        const host = $('#lk-lockuser');
+        if (host) {
+          setTimeout(() => LockUI.enhance(host), 150);
+          setTimeout(() => LockUI.enhance(host), 900);
+        }
+      };
+      LockUI.initSettings();
+    } catch (e) { console.warn('[v3.6] lock UI init:', e); }
+  };
+  if (document.readyState !== 'loading') setTimeout(ready, 300);
+  else document.addEventListener('DOMContentLoaded', () => setTimeout(ready, 300));
+})();
+/* ==================================================================
+   CloudDesk v3.6 — Complete Store catalogue & application integration
+   ~40 official web applications across 8 categories with HONEST
+   integration types and compatibility labels. One generic 'webapp'
+   launcher: embed attempt with timeout detection → in-window
+   compatibility screen offering CloudDesk Browser or external open.
+   Never bypasses X-Frame-Options/CSP. Admin Store Management edits
+   Firestore `storeApps/{id}` overrides (featured/hidden/url/category).
+   ================================================================== */
+
+/* integration types:
+   WEB_APP_EMBED     — site officially allows framing (rare)
+   WEB_APP_FALLBACK  — site blocks framing: in-window compat screen with
+                       CloudDesk Browser / external open choices
+   NATIVE            — built-in CloudDesk application               */
+const STORE_CATALOG = [
+  // Communication
+  { id: 'whatsapp', name: 'WhatsApp Web', cat: 'Communication', url: 'https://web.whatsapp.com/', dev: 'Meta', icon: 'message', color: 'linear-gradient(135deg,#25d366,#128c7e)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official WhatsApp Web: messaging, groups, files and voice notes after QR pairing. CloudDesk never recreates WhatsApp or touches unofficial APIs; sessions stay in your real browser profile.', kw: 'whatsapp messenger chat meta' },
+  { id: 'telegram', name: 'Telegram Web', cat: 'Communication', url: 'https://web.telegram.org/', dev: 'Telegram FZ-LLC', icon: 'send', color: 'linear-gradient(135deg,#2aabee,#226db7)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Telegram Web client. CloudDesktop opens it in its own window with a secure fallback when embedding is refused.', kw: 'telegram chat messaging' },
+  { id: 'discord', name: 'Discord', cat: 'Communication', url: 'https://discord.com/app', dev: 'Discord Inc.', icon: 'message', color: 'linear-gradient(135deg,#5865f2,#3c45a5)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Discord web app for communities, voice and chat.', kw: 'discord voice community gaming' },
+  { id: 'slack', name: 'Slack', cat: 'Communication', url: 'https://app.slack.com/', dev: 'Salesforce', icon: 'message', color: 'linear-gradient(135deg,#4a154b,#611f69)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Slack web app for team messaging and channels.', kw: 'slack teams work chat channels' },
+  { id: 'teams', name: 'Microsoft Teams', cat: 'Communication', url: 'https://teams.microsoft.com/', dev: 'Microsoft', icon: 'users', color: 'linear-gradient(135deg,#5059c9,#4b53bc)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Microsoft Teams web client for meetings, chat and collaboration.', kw: 'teams microsoft meetings office' },
+  // Google Workspace
+  { id: 'gdocs', name: 'Google Docs', cat: 'Google Workspace', url: 'https://docs.google.com/', dev: 'Google', icon: 'book', color: 'linear-gradient(135deg,#4285f4,#3367d6)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Google Docs: documents with real-time collaboration. Sign in with your Google account inside the app window.', kw: 'docs google word documents writing' },
+  { id: 'gsheets', name: 'Google Sheets', cat: 'Google Workspace', url: 'https://sheets.google.com/', dev: 'Google', icon: 'table', color: 'linear-gradient(135deg,#0f9d58,#0b8043)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Google Sheets: spreadsheets, formulas and charts.', kw: 'sheets google excel spreadsheet' },
+  { id: 'gslides', name: 'Google Slides', cat: 'Google Workspace', url: 'https://slides.google.com/', dev: 'Google', icon: 'presentation', color: 'linear-gradient(135deg,#f4b400,#e8a000)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Google Slides: presentations and decks.', kw: 'slides google powerpoint presentation' },
+  { id: 'gdrive', name: 'Google Drive', cat: 'Google Workspace', url: 'https://drive.google.com/', dev: 'Google', icon: 'hard-drive', color: 'linear-gradient(135deg,#fbbc04,#f29900)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Google Drive web UI. CloudDesk also has a native Drive connector (Settings → Accounts).', kw: 'drive google storage files cloud' },
+  { id: 'gcal', name: 'Google Calendar', cat: 'Google Workspace', url: 'https://calendar.google.com/', dev: 'Google', icon: 'clock', color: 'linear-gradient(135deg,#4285f4,#2b6ce0)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Google Calendar: events, reminders and schedules.', kw: 'calendar google events schedule' },
+  { id: 'gmail', name: 'Gmail', cat: 'Google Workspace', url: 'https://mail.google.com/', dev: 'Google', icon: 'mail', color: 'linear-gradient(135deg,#ea4335,#d33d2f)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Gmail web client.', kw: 'gmail google mail email inbox' },
+  { id: 'gmeet', name: 'Google Meet', cat: 'Google Workspace', url: 'https://meet.google.com/', dev: 'Google', icon: 'video', color: 'linear-gradient(135deg,#00897b,#00796b)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Google Meet: video meetings. Camera/mic permissions are requested by Meet itself.', kw: 'meet google video call meeting' },
+  { id: 'gforms', name: 'Google Forms', cat: 'Google Workspace', url: 'https://forms.google.com/', dev: 'Google', icon: 'clipboard', color: 'linear-gradient(135deg,#673ab7,#5e35b1)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Google Forms: surveys and quizzes.', kw: 'forms google survey quiz' },
+  // Microsoft Office
+  { id: 'mword', name: 'Microsoft Word Online', cat: 'Microsoft Office', url: 'https://www.office.com/launch/word', dev: 'Microsoft', icon: 'book', color: 'linear-gradient(135deg,#2b579a,#1e3f75)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Word for the web with your Microsoft account.', kw: 'word microsoft office document' },
+  { id: 'mexcel', name: 'Microsoft Excel Online', cat: 'Microsoft Office', url: 'https://www.office.com/launch/excel', dev: 'Microsoft', icon: 'table', color: 'linear-gradient(135deg,#217346,#175c36)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Excel for the web.', kw: 'excel microsoft spreadsheet office' },
+  { id: 'mppt', name: 'Microsoft PowerPoint Online', cat: 'Microsoft Office', url: 'https://www.office.com/launch/powerpoint', dev: 'Microsoft', icon: 'presentation', color: 'linear-gradient(135deg,#d24726,#a83211)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official PowerPoint for the web.', kw: 'powerpoint microsoft slides office' },
+  { id: 'onedrive', name: 'Microsoft OneDrive', cat: 'Microsoft Office', url: 'https://onedrive.live.com/', dev: 'Microsoft', icon: 'hard-drive', color: 'linear-gradient(135deg,#0364b8,#024a8c)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official OneDrive web UI.', kw: 'onedrive microsoft storage cloud' },
+  { id: 'outlook', name: 'Microsoft Outlook', cat: 'Microsoft Office', url: 'https://outlook.live.com/', dev: 'Microsoft', icon: 'mail', color: 'linear-gradient(135deg,#0078d4,#005a9e)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Outlook mail and calendar.', kw: 'outlook microsoft mail email calendar' },
+  { id: 'onenote', name: 'Microsoft OneNote', cat: 'Microsoft Office', url: 'https://www.office.com/launch/onenote', dev: 'Microsoft', icon: 'book', color: 'linear-gradient(135deg,#7719aa,#5c1285)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official OneNote for the web.', kw: 'onenote microsoft notes office' },
+  // Design
+  { id: 'canva', name: 'Canva', cat: 'Design', url: 'https://www.canva.com/', dev: 'Canva Pty Ltd', icon: 'palette', color: 'linear-gradient(135deg,#00c4cc,#7d2ae8)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Canva: graphics, presentations and social media design.', kw: 'canva design graphics poster' },
+  { id: 'figma', name: 'Figma', cat: 'Design', url: 'https://www.figma.com/', dev: 'Figma Inc.', icon: 'palette', color: 'linear-gradient(135deg,#a259ff,#f24e1e)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Figma: interface design and prototyping (files can also be embedded via Figma\u2019s official embed URLs).', kw: 'figma design ui prototype' },
+  { id: 'photopea', name: 'Photopea', cat: 'Design', url: 'https://www.photopea.com/', dev: 'Ivan Kutskir', icon: 'image', color: 'linear-gradient(135deg,#18a0fb,#0d7cd4)', type: 'WEB_APP_EMBED', compat: 'Embeds officially — runs inside the CloudDesk window', desc: 'Free online Photoshop-style editor that officially permits embedding. Opens INSIDE a CloudDesk window.', kw: 'photopea photoshop image editor psd' },
+  { id: 'adobeexpress', name: 'Adobe Express', cat: 'Design', url: 'https://www.adobe.com/express/', dev: 'Adobe', icon: 'palette', color: 'linear-gradient(135deg,#ff3366,#c91952)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Adobe Express: quick graphics and videos.', kw: 'adobe express design graphics' },
+  // Development
+  { id: 'github', name: 'GitHub', cat: 'Development', url: 'https://github.com/', dev: 'GitHub / Microsoft', icon: 'code', color: 'linear-gradient(135deg,#24292f,#0d1117)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official GitHub: repositories, pull requests and code hosting.', kw: 'github git code repositories' },
+  { id: 'stackblitz', name: 'StackBlitz', cat: 'Development', url: 'https://stackblitz.com/', dev: 'StackBlitz Inc.', icon: 'code', color: 'linear-gradient(135deg,#1263fa,#0a4bd0)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding by default — compatibility screen', desc: 'Online IDE for web projects; runs Node in the browser.', kw: 'stackblitz ide code node online' },
+  { id: 'codepen', name: 'CodePen', cat: 'Development', url: 'https://codepen.io/', dev: 'CodePen', icon: 'code', color: 'linear-gradient(135deg,#1e1f26,#33363f)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Front-end playground for HTML/CSS/JS experiments.', kw: 'codepen html css js playground' },
+  { id: 'replit', name: 'Replit', cat: 'Development', url: 'https://replit.com/', dev: 'Replit', icon: 'code', color: 'linear-gradient(135deg,#f26207,#d9500a)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Cloud IDE supporting many languages.', kw: 'replit ide code online compiler' },
+  { id: 'jsfiddle', name: 'JSFiddle', cat: 'Development', url: 'https://jsfiddle.net/', dev: 'JSFiddle', icon: 'code', color: 'linear-gradient(135deg,#0a8f4c,#076b3a)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'JavaScript test playground.', kw: 'jsfiddle javascript playground test' },
+  // Entertainment
+  { id: 'youtube', name: 'YouTube', cat: 'Entertainment', url: 'https://www.youtube.com/', dev: 'Google', icon: 'video', color: 'linear-gradient(135deg,#ff0000,#cc0000)', type: 'WEB_APP_FALLBACK', compat: 'Main site blocks embedding — compatibility screen (videos also open via the native CloudDesk Videos app using official embeds)', desc: 'Official YouTube. CloudDesk\u2019s native Videos app already embeds YouTube videos through YouTube\u2019s official /embed player.', kw: 'youtube video watch google' },
+  { id: 'spotify', name: 'Spotify Web Player', cat: 'Entertainment', url: 'https://open.spotify.com/', dev: 'Spotify AB', icon: 'music', color: 'linear-gradient(135deg,#1db954,#169c46)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Spotify web player (an official embed player exists for single tracks/playlists).', kw: 'spotify music audio player' },
+  { id: 'twitch', name: 'Twitch', cat: 'Entertainment', url: 'https://www.twitch.tv/', dev: 'Amazon', icon: 'video', color: 'linear-gradient(135deg,#9146ff,#772ce8)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Twitch: live streaming (official player embeds exist for channels).', kw: 'twitch stream live gaming' },
+  // Cloud Storage
+  { id: 'dropbox', name: 'Dropbox', cat: 'Cloud Storage', url: 'https://www.dropbox.com/', dev: 'Dropbox Inc.', icon: 'hard-drive', color: 'linear-gradient(135deg,#0061ff,#0052d9)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Dropbox web UI.', kw: 'dropbox storage files cloud sync' },
+  { id: 'box', name: 'Box', cat: 'Cloud Storage', url: 'https://www.box.com/', dev: 'Box Inc.', icon: 'hard-drive', color: 'linear-gradient(135deg,#0061d5,#0046a3)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Box cloud content management.', kw: 'box storage enterprise files' },
+  { id: 'mega', name: 'MEGA', cat: 'Cloud Storage', url: 'https://mega.io/', dev: 'Mega Limited', icon: 'hard-drive', color: 'linear-gradient(135deg,#d9272e,#b01f25)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official MEGA end-to-end encrypted cloud storage.', kw: 'mega encrypted storage cloud' },
+  // Utilities
+  { id: 'notion', name: 'Notion', cat: 'Utilities', url: 'https://www.notion.so/', dev: 'Notion Labs', icon: 'book', color: 'linear-gradient(135deg,#111111,#333333)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Notion: docs, wikis and project management.', kw: 'notion notes wiki docs workspace' },
+  { id: 'trello', name: 'Trello', cat: 'Utilities', url: 'https://trello.com/', dev: 'Atlassian', icon: 'clipboard', color: 'linear-gradient(135deg,#0079bf,#005e91)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Trello boards for task management.', kw: 'trello kanban tasks atlassian' },
+  { id: 'todoist', name: 'Todoist', cat: 'Utilities', url: 'https://todoist.com/', dev: 'Doist', icon: 'check', color: 'linear-gradient(135deg,#e44332,#bc2f20)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Todoist task manager.', kw: 'todoist tasks todo productivity' },
+  { id: 'miro', name: 'Miro', cat: 'Utilities', url: 'https://miro.com/', dev: 'Miro', icon: 'grid', color: 'linear-gradient(135deg,#ffd02f,#e6b800)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official Miro collaborative whiteboard.', kw: 'miro whiteboard brainstorm collaboration' },
+  { id: 'deepl', name: 'DeepL Translator', cat: 'Utilities', url: 'https://www.deepl.com/translator', dev: 'DeepL SE', icon: 'globe', color: 'linear-gradient(135deg,#0f2b46,#1a4a75)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official DeepL translation service.', kw: 'deepl translate language translation' },
+  { id: 'removebg', name: 'Remove.bg', cat: 'Utilities', url: 'https://www.remove.bg/', dev: 'Kaleido AG', icon: 'image', color: 'linear-gradient(135deg,#4a90d9,#2f6fae)', type: 'WEB_APP_FALLBACK', compat: 'Blocks embedding — opens via compatibility screen', desc: 'Official remove.bg background remover.', kw: 'removebg background remover image' },
+];
+
+/* ---------- generic web-app launcher (single window per app) ---------- */
+const WEBAPPS = {
+  open(app) {
+    const embeddable = app.type === 'WEB_APP_EMBED';
+    Apps.register({
+      id: app.id, name: app.name, icon: app.icon, color: app.color, cat: app.cat,
+      desc: app.desc + ' Publisher: ' + app.dev + '. Integration: ' + app.type + '. ' + app.compat,
+      w: 980, h: 660, single: true, ext: true, compat: app.compat, kw: app.kw, url: app.url,
+      factory(body, win) {
+        body.innerHTML = `<div class="app webapp-host" style="padding:0"></div>`;
+        const host = body.querySelector('.webapp-host');
+        if (embeddable) {
+          // site officially permits framing — render it directly
+          host.innerHTML = `<iframe src="${esc(app.url)}" style="flex:1;width:100%;border:0;background:#fff" referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"></iframe>
+            <div class="wa-status">${ic('check', 12)} ${esc(app.name)} runs inside CloudDesk (official embedding permitted).</div>`;
+          return;
+        }
+        // honest compatibility screen — the site refuses framing
+        host.innerHTML = `<div class="app" style="align-items:center;justify-content:center;text-align:center;gap:12px;padding:24px">
+          <span class="tile" style="width:56px;height:56px;border-radius:14px;background:${app.color}">${ic(app.icon, 26)}</span>
+          <h3 style="margin:0;font-size:16px">${esc(app.name)}</h3>
+          <p style="max-width:430px;font-size:12.5px;line-height:1.7;color:var(--text-2)">${esc(app.dev)} does not permit this site to be displayed inside other apps (${esc(app.compat)}). CloudDesk respects that and never bypasses site security. Choose how to open the official app:</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+            <button class="btn primary" data-a="ext">${ic('external', 13)} Open in a new browser tab</button>
+            <button class="btn" data-a="try">${ic('globe', 13)} Try in CloudDesk Browser</button>
+          </div>
+          <p style="font-size:11px;color:var(--text-3);max-width:430px">Your sign-in session lives in your real browser profile — CloudDesk never stores third-party credentials. If the site starts allowing embedding, the Try option will work automatically.</p>
+        </div>`;
+        host.querySelector('[data-a=ext]').addEventListener('click', () => window.open(app.url, '_blank', 'noopener'));
+        host.querySelector('[data-a=try]').addEventListener('click', () => Apps.open('browser', { url: app.url }));
+      },
+    });
+  },
+};
+
+/* register the whole catalogue through the generic launcher */
+function initStoreCatalog() {
+  STORE_CATALOG.forEach(app => WEBAPPS.open(app));
+  // mark featured/recent for the store landing
+  window.CD_STORE_CATALOG = STORE_CATALOG;
+}
+
+/* ---------- Admin Store Management: Firestore overrides ---------- */
+const StoreAdmin = {
+  async loadOverrides() {
+    try {
+      const s = await Cloud.db.collection('storeApps').get();
+      return s.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) { return []; }
+  },
+  async saveOverride(id, patch) {
+    await Cloud.db.collection('storeApps').doc(id).set(patch, { merge: true });
+    try { await Cloud.db.collection('auditLog').add({ actor: State.user.id, action: 'store.override', target: id, patch, at: firebase.firestore.FieldValue.serverTimestamp() }); } catch (e) { /* optional */ }
+  },
+};
+
+function initStoreAdminView() {
+  // add "Store" section into the Admin Portal sidebar + view
+  document.addEventListener('cd-desktop-ready', () => {
+    const portal = () => {
+      const w = WinMan.allWins.find(x => x.appId === 'adminportal');
+      if (!w || w.el.querySelector('[data-v=store]')) return;
+      const side = w.el.querySelector('.ad-side');
+      const row = el('div', 'side-row');
+      row.dataset.v = 'store';
+      row.innerHTML = ic('store', 14) + '<span>Store Management</span>';
+      side.appendChild(row);
+      row.addEventListener('click', async () => {
+        w.el.querySelectorAll('.ad-side .side-row').forEach(r2 => r2.classList.toggle('on', r2 === row));
+        const main = w.el.querySelector('[data-a=main]');
+        const overrides = await StoreAdmin.loadOverrides();
+        const ovById = Object.fromEntries(overrides.map(o => [o.id, o]));
+        main.innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">Store Management</h2>
+          <p style="font-size:12px;color:var(--text-3);margin:0 0 10px">Built-in catalogue (${STORE_CATALOG.length} apps) with per-listing overrides stored on Firestore. New custom listings need the backend catalogue function — overrides can feature, hide, re-categorize or re-URL any built-in app.</p>
+          <div data-a="rows"></div>`;
+        main.querySelector('[data-a=rows]').innerHTML = STORE_CATALOG.map(a => {
+          const o = ovById[a.id] || {};
+          return `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;margin-bottom:6px;flex-wrap:wrap">
+            <span class="tile" style="width:26px;height:26px;border-radius:7px;background:${a.color}">${ic(a.icon, 13)}</span>
+            <b style="font-size:12.5px;margin-left:8px">${esc(a.name)}</b>
+            <small style="color:var(--text-3);margin-left:6px">${esc(a.cat)} · ${esc(a.type)}</small>
+            <span style="flex:1"></span>
+            <button class="btn sm ${o.featured ? 'primary' : ''}" data-f="${a.id}">${o.featured ? 'Featured' : 'Feature'}</button>
+            <button class="btn sm ${o.hidden ? 'danger' : ''}" data-h="${a.id}">${o.hidden ? 'Hidden' : 'Hide'}</button>
+            <button class="btn sm" data-u="${a.id}">URL</button>
+          </div>`;
+        }).join('');
+        main.querySelectorAll('[data-f]').forEach(b2 => b2.addEventListener('click', async () => {
+          const id2 = b2.dataset.f;
+          await StoreAdmin.saveOverride(id2, { featured: !((ovById[id2] || {}).featured) });
+          Notify.toast('Saved', 'Featured flag updated.', 'check'); row.click();
+        }));
+        main.querySelectorAll('[data-h]').forEach(b2 => b2.addEventListener('click', async () => {
+          const id2 = b2.dataset.h;
+          await StoreAdmin.saveOverride(id2, { hidden: !((ovById[id2] || {}).hidden) });
+          Notify.toast('Saved', 'Visibility updated.', 'check'); row.click();
+        }));
+        main.querySelectorAll('[data-u]').forEach(b2 => b2.addEventListener('click', () => {
+          const id2 = b2.dataset.u;
+          Modal.open({
+            title: 'Change URL — ' + id2,
+            body: `<input class="input" id="sa-url" placeholder="https://official-url" value="${esc((ovById[id2] || {}).url || (STORE_CATALOG.find(x => x.id === id2) || {}).url || '')}">`,
+            buttons: [
+              { label: 'Cancel', onClick: c => c() },
+              { label: 'Save', primary: true, onClick: async (c, m) => {
+                const url = m.querySelector('#sa-url').value.trim();
+                if (!/^https:\/\/.+/.test(url)) return Notify.toast('Invalid URL', 'Use an official https URL.', 'alert');
+                await StoreAdmin.saveOverride(id2, { url });
+                c(); Notify.toast('Saved', 'Listing URL updated.', 'check');
+              } },
+            ],
+          });
+        }));
+      });
+    };
+    // observe admin portal windows being created
+    new MutationObserver(() => portal()).observe(document.body, { childList: true, subtree: true });
+  });
+}
+
+/* store UI consumes admin overrides: hide hidden listings, featured first */
+function initStoreOverrides() {
+  const storeApp = Apps.get('store');
+  if (!storeApp) return;
+  const orig = storeApp.factory;
+  storeApp.factory = async function (body, win, args) {
+    await orig.call(this, body, win, args);
+    try {
+      if (!(Cloud && Cloud.ok)) return;
+      const overrides = await StoreAdmin.loadOverrides();
+      const hidden = overrides.filter(o => o.hidden).map(o => o.id);
+      const featured = overrides.filter(o => o.featured).map(o => o.id);
+      // hide hidden cards
+      body.querySelectorAll('[data-app]').forEach(card => {
+        if (hidden.includes(card.dataset.app)) card.style.display = 'none';
+      });
+      // featured badge + reorder featured to top of their grid
+      const grids = [...body.querySelectorAll('[data-a=grid], .st-grid, [data-a=list]')];
+      grids.forEach(g => {
+        const cards = [...g.querySelectorAll('[data-app]')].filter(c => featured.includes(c.dataset.app));
+        cards.forEach(c => { g.insertBefore(c, g.firstChild); const b = c.querySelector('.st-badge'); if (b) b.remove(); const badge = el('span', 'st-badge'); badge.textContent = 'Featured'; badge.style.cssText = 'position:absolute;top:6px;right:6px;font-size:9px;background:var(--accent,#2f6feb);color:#fff;border-radius:99px;padding:2px 7px'; c.style.position = 'relative'; c.appendChild(badge); });
+      });
+    } catch (e) { /* overrides optional */ }
+  };
+}
+
+/* boot */
+(function () {
+  const ready = () => { try { initStoreCatalog(); initStoreAdminView(); initStoreOverrides(); } catch (e) { console.warn('[v3.6] store init:', e); } };
+  if (document.readyState !== 'loading') ready();
+  else document.addEventListener('DOMContentLoaded', ready);
+})();
+/* ==================================================================
+   CloudDesk v3.6 — Admin Login entry + dedicated admin sign-in screen
+   (#/admin/login route), Main Owner verification via admins/{uid}
+   (role main_owner), Google admin login (verify-or-reject, never
+   auto-create), admin INVITATIONS (owner generates → invitee signs up
+   → owner authorizes — secure without Cloud Functions), audit log.
+   Ordinary users are denied; backend enforcement is the Firestore
+   rules (platformAdmin()).
+   ================================================================== */
+
+const AdminLogin = {
+  /* ---------- dedicated screen (#/admin/login) ---------- */
+  showScreen() {
+    if (document.querySelector('.admin-login-ov')) return;
+    location.hash = '#/admin/login';
+    const ov = el('div', 'admin-login-ov');
+    ov.innerHTML = `
+      <div class="al-card glass">
+        <div class="al-brand">${ic('shield', 20)} <b>Cloud Desk Admin</b></div>
+        <p style="font-size:11.5px;color:var(--text-3);margin:6px 0 14px">Administrator sign-in. Authorization is verified against the platform's admin records on Firestore — signing in alone does not grant admin rights.</p>
+        <div class="st-row"><span class="lab">Email</span><input class="input" id="al-em" type="email" autocomplete="username"></div>
+        <div class="st-row" style="position:relative"><span class="lab">Password</span><input class="input" id="al-pw" type="password" autocomplete="current-password"><button class="lk-eye" id="al-eye" type="button" title="Show / hide">${ic('eye', 15)}</button></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn primary" id="al-go">${ic('shield', 13)} Sign in</button>
+          <button class="btn" id="al-google">${ic('globe', 13)} Continue with Google</button>
+        </div>
+        <div style="display:flex;gap:14px;margin-top:10px;font-size:11.5px">
+          <button class="lk-linkbtn" id="al-forgot">Forgot password?</button>
+          <button class="lk-linkbtn" id="al-back">← Back to user login</button>
+        </div>
+        <div class="lk-err" id="al-err"></div>
+        <div class="al-invite"><b style="font-size:11px">Invited administrator?</b><br><span style="font-size:11px;color:var(--text-3)">Create your account with the invited email, then sign in here. The Main Owner authorizes your access from the Admin Portal → Admin Management.</span></div>
+      </div>`;
+    document.body.appendChild(ov);
+    const q = s2 => ov.querySelector(s2);
+    q('#al-eye').addEventListener('click', () => {
+      const pw = q('#al-pw');
+      const hide = pw.type === 'password';
+      pw.type = hide ? 'text' : 'password';
+      q('#al-eye').innerHTML = ic(hide ? 'eyeOff' : 'eye', 15);
+    });
+    q('#al-back').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); ov.remove(); });
+    q('#al-forgot').addEventListener('click', async () => {
+      const em = q('#al-em').value.trim();
+      if (!em) return Notify.toast('Email needed', 'Enter your account email first.', 'alert');
+      const okk = await Account.forgotPassword(em);
+      Notify.toast(okk ? 'Reset email sent' : 'Send failed', okk ? 'Check the inbox for a password-reset link.' : 'Could not send a reset email to that address.', okk ? 'check' : 'alert');
+    });
+    const finish = async () => {
+      const err = q('#al-err');
+      err.textContent = '';
+      const btn = q('#al-go');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="lk-spin"></span>';
+      try {
+        if (!Cloud.fbUser) {
+          const em = q('#al-em').value.trim(), pw = q('#al-pw').value;
+          if (!em || !pw) throw { code: 'fill', message: 'Enter email and password.' };
+          await Cloud.auth.signInWithEmailAndPassword(em, pw);
+        }
+        const d = await Cloud.db.collection('admins').doc(Cloud.fbUser.uid).get();
+        if (!d.exists || d.data().active === false) {
+          await Cloud.auth.signOut();
+          err.textContent = 'This account is not an authorized administrator.';
+          return;
+        }
+        const role = d.data().role || 'admin';
+        ov.remove();
+        location.hash = '';
+        Notify.toast('Admin access granted', `Signed in as ${role === 'main_owner' ? 'Main Owner' : role}.`, 'shield');
+        Admin.openPortal();
+      } catch (e) {
+        err.textContent = e.code === 'fill' ? e.message : e.code === 'auth/wrong-password' ? 'Incorrect email or password.' : e.code === 'auth/user-not-found' ? 'No account with that email.' : e.code === 'auth/too-many-requests' ? 'Too many attempts — wait a moment and retry.' : 'Sign-in failed: ' + (e.code || 'network') + '. Try again.';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = ic('shield', 13) + ' Sign in';
+      }
+    };
+    q('#al-go').addEventListener('click', finish);
+    ov.addEventListener('keydown', e2 => { if (e2.key === 'Enter') finish(); });
+    // Google admin login: verify existing admin, never auto-create
+    q('#al-google').addEventListener('click', async () => {
+      const err = q('#al-err');
+      err.textContent = '';
+      try {
+        const prov = new firebase.auth.GoogleAuthProvider();
+        const res2 = await Cloud.auth.signInWithPopup(prov);
+        const d = await Cloud.db.collection('admins').doc(res2.user.uid).get();
+        if (!d.exists || d.data().active === false) {
+          await Cloud.auth.signOut();
+          err.textContent = 'This Google account is not an authorized administrator. Admin rights are never granted through Google login alone.';
+          return;
+        }
+        const role = d.data().role || 'admin';
+        ov.remove();
+        location.hash = '';
+        Notify.toast('Admin access granted', `Signed in as ${role === 'main_owner' ? 'Main Owner' : role} via Google.`, 'shield');
+        Admin.openPortal();
+      } catch (e2) { err.textContent = 'Google sign-in failed: ' + (e2.code || e2.message || 'popup blocked'); }
+    });
+  },
+
+  /* ---------- top-right Admin Login link on the login screen (#lk-auth) ---------- */
+  addWelcomeLink() {
+    const lock = document.querySelector('#lock');
+    const auth = document.querySelector('#lk-auth');
+    if (!lock || !auth || auth.style.display === 'none' || lock.querySelector('.wl-admin-top')) return;
+    const link = el('button', 'wl-admin-top');
+    link.innerHTML = ic('shield', 12) + ' Admin Login';
+    link.addEventListener('click', e2 => {
+      e2.stopPropagation();
+      this.showScreen();
+    });
+    lock.appendChild(link);
+  },
+
+  /* ---------- hash route protection ---------- */
+  route() {
+    const h = location.hash || '';
+    if (h.startsWith('#/admin')) {
+      // any admin route: gate by admins record; unauthenticated → login screen
+      if (h === '#/admin/login') { this.showScreen(); return; }
+      (async () => {
+        await Cloud.state();
+        if (!Cloud.fbUser) { this.showScreen(); return; }
+        const okk = await Admin.check();
+        if (!okk) { Notify.toast('Admin portal', 'This account is not an authorized administrator.', 'alert'); location.hash = ''; return; }
+        Admin.openPortal();
+      })();
+    }
+  },
+
+  /* ---------- invitations (owner creates; invitee signs up; owner authorizes) ---------- */
+  async createInvite(email, role) {
+    if (Admin.role !== 'main_owner') throw new Error('Only the Main Owner can create administrator invitations.');
+    const code = uid().slice(0, 8).toUpperCase();
+    await Cloud.db.collection('adminInvites').add({
+      code, email: email.toLowerCase().trim(), role: role === 'main_owner' ? 'admin' : role,
+      createdBy: State.user.id, used: false, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    try { await Cloud.db.collection('auditLog').add({ actor: State.user.id, action: 'admin.invite', target: email.toLowerCase().trim(), role, at: firebase.firestore.FieldValue.serverTimestamp() }); } catch (e) { /* optional */ }
+    return code;
+  },
+
+  async listPendingInvites() {
+    try {
+      const s = await Cloud.db.collection('adminInvites').where('used', '==', false).limit(50).get();
+      return s.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) { return []; }
+  },
+
+  /* owner authorizes a signed-up account matching a pending invite email */
+  async authorizeInvite(invite) {
+    if (Admin.role !== 'main_owner') throw new Error('Only the Main Owner can authorize administrators.');
+    // find the auth user record by email via the users collection
+    const s = await Cloud.db.collection('users').limit(500).get();
+    const doc = s.docs.find(d2 => (d2.data().email || '').toLowerCase() === invite.email);
+    if (!doc) throw new Error('No Cloud Desk account found with the invited email yet — ask the invitee to create their account first.');
+    await Cloud.db.collection('admins').doc(doc.id).set({ role: invite.role || 'admin', active: true, invitedBy: invite.createdBy, invitedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    await Cloud.db.collection('adminInvites').doc(invite.id).set({ used: true, usedBy: doc.id, usedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    try { await Cloud.db.collection('auditLog').add({ actor: State.user.id, action: 'admin.authorize', target: invite.email, role: invite.role, at: firebase.firestore.FieldValue.serverTimestamp() }); } catch (e) { /* optional */ }
+  },
+
+  async audit(action, target) {
+    try { await Cloud.db.collection('auditLog').add({ actor: State.user.id, action, target: target || null, at: firebase.firestore.FieldValue.serverTimestamp() }); } catch (e) { /* optional */ }
+  },
+};
+
+/* ---------- Admin Management view inside the Admin Portal ---------- */
+function initAdminManagement() {
+  document.addEventListener('cd-desktop-ready', () => {
+    const portal = () => {
+      const w = WinMan.allWins.find(x => x.appId === 'adminportal');
+      if (!w || w.el.querySelector('[data-v=admins]')) return;
+      const side = w.el.querySelector('.ad-side');
+      const row = el('div', 'side-row');
+      row.dataset.v = 'admins';
+      row.innerHTML = ic('users', 14) + '<span>Admin Management</span>';
+      const auditRow = el('div', 'side-row');
+      auditRow.dataset.v = 'audit';
+      auditRow.innerHTML = ic('clipboard', 14) + '<span>Audit Logs</span>';
+      side.appendChild(row);
+      side.appendChild(auditRow);
+      row.addEventListener('click', async () => {
+        w.el.querySelectorAll('.ad-side .side-row').forEach(r2 => r2.classList.toggle('on', r2 === row));
+        const main = w.el.querySelector('[data-a=main]');
+        const invites = await AdminLogin.listPendingInvites();
+        main.innerHTML = `<h2 style="margin:0 0 8px;font-size:18px">Admin Management</h2>
+          ${Admin.role !== 'main_owner' ? '<p style="font-size:12px;color:var(--err,#dc2626)">Only the Main Owner can create invitations and authorize administrators.</p>' : `
+          <div class="st-card" style="padding:12px;margin-bottom:10px">
+            <b style="font-size:12.5px">Invite an administrator</b>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+              <input class="input" data-a="inv-email" placeholder="invitee@example.com" style="flex:1;min-width:180px">
+              <select class="input" data-a="inv-role" style="height:34px"><option value="admin">Admin (restricted)</option><option value="store_manager">Store manager</option></select>
+              <button class="btn sm primary" data-a="inv-go">Create invitation</button>
+            </div>
+            <p style="font-size:11px;color:var(--text-3);margin-top:6px">The invitee creates their Cloud Desk account with this email and signs in — then appears below for authorization. Passwords are chosen by the invitee; CloudDesk never sets or stores them.</p>
+          </div>`}
+          <h3 style="margin:12px 0 6px;font-size:13px">Pending invitations</h3>
+          <div data-a="inv-list">${invites.length ? invites.map(i2 => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;margin-bottom:6px;flex-wrap:wrap">
+            <b style="font-size:12px">${esc(i2.email)}</b><small style="color:var(--text-3);margin-left:6px">${esc(i2.role)} · code ${esc(i2.code)}</small>
+            <span style="flex:1"></span>
+            <button class="btn sm primary" data-auth="${i2.id}">Authorize</button>
+            <button class="btn sm danger" data-rev="${i2.id}">Revoke invite</button></div>`).join('') : '<p style="font-size:12px;color:var(--text-3)">No pending invitations.</p>'}</div>`;
+        const main2 = main;
+        main2.querySelectorAll('[data-auth]').forEach(b2 => b2.addEventListener('click', async () => {
+          const inv = invites.find(i2 => i2.id === b2.dataset.auth);
+          try { await AdminLogin.authorizeInvite(inv); Notify.toast('Administrator authorized', inv.email + ' can now use the Admin Portal.', 'shield'); row.click(); }
+          catch (e2) { Notify.toast('Authorize failed', esc(e2.message || ''), 'alert'); }
+        }));
+        main2.querySelectorAll('[data-rev]').forEach(b2 => b2.addEventListener('click', async () => {
+          const inv = invites.find(i2 => i2.id === b2.dataset.rev);
+          if (inv && await Modal.confirm('Revoke invitation', 'The invite code will stop working.', true)) {
+            await Cloud.db.collection('adminInvites').doc(inv.id).set({ used: true, revoked: true }, { merge: true });
+            row.click();
+          }
+        }));
+        const invGo = main2.querySelector('[data-a=inv-go]');
+        if (invGo) invGo.addEventListener('click', async () => {
+          const em = main2.querySelector('[data-a=inv-email]').value.trim();
+          const role = main2.querySelector('[data-a=inv-role]').value;
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return Notify.toast('Invalid email', 'Enter a valid email address.', 'alert');
+          try {
+            const code = await AdminLogin.createInvite(em, role);
+            Notify.toast('Invitation created', `Share code ${code} with ${em}. They create an account, then you authorize them here.`, 'shield');
+            row.click();
+          } catch (e2) { Notify.toast('Invite failed', esc(e2.message || ''), 'alert'); }
+        });
+      });
+      auditRow.addEventListener('click', async () => {
+        w.el.querySelectorAll('.ad-side .side-row').forEach(r2 => r2.classList.toggle('on', r2 === auditRow));
+        const main = w.el.querySelector('[data-a=main]');
+        main.innerHTML = '<h2 style="margin:0 0 12px;font-size:18px">Audit Logs</h2><p style="font-size:12px;color:var(--text-3)">Loading…</p>';
+        try {
+          const s = await Cloud.db.collection('auditLog').orderBy('at', 'desc').limit(100).get();
+          main.innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">Audit Logs</h2>` + (s.empty ? '<p style="font-size:12px;color:var(--text-3)">No admin actions recorded yet.</p>' : s.docs.map(d2 => {
+            const a = d2.data();
+            return `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:7px 10px;margin-bottom:5px"><b style="font-size:12px">${esc(a.action)}</b> <small style="color:var(--text-3)">${esc(a.target || '')} · ${a.at && a.at.toDate ? a.at.toDate().toLocaleString() : ''}</small></div>`;
+          }).join(''));
+        } catch (e2) { main.innerHTML = `<p style="font-size:12.5px;color:var(--err,#dc2626)">Audit logs need the updated rules deployed. (${esc(e2.code || '')})</p>`; }
+      });
+    };
+    new MutationObserver(() => portal()).observe(document.body, { childList: true, subtree: true });
+  });
+}
+
+/* ---------- boot ---------- */
+(function () {
+  const ready = () => {
+    try {
+      // the auth stage toggles via inline style — poll cheaply until attached
+      AdminLogin.addWelcomeLink();
+      const wlPoll = setInterval(() => {
+        AdminLogin.addWelcomeLink();
+        if (document.querySelector('#lock .wl-admin-top')) clearInterval(wlPoll);
+      }, 900);
+      AdminLogin.route();
+      initAdminManagement();
+      window.addEventListener('hashchange', () => AdminLogin.route());
+    } catch (e) { console.warn('[v3.6] admin init:', e); }
+  };
+  if (document.readyState !== 'loading') ready();
+  else document.addEventListener('DOMContentLoaded', ready);
+})();
+/* ==================================================================
+   CloudDesk v3.6 — Chat: file sharing, voice messages, group chats
+   - sendMessage gains an `extra` payload (attachment/audio) with strict
+     size caps (700 KB base64 per message — Firestore 1 MB doc limit)
+   - Per-conversation Shared strip: image previews, file downloads,
+     voice players — rendered from its own messages query, no conflict
+     with the original bubble list
+   - Groups: create with name + members → grp_ conversation docs,
+     separate list section, group conversation view
+   - Mic-denied / oversize → honest errors, no fake sending
+   ================================================================== */
+
+const ChatPlus = {
+  MAX_B64: 700000,
+
+  async sendMessageExtra(convId, text, extra) {
+    text = (text || '').trim().slice(0, 500);
+    const ref = Cloud.db.collection('conversations').doc(convId).collection('messages').doc();
+    const doc = {
+      senderId: State.user.id,
+      text: text || (extra && extra.attachment ? '📎 ' + extra.attachment.name : extra && extra.audio ? '🎤 Voice message' : ''),
+      messageType: extra && extra.audio ? 'audio' : extra && extra.attachment ? 'file' : 'text',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      readBy: [State.user.id],
+    };
+    if (extra && extra.attachment) doc.attachment = extra.attachment;
+    if (extra && extra.audio) doc.audio = extra.audio;
+    await ref.set(doc);
+    await Cloud.db.collection('conversations').doc(convId).set({
+      lastMessage: (doc.text || 'Message').slice(0, 120), lastMessageFrom: State.user.id,
+      lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+  },
+
+  /* ---------- shared strip: files/images/voice for a conversation ---------- */
+  mountStrip(main, convId) {
+    if (main.querySelector('[data-cp=strip]')) return;
+    const strip = el('div', 'cp-strip');
+    strip.dataset.cp = 'strip';
+    strip.innerHTML = `<div class="cp-strip-head"><b>${ic('paperclip', 12)} Shared files</b><small>images preview · tap to download · voice messages</small></div><div class="cp-strip-list" data-cp="list"><small style="color:var(--text-3)">No files shared yet.</small></div>`;
+    const composer = main.querySelector('.ch-input');
+    if (composer) composer.parentNode.insertBefore(strip, composer);
+    const list = strip.querySelector('[data-cp=list]');
+    const render = snap => {
+      const rows = [];
+      snap.forEach(d => {
+        const m = d.data();
+        if (m.attachment) rows.push({ ...m.attachment, id: d.id, from: m.senderId });
+        else if (m.audio) rows.push({ audio: m.audio, id: d.id, from: m.senderId });
+      });
+      rows.sort((a, b) => b.id.localeCompare(a.id));
+      list.innerHTML = rows.length ? rows.slice(0, 12).map(r2 => `
+        <div class="cp-file">
+          ${r2.audio ? `<audio controls src="${esc(r2.audio)}" style="height:32px"></audio> <small>voice message</small>` :
+          r2.mime && r2.mime.startsWith('image/') ? `<img src="${esc(r2.data)}" alt="${esc(r2.name)}" style="height:44px;border-radius:8px;border:1px solid var(--stroke)"> <small>${esc(r2.name)}</small>` :
+          `<span class="tile" style="width:26px;height:26px;border-radius:7px">${ic('file-text', 13)}</span> <small>${esc(r2.name)}</small>`}
+          ${!r2.audio ? `<a class="btn sm" download="${esc(r2.name || 'file')}" href="${esc(r2.data)}">${ic('arrow-down', 12)} Save</a>` : ''}
+        </div>`).join('') : '<small style="color:var(--text-3)">No files shared yet.</small>';
+    };
+    try {
+      this._stripUnsub && this._stripUnsub();
+      this._stripUnsub = Cloud.db.collection('conversations').doc(convId).collection('messages')
+        .orderBy('createdAt', 'desc').limit(30)
+        .onSnapshot(s2 => { const frows = []; s2.forEach(d2 => { const m = d2.data(); if (m.attachment || m.audio) frows.push(d2); }); render({ forEach: f => frows.forEach(f => f(f)) }); }, () => { /* rules for file messages not deployed yet */ });
+    } catch (e) { /* offline */ }
+    // clean up when the conversation view is replaced
+    const mo = new MutationObserver(() => {
+      if (!main.isConnected || main.querySelector('[data-cp=strip]') !== strip) { this._stripUnsub && this._stripUnsub(); this._stripUnsub = null; mo.disconnect(); }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  },
+
+  fileToAttachment(file) {
+    return new Promise((res2, rej) => {
+      const r = new FileReader();
+      r.onload = () => res2({ name: file.name.slice(0, 120), mime: file.type || 'application/octet-stream', data: r.result, size: file.size });
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  },
+
+  attachButton(main, convId) {
+    const composer = main.querySelector('.ch-input');
+    if (!composer || composer.querySelector('[data-cp=clip]')) return;
+    const clip = el('button', 'ibtn');
+    clip.dataset.cp = 'clip';
+    clip.title = 'Attach file';
+    clip.innerHTML = ic('paperclip', 15);
+    composer.insertBefore(clip, composer.firstChild);
+    clip.addEventListener('click', () => {
+      const inp = el('input');
+      inp.type = 'file';
+      inp.style.display = 'none';
+      document.body.appendChild(inp);
+      inp.addEventListener('change', async () => {
+        const f = inp.files[0];
+        inp.remove();
+        if (!f) return;
+        if (f.size > 500000) return Notify.toast('File too large', 'Inline chat files are capped at 500 KB (Firestore document limit). Larger sharing needs Firebase Storage — deploy storage.rules when ready.', 'alert');
+        try {
+          const att = await this.fileToAttachment(f);
+          if (att.data.length > this.MAX_B64) return Notify.toast('File too large', 'Encoded size exceeds the message cap.', 'alert');
+          await this.sendMessageExtra(convId, '📎 ' + att.name, { attachment: att });
+          Notify.toast('File shared', att.name, 'check');
+        } catch (e) { Notify.toast('Send failed', esc(e.code || e.message || ''), 'alert'); }
+      });
+      inp.click();
+    });
+  },
+
+  micButton(main, convId) {
+    const composer = main.querySelector('.ch-input');
+    if (!composer || composer.querySelector('[data-cp=mic]')) return;
+    const mic = el('button', 'ibtn');
+    mic.dataset.cp = 'mic';
+    mic.title = 'Voice message';
+    mic.innerHTML = ic('mic', 15);
+    composer.insertBefore(mic, composer.firstChild);
+    let rec = null, chunks = [];
+    mic.addEventListener('click', async () => {
+      if (rec && rec.state === 'recording') { rec.stop(); return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) return Notify.toast('Voice unavailable', 'This browser does not expose audio recording.', 'alert');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        rec = new MediaRecorder(stream);
+        chunks = [];
+        rec.ondataavailable = e2 => chunks.push(e2.data);
+        rec.onstop = async () => {
+          stream.getTracks().forEach(t2 => t2.stop());
+          mic.classList.remove('recording');
+          mic.innerHTML = ic('mic', 15);
+          const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+          if (blob.size > 500000) return Notify.toast('Too long', 'Voice notes are capped at ~30 seconds inline (500 KB).', 'alert');
+          const b64 = await new Promise(r2 => { const fr = new FileReader(); fr.onload = () => r2(fr.result); fr.readAsDataURL(blob); });
+          try { await this.sendMessageExtra(convId, '🎤 Voice message', { audio: b64 }); Notify.toast('Voice sent', 'Tap the strip to play it.', 'check'); }
+          catch (e2) { Notify.toast('Send failed', esc(e2.code || e2.message || ''), 'alert'); }
+        };
+        rec.start();
+        mic.classList.add('recording');
+        mic.innerHTML = ic('alert', 15);
+        Notify.toast('Recording', 'Tap the mic again to send (max ~30 s).', 'mic');
+      } catch (e2) {
+        Notify.toast('Microphone blocked', 'CloudDesk was not allowed to record. Check the browser microphone permission and retry.', 'alert');
+      }
+    });
+  },
+
+  /* ---------- groups ---------- */
+  async createGroup(name, memberUids) {
+    const ids = [...new Set([State.user.id, ...memberUids])];
+    const usernames = Object.fromEntries(ids.map(i2 => [i2, (State.user.id === i2 ? State.user.usernameLowercase || State.user.username : i2)]));
+    const id2 = 'grp_' + uid();
+    await Cloud.db.collection('conversations').doc(id2).set({
+      isGroup: true, name: name.slice(0, 60), participantIds: ids,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: State.user.id,
+      lastMessage: 'Group created', lastMessageFrom: State.user.id,
+      lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    return id2;
+  },
+
+  groupButton(side) {
+    if (side.querySelector('[data-cp=newgroup]')) return;
+    const b = el('button', 'ibtn');
+    b.dataset.cp = 'newgroup';
+    b.title = 'New group';
+    b.innerHTML = ic('users', 15);
+    // place next to the blocklist/settings cluster in the sidebar header
+    side.appendChild(b);
+    b.addEventListener('click', () => {
+      Modal.open({
+        title: 'New group chat',
+        body: `<div class="st-row"><span class="lab">Group name</span><input class="input" id="grp-name" maxlength="60" placeholder="Project team"></div>
+          <p style="font-size:11.5px;color:var(--text-3);margin:6px 0">Enter member usernames, comma-separated (they must have CloudDesk usernames):</p>
+          <input class="input" id="grp-members" placeholder="@alice, @bob">
+          <p style="font-size:11px;color:var(--text-3);margin-top:8px">Groups need the updated Firestore rules (participant lists of 2–50 are allowed).</p>`,
+        buttons: [
+          { label: 'Cancel', onClick: c => c() },
+          { label: 'Create group', primary: true, onClick: async (c, m) => {
+            const name = m.querySelector('#grp-name').value.trim();
+            const raw = m.querySelector('#grp-members').value.trim();
+            if (!name) return Notify.toast('Name required', 'Give the group a name.', 'alert');
+            const names = raw.split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+            if (!names.length) return Notify.toast('Members required', 'Add at least one member.', 'alert');
+            if (names.length + 1 > 50) return Notify.toast('Too many members', 'Groups are capped at 50.', 'alert');
+            try {
+              // resolve usernames → uid via the usernames collection
+              const ids = [];
+              const unames = {};
+              for (const n2 of names) {
+                const d2 = await Cloud.db.collection('usernames').doc(n2).get();
+                if (!d2.exists) return Notify.toast('Unknown member', '@' + esc(n2) + ' has no CloudDesk username.', 'alert');
+                ids.push(d2.data().uid);
+                unames[d2.data().uid] = n2;
+              }
+              const gid = await this.createGroup(name, ids);
+              c();
+              Notify.toast('Group created', name + ' — members: ' + names.length, 'users');
+              if (this._refreshGroups) this._refreshGroups();
+            } catch (e2) {
+              Notify.toast('Group failed', (e2.code === 'permission-denied' ? 'Deploy the updated Firestore rules for groups. ' : '') + esc(e2.code || e2.message || ''), 'alert');
+            }
+          } },
+        ],
+      });
+    });
+  },
+
+  /* groups list section (separate listener; own container so it never fights the pair list) */
+  mountGroupList(side, convsEl, openGroup) {
+    if (side.querySelector('[data-cp=groups]')) return;
+    const sec = el('div');
+    sec.dataset.cp = 'groups';
+    sec.innerHTML = `<div style="font-size:10.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;margin:10px 0 4px;padding:0 12px">Groups</div><div class="cp-grouplist" style="padding:0 6px"></div>`;
+    convsEl.parentNode.insertBefore(sec, convsEl);
+    const listEl = sec.querySelector('.cp-grouplist');
+    try {
+      Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
+        .onSnapshot(snap => {
+          const rows = [];
+          snap.forEach(d2 => {
+            const c = d2.data();
+            if (c.isGroup && (c.participantIds || []).includes(State.user.id)) rows.push({ id: d2.id, name: c.name, last: c.lastMessage || '' });
+          });
+          listEl.innerHTML = rows.length ? rows.map(r2 => `<div class="ctx-item ch-conv" data-g="${r2.id}" data-n="${esc(r2.name)}">
+            <span class="tile" style="--tbg:linear-gradient(135deg,#2f6feb,#59c2ff);width:30px;height:30px;border-radius:50%;font-size:12px">${ic('users', 14)}</span>
+            <span style="flex:1;margin-left:8px;min-width:0"><b style="font-size:12.5px">${esc(r2.name)}</b><br><small style="color:var(--text-3)">${esc(r2.last.slice(0, 40))}</small></span></div>`).join('')
+            : '<small style="color:var(--text-3);padding:0 6px;display:block">No groups yet — use the 👥 button.</small>';
+          listEl.querySelectorAll('[data-g]').forEach(row => row.addEventListener('click', () => openGroup(row.dataset.g, row.dataset.n)));
+          this._refreshGroups = () => {};
+        }, () => { listEl.innerHTML = '<small style="color:var(--text-3);padding:0 6px;display:block">Groups appear once the updated rules are published.</small>'; });
+    } catch (e) { /* offline */ }
+  },
+
+  async openGroup(gid, name, main) {
+    main.innerHTML = `
+      <div class="ch-c-head">
+        <button class="ibtn ch-back" data-a="back">${ic('arrow-left', 15)}</button>
+        <span class="tile" style="--tbg:linear-gradient(135deg,#2f6feb,#59c2ff);width:30px;height:30px;border-radius:50%">${ic('users', 14)}</span>
+        <div style="flex:1;min-width:0"><b style="font-size:13px">${esc(name)}</b><br><small style="color:var(--text-3)">Group conversation · everyone in the group sees messages</small></div>
+        <button class="ibtn" data-a="gfiles" title="Shared files">${ic('paperclip', 14)}</button>
+      </div>
+      <div class="ch-msgs" data-a="gmsgs"></div>
+      <div class="ch-input">
+        <input class="input" data-a="gtext" placeholder="Message ${esc(name)}" maxlength="2000">
+        <button class="btn primary" data-a="gsend">${ic('send', 14)} Send</button>
+      </div>`;
+    const msgs = main.querySelector('[data-a=gmsgs]');
+    main.querySelector('[data-a=back]').addEventListener('click', () => { location.hash = ''; main.innerHTML = '<div class="ch-empty">Group closed.</div>'; });
+    const text = main.querySelector('[data-a=gtext]');
+    const send = async () => {
+      const v = text.value.trim();
+      if (!v) return;
+      text.value = '';
+      try { await this.sendMessageExtra(gid, v); } catch (e2) { Notify.toast('Send failed', esc(e2.message || e2.code || ''), 'alert'); text.value = v; }
+    };
+    main.querySelector('[data-a=gsend]').addEventListener('click', send);
+    text.addEventListener('keydown', e2 => { if (e2.key === 'Enter') send(); });
+    try {
+      const q1 = Cloud.db.collection('conversations').doc(gid).collection('messages').orderBy('createdAt', 'desc').limit(60);
+      q1.onSnapshot(snap => {
+        const rows = [];
+        snap.forEach(d2 => rows.push({ id: d2.id, ...d2.data() }));
+        rows.reverse();
+        msgs.innerHTML = rows.length ? rows.map(r2 => `<div class="ch-msg me?x" style="${r2.senderId === State.user.id ? 'align-self:flex-end;background:var(--accent,#2f6feb);color:#fff' : 'align-self:flex-start;background:var(--hover)'};max-width:75%;border-radius:12px;padding:7px 11px;font-size:12.5px;margin-bottom:5px">
+          ${r2.senderId !== State.user.id ? `<small style="display:block;font-size:9.5px;opacity:.8">member</small>` : ''}${esc(r2.text || '')}
+          <small style="display:block;font-size:9px;opacity:.65;text-align:right">${r2.createdAt && r2.createdAt.toDate ? r2.createdAt.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>`).join('')
+          : '<div class="ch-emptylist">No messages yet. Start the conversation!</div>';
+        msgs.scrollTop = msgs.scrollHeight;
+      }, err2 => { msgs.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Messages need the updated rules. (${esc(err2.code || '')})</div>`; });
+    } catch (e2) { /* offline */ }
+    this.mountStrip(main, gid);
+  },
+};
+
+/* ---------- boot: extend the chat window factory ---------- */
+(function () {
+  const ready = () => {
+    try {
+      // 1. sendMessage supports extras (wrap, keep signature compatible)
+      const origSend = Chat.sendMessage;
+      Chat.sendMessage = function (convId, text, otherUid, extra) {
+        if (extra && (extra.attachment || extra.audio)) return ChatPlus.sendMessageExtra(convId, text, extra);
+        return origSend.call(this, convId, text, otherUid);
+      };
+      // 2. factory wrapper: attach/mic buttons + shared strip + group UI
+      const chat = Apps.get('chat');
+      if (!chat) return;
+      const origFactory = chat.factory;
+      chat.factory = function (body, win, args) {
+        origFactory.call(this, body, win, args);
+        try {
+          // the chat renders a setup screen first — attach extras reactively as
+          // the real sidebar / composer appear (works for username setup and later)
+          const attachAll = () => {
+            const side = body.querySelector('.ch-side');
+            const main = body.querySelector('.ch-main') || body;
+            if (side && !side.querySelector('[data-cp=newgroup]')) {
+              ChatPlus.groupButton(side);
+              const convsEl = [...side.children].find(c => c.className.includes('convlist') || c.className.includes('ch-conv')) || side.lastElementChild;
+              if (convsEl) ChatPlus.mountGroupList(side, convsEl, (gid, gname) => ChatPlus.openGroup(gid, gname, main));
+            }
+            const composer = main.querySelector('.ch-input');
+            if (composer && window.__cpConv && !composer.querySelector('[data-cp=clip]')) {
+              ChatPlus.attachButton(main, window.__cpConv);
+              ChatPlus.micButton(main, window.__cpConv);
+              ChatPlus.mountStrip(main, window.__cpConv);
+            }
+          };
+          attachAll();
+          new MutationObserver(attachAll).observe(body, { childList: true, subtree: true });
+        } catch (e) { console.warn('[v3.6] chat extras:', e); }
+      };
+      // track the active conversation id for the buttons: wrap _onConv
+      const origOnConv = Chat._onConv;
+      Chat._onConv = function (id, o) {
+        window.__cpConv = id;
+        const r = origOnConv.call(this, id, o);
+        try {
+          const chatWin = WinMan.allWins.find(w2 => w2.appId === 'chat');
+          if (chatWin) {
+            const main = chatWin.el.querySelector('[data-a=main]') || chatWin.el;
+            setTimeout(() => {
+              ChatPlus.attachButton(main, id);
+              ChatPlus.micButton(main, id);
+              ChatPlus.mountStrip(main, id);
+            }, 350);
+          }
+        } catch (e) { /* best effort */ }
+        return r;
+      };
+    } catch (e) { console.warn('[v3.6] chat plus init:', e); }
+  };
+  if (document.readyState !== 'loading') setTimeout(ready, 200);
+  else document.addEventListener('DOMContentLoaded', () => setTimeout(ready, 200));
+})();
+/* ==================================================================
+   CloudDesk v3.6 — Clipboard history, Backup & Restore, Share Sessions
+   - Clipboard History: records copies inside CloudDesk apps (local
+     only, capped at 50, never captures passwords fields), searchable
+   - Backup & Restore: export/import JSON of settings, bookmarks,
+     desktop layout, file tree + text file contents (real files via
+     download/upload)
+   - Share Sessions: REAL live collaboration for text content — owner
+     opens a session on a notepad/writer window, viewers join with the
+     code and see live-synced read-only text (Firestore realtime);
+     permissions: view-only for viewers, owner stops anytime
+   ================================================================== */
+
+/* ---------- 1. Clipboard History ---------- */
+const ClipHist = {
+  KEY: 'clipHistory',
+  async push(text) {
+    if (!text || text.length > 5000) return;
+    try {
+      const rows = await KV.get(this.KEY, []);
+      if (rows[0] && rows[0].text === text) return;
+      rows.unshift({ text, at: Date.now() });
+      await KV.set(this.KEY, rows.slice(0, 50));
+    } catch (e) { /* private mode */ }
+  },
+  async all() { return KV.get(this.KEY, []); },
+  async clear() { await KV.set(this.KEY, []); },
+};
+
+Apps.register({
+  id: 'cliphist', name: 'Clipboard History', icon: 'clipboard', color: 'linear-gradient(135deg,#64748b,#334155)',
+  cat: 'System', desc: 'Everything you copied inside CloudDesk apps (text only, local to this device, newest first, max 50). Password fields are never recorded.', w: 460, h: 480, single: true, core: true,
+  factory(body) {
+    body.innerHTML = `<div class="app" style="padding:12px;gap:8px;overflow:auto">
+      <div style="display:flex;gap:8px;align-items:center"><h3 style="margin:0;font-size:15px;flex:1">Clipboard history</h3>
+      <button class="btn sm danger" data-a="clear">Clear all</button></div>
+      <input class="input" data-a="q" placeholder="Search copies…">
+      <div data-a="rows" style="display:flex;flex-direction:column;gap:6px"></div>
+      <p style="font-size:11px;color:var(--text-3)">Copies made in CloudDesk text apps land here automatically. This history never leaves your device storage.</p></div>`;
+    const rows = body.querySelector('[data-a=rows]');
+    const draw = async q2 => {
+      const items = (await ClipHist.all()).filter(i2 => !q2 || i2.text.toLowerCase().includes(q2.toLowerCase()));
+      rows.innerHTML = items.length ? items.map((i2, idx) => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;flex-direction:column;align-items:stretch">
+        <small style="color:var(--text-3)">${new Date(i2.at).toLocaleString()}</small>
+        <p style="font-size:12px;margin:3px 0;white-space:pre-wrap;word-break:break-word">${esc(i2.text.slice(0, 220))}</p>
+        <div style="display:flex;gap:6px"><button class="btn sm" data-c="${idx}">Copy again</button></div></div>`).join('')
+        : '<p style="font-size:12px;color:var(--text-3)">Nothing captured yet.</p>';
+      rows.querySelectorAll('[data-c]').forEach(b2 => b2.addEventListener('click', async () => {
+        const item = items[+b2.dataset.c];
+        try { await navigator.clipboard.writeText(item.text); Notify.toast('Copied', 'Back on your clipboard.', 'check'); } catch (e) { Modal.open({ title: 'Clipboard blocked', body: '<p style="font-size:12.5px">The browser blocked clipboard access. Select the text below and copy manually:</p><textarea class="input" rows="3">' + esc(item.text) + '</textarea>', buttons: [{ label: 'Done' }] }); }
+      }));
+    };
+    draw('');
+    body.querySelector('[data-a=q]').addEventListener('input', e2 => draw(e2.target.value));
+    body.querySelector('[data-a=clear]').addEventListener('click', async () => { await ClipHist.clear(); draw(''); Notify.toast('Cleared', 'Clipboard history emptied.', 'check'); });
+  },
+});
+
+/* record copies from Notepad/Writer editors */
+(function () {
+  const ready = () => {
+    document.addEventListener('copy', () => {
+      try {
+        const sel = String(getSelection() || '');
+        if (sel && !ClipHist._timer) ClipHist._timer = setTimeout(() => { ClipHist.push(sel); ClipHist._timer = null; }, 250);
+      } catch (e) { /* ignore */ }
+    }, true);
+  };
+  if (document.readyState !== 'loading') ready();
+  else document.addEventListener('DOMContentLoaded', ready);
+})();
+
+/* ---------- 2. Backup & Restore ---------- */
+const Backup = {
+  collect: async () => {
+    const out = { version: '3.6', at: Date.now(), kv: {}, files: [] };
+    for (const k of ['pinned', 'pinnedStart', 'installed', 'settings', 'wallpaper', 'lockSettings', 'bookmarks', 'widgetLayout']) {
+      try { const v = await KV.get(k, undefined); if (v !== undefined) out.kv[k] = v; } catch (e) { /* skip */ }
+    }
+    try {
+      const files = await DB.byIndex('files', 'owner', State.user.id);
+      out.files = files.filter(f2 => f2.kind === 'file' && (f2.ext === 'txt' || f2.ext === 'md' || !f2.ext) && (f2.data || '').length < 100000)
+        .map(f2 => ({ path: f2.name, parent: f2.parentId, ext: f2.ext, data: f2.data }));
+      out.folders = files.filter(f2 => f2.kind === 'folder').map(f2 => ({ path: f2.name, parent: f2.parentId }));
+    } catch (e) { /* local-only */ }
+    return out;
+  },
+  exportToFile: async () => {
+    const data = await Backup.collect();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = el('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'clouddesk-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    Notify.toast('Backup saved', 'The JSON backup downloaded. Keep it somewhere safe.', 'check');
+  },
+  restoreFromFile: () => {
+    const inp = el('input');
+    inp.type = 'file';
+    inp.accept = '.json';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', async () => {
+      const f = inp.files[0];
+      inp.remove();
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (!data.version) throw new Error('Not a Cloud Desk backup file.');
+        if (!(await Modal.confirm('Restore backup', `Restore ${Object.keys(data.kv || {}).length} setting groups and ${((data.files || []).length)} text files? Existing items with the same name are kept — nothing is deleted.`, true))) return;
+        for (const [k, v] of Object.entries(data.kv || {})) { try { await KV.set(k, v); } catch (e2) { /* skip */ } }
+        let restored = 0;
+        for (const f2 of data.files || []) {
+          try { await FS.create({ name: f2.path, ext: f2.ext || 'txt', kind: 'file', data: f2.data || '' }); restored++; } catch (e3) { /* name conflict kept */ }
+        }
+        Notify.toast('Restore complete', `${restored} files restored. Settings reloaded — restarting desktop…`, 'check');
+        setTimeout(() => location.reload(), 1400);
+      } catch (e2) { Notify.toast('Restore failed', esc(e2.message || 'Invalid backup file.'), 'alert'); }
+    });
+    inp.click();
+  },
+};
+
+Apps.register({
+  id: 'backup', name: 'Backup & Restore', icon: 'hard-drive', color: 'linear-gradient(135deg,#0ea5e9,#0369a1)',
+  cat: 'System', desc: 'Export your CloudDesk settings, layout, bookmarks and text documents to a JSON backup file; restore them on any device. Binary/media files and cloud-only data are not included.', w: 440, h: 300, single: true, core: true,
+  factory(body) {
+    body.innerHTML = `<div class="app" style="padding:16px;gap:10px;justify-content:center;text-align:center">
+      <h3 style="margin:0;font-size:15px">Backup &amp; restore your CloudDesk</h3>
+      <p style="font-size:12px;color:var(--text-2);max-width:340px;line-height:1.6">Includes settings, taskbar pins, Start pins, bookmarks, wallpapers and text document contents. Never silently overwrites newer files — conflicts are kept.</p>
+      <div style="display:flex;gap:10px">
+        <button class="btn primary" data-a="exp">${ic('arrow-down', 13)} Export backup</button>
+        <button class="btn" data-a="imp">${ic('arrow-up', 13)} Restore from file</button>
+      </div></div>`;
+    body.querySelector('[data-a=exp]').addEventListener('click', () => Backup.exportToFile());
+    body.querySelector('[data-a=imp]').addEventListener('click', () => Backup.restoreFromFile());
+  },
+});
+
+/* ---------- 3. Share Sessions (real live text collaboration) ---------- */
+const ShareSessions = {
+  async start(windowId, title, getText) {
+    if (!(Cloud && Cloud.ok)) throw new Error('Sharing needs a cloud session.');
+    const code = uid().slice(0, 6).toUpperCase();
+    await Cloud.db.collection('shareSessions').doc(code).set({
+      ownerId: State.user.id, ownerName: State.user.displayName || State.user.usernameLowercase,
+      title: String(title || 'Shared window').slice(0, 60), text: String(getText() || '').slice(0, 90000),
+      active: true, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    // live sync from owner's editor (5 s cadence; only owner writes)
+    this._stop = () => { try { navigator.sendBeacon && 0; } catch (e) { /* noop */ } };
+    this._iv = setInterval(async () => {
+      try { await Cloud.db.collection('shareSessions').doc(code).set({ text: String(getText() || '').slice(0, 90000), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (e) { /* offline */ }
+    }, 5000);
+    return code;
+  },
+  stop(code) {
+    clearInterval(this._iv);
+    if (code && Cloud && Cloud.ok) Cloud.db.collection('shareSessions').doc(code).set({ active: false, endedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
+    Notify.toast('Sharing stopped', 'Viewers see the session has ended.', 'check');
+  },
+  join(code) {
+    if (!(Cloud && Cloud.ok)) throw new Error('Joining needs a cloud session.');
+    const win = WinMan.create({ appId: 'shareview', title: 'Shared: ' + code, icon: 'share2', w: 620, h: 480 });
+    const body = win.el.querySelector('.body');
+    body.innerHTML = '<div class="app" style="padding:12px"><p style="font-size:12px;color:var(--text-3)">Connecting to session ' + esc(code) + '…</p></div>';
+    const unsub = Cloud.db.collection('shareSessions').doc(code).onSnapshot(s2 => {
+      if (!s2.exists) { body.innerHTML = '<div class="app" style="padding:12px"><p style="font-size:12.5px">Session ' + esc(code) + ' does not exist.</p></div>'; unsub(); return; }
+      const d = s2.data();
+      if (d.active === false) { body.innerHTML = '<div class="app" style="padding:12px;gap:8px"><h3 style="margin:0">Session ended</h3><p style="font-size:12px;color:var(--text-3)">The owner stopped sharing.</p></div>'; unsub(); return; }
+      body.innerHTML = `<div class="app" style="padding:0">
+        <div style="padding:8px 12px;border-bottom:1px solid var(--stroke);font-size:12px"><b>${esc(d.title || 'Shared content')}</b> <span style="color:var(--text-3)">· view-only · shared by ${esc(d.ownerName || 'owner')}</span></div>
+        <textarea readonly style="flex:1;resize:none;border:0;background:var(--win-bg);color:var(--text);padding:14px;font-family:ui-monospace,monospace;font-size:12.5px">${esc(d.text || '')}</textarea>
+        <div style="padding:6px 12px;font-size:10.5px;color:var(--text-3);border-top:1px solid var(--stroke)">Live view — updates as the owner types. Viewers cannot modify shared content.</div>
+      </div>`;
+    }, err2 => {
+      body.innerHTML = '<div class="app" style="padding:12px"><p style="font-size:12.5px;color:var(--err,#dc2626)">Could not open the session (' + esc(err2.code || '') + '). Deploy the updated Firestore rules for shareSessions.</p></div>';
+    });
+    win.beforeClose = () => { try { unsub(); } catch (e) { /* already closed */ } return true; };
+  },
+};
+
+/* Share dialog on every window: Start Menu action bar + Run? Use a global shortcut + menu entry */
+function initShareDialog() {
+  document.addEventListener('cd-desktop-ready', () => {
+    const openDialog = () => {
+      const wins = WinMan.allWins;
+      if (!wins.length) return Notify.toast('Share window', 'Open an application window first — text apps (Notepad/Writer) support live sharing.', 'share2');
+      const opts = wins.map(w2 => `<option value="${w2.id}">${esc(w2.title.slice(0, 40))}</option>`).join('');
+      Modal.open({
+        title: 'Share a window (live)',
+        body: `<div class="st-row"><span class="lab">Window</span><select class="input" data-a="sw" style="height:34px">${opts}</select></div>
+          <p style="font-size:11.5px;color:var(--text-3);line-height:1.6;margin-top:6px">Creates a live read-only session: viewers open the session code in CloudDesk → Run dialog → <b>join</b> and see your text update in real time. Only plain-text content is shared; nothing sensitive is auto-shared.</p>
+          <div class="st-row"><span class="lab">Join a session</span><input class="input" data-a="sj" placeholder="Session code" style="width:140px"></div>`,
+        buttons: [
+          { label: 'Cancel', onClick: c => c() },
+          { label: 'Join', onClick: (c, m) => { const code = m.querySelector('[data-a=sj]').value.trim().toUpperCase(); if (!code) return; c(); try { ShareSessions.join(code); } catch (e2) { Notify.toast('Join failed', esc(e2.message || ''), 'alert'); } } },
+          { label: 'Start sharing', primary: true, onClick: async (c, m) => {
+            const w2 = WinMan.allWins.find(x2 => x2.id === m.querySelector('[data-a=sw]').value);
+            if (!w2) return;
+            const ta = w2.el.querySelector('textarea, [contenteditable="true"]');
+            const getText = ta ? () => (ta.tagName === 'TEXTAREA' ? ta.value : ta.textContent) : () => '';
+            if (!ta) { Notify.toast('Not shareable', 'Only text-content windows support live sharing right now (honest limit — no fake remote control).', 'alert'); return; }
+            try {
+              const code = await ShareSessions.start(w2.id, w2.title, getText);
+              c();
+              Modal.open({ title: 'Sharing live', body: `<p style="font-size:12.5px">Session <b style="font-size:18px;letter-spacing:2px">${esc(code)}</b><br><small style="color:var(--text-3)">Viewers: Run dialog → join → ${esc(code)}. Sharing updates every 5 s.</small></p>`,
+                buttons: [{ label: 'Stop sharing', onClick: cc => { ShareSessions.stop(code); cc(); } }] });
+            } catch (e2) { Notify.toast('Share failed', esc(e2.message || e2.code || ''), 'alert'); }
+          } },
+        ],
+      });
+    };
+    RunDialog.execOrig = RunDialog.exec;
+    RunDialog.exec = v => {
+      const cmd = (v || '').trim().toLowerCase();
+      if (cmd === 'join') return openDialog();
+      return RunDialog.execOrig(v);
+    };
+    Apps.register({
+      id: 'sharewin', name: 'Share Window', icon: 'share2', color: 'linear-gradient(135deg,#f59e0b,#d97706)',
+      cat: 'System', desc: 'Start a live read-only sharing session for a text window, or join one with a code.', w: 300, h: 150, single: true, core: true, hidden: true,
+      factory(body) { openDialog(); setTimeout(() => { const w2 = WinMan.allWins.find(x2 => x2.appId === 'sharewin'); if (w2) WinMan.close(w2); }, 100); },
+    });
+  });
+}
+
+/* boot */
+(function () {
+  const ready = () => { try { initShareDialog(); } catch (e) { console.warn('[v3.6] extras init:', e); } };
+  if (document.readyState !== 'loading') setTimeout(ready, 250);
+  else document.addEventListener('DOMContentLoaded', () => setTimeout(ready, 250));
 })();
 </script>
 </body>

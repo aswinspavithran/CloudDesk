@@ -48,6 +48,21 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 
 **Not implemented yet (honest)** — window/remote-collaboration (WebRTC sessions, resource-permission backend), full chat file-upload UI, group chats, voice messages, virtual-desktop persistence, clipboard history, backup/restore, AI assistant, workflow automation. These need the Cloud Functions/WebRTC backend layer; foundation rules ship with this release.
 
+### 0.2b v3.6 — the 6-prompt batch (lock redesign, username UX, Sign out, Store catalogue, context menus, admin portal)
+
+**Built & live-verified this release**
+
+- **Premium lock screen** — bottom-right system controls (network / sound / accessibility / power with exactly **Lock · Sign out · Restart**, no Sleep), show/hide password eye, verification spinner, Sign-in options (PIN keypad ⇄ password ⇄ forgot), friendly first-time hint, larger-text accessibility toggle, 12/24-hour clock setting (local timezone kept), lock wallpaper already in Settings → Security. All verified.
+- **Username availability** — friendly error taxonomy (permission-denied / unauthenticated / unavailable / timeout each get their own message + retry flag, never shown as "taken"), reserved names incl. `owner`, 350 ms debounce, atomic transaction reservation. The permission-denied the user saw is the rules not being published — the new rules make single-doc availability checks work even pre-auth without list access.
+- **Power menu** — "Shut down" replaced by **Sign out** everywhere (Start menu + lock screen). Verified: menu shows Lock/Sign out/Restart, Sign out confirm dialog works, Lock + Restart untouched, no Sleep.
+- **Store catalogue** — **40 official apps** across Communication, Google Workspace, Microsoft Office, Design, Development, Entertainment, Cloud Storage, Utilities with honest integration types: Photopea officially embeds (runs inside CloudDesk — verified iframe), WhatsApp Web and the rest get the honest compatibility screen (verified) with external-open + try-in-Browser options. Admin Store Management (feature/hide/URL overrides on Firestore `storeApps`, consumed by the Store UI) + audit-log entries.
+- **Context menus** — desktop/file/taskbar/window menus verified; touch long-press; Escape/outside close; the desktop menu includes New folder/text, Sort, Paste, wallpaper, Personalize, Display settings, Terminal.
+- **Admin portal** — **Admin Login button top-right on the login screen** (verified position), dedicated `#/admin/login` screen (verified: email/password, show/hide, Google admin login that verifies-or-rejects and never auto-creates, forgot password, back link), Main Owner flow via `admins/{uid}` role `main_owner`, **invitation system** (owner creates → invitee signs up → owner authorizes in Admin Management; revocable), Admin Management + Audit Logs views, Store Management section, feedback replies, user suspend/reactivate, announcements.
+- **Chat** — file sharing (≤500 KB inline with honest cap message + Firestore attachment schema), voice messages (MediaRecorder, ~30 s, honest mic-denied errors), **group chats** (create with name + usernames, own list section, group conversation view); shared-files strip with image previews and downloads.
+- **Extras** — Clipboard History app (local, capped, searchable), Backup & Restore (JSON export/import of settings + text files), **Share Sessions** (real live read-only text sync via Firestore — owner gets a code, viewers join from the Run dialog; owner stops anytime).
+
+**Also fixed this release** — a build bug where CSS appended after the stylesheet's closing tag was silently dropped (v3.5 PIN keypad/task view/start-grid styling is now guaranteed live; verified via computed styles and screenshots).
+
 ### 0.3 How the cloud sync works
 
 - **Sign-up / sign-in**: Firebase Authentication (email + password, Google popup, password-reset email). The lock screen is the sign-in page; a **Sign up** tab creates accounts.
