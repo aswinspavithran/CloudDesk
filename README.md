@@ -48,6 +48,12 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 
 **Not implemented yet (honest)** — window/remote-collaboration (WebRTC sessions, resource-permission backend), full chat file-upload UI, group chats, voice messages, virtual-desktop persistence, clipboard history, backup/restore, AI assistant, workflow automation. These need the Cloud Functions/WebRTC backend layer; foundation rules ship with this release.
 
+### 0.2b-f Live status of the rules rollout + the two remaining owner actions (v3.9.1)
+
+Verified live against the project (`cloud-desk-71703`, 2026-12-11): the owner's rewritten Firestore rules **are deployed and working** — the username availability check now succeeds (`asa` → available), and `users/{uid}` profile + kv writes land. Still denied live: `shareSessions`, `storeApps` (both probed with real writes/reads → `permission-denied`), because the deployed version omits the four collections. **Action 1:** deploy the merged `firestore.rules` (v3.9.1, repo root — owner's rewrite + the four missing sections + the group-chat `meta` fix) with `firebase deploy --only firestore:rules`. The `firebase.json` + `.firebaserc` wiring is now in the repo for both rule sets.
+
+**Action 2 — enable Firebase Storage.** Live probes to both `cloud-desk-71703.firebasestorage.app` and `cloud-desk-71703.appspot.com` return **404 Not Found**: the bucket does not exist, so Storage was never activated for this project. That is why file uploads fail with `storage/unknown` even though Firestore sync works — file contents physically cannot sync. One-minute fix: Firebase console → project `cloud-desk-71703` → Build → **Storage → Get started** (creates the default bucket the app config already points to), then paste `storage.rules` (repo root) into Storage → Rules. Until then the Quick settings chip correctly shows `Cloud sync error (storage/unknown)`.
+
 ### 0.2b-d Firestore rules v3.9 + deployment (owner action required)
 
 The deployed Firebase project is running **outdated security rules** — verified live: `users/{uid}/kv` and `users/{uid}` writes come back `permission-denied`, which is the exact source of the "Cloud sync blocked by security rules" warning and the username-checker failure. The repo's `firestore.rules` (v3.9) is the corrected set; publishing it is a one-minute owner action (no Firebase credentials are available in this build environment):
