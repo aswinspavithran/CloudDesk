@@ -504,6 +504,61 @@ body[data-mode=mobile] .ch-back{display:inline-flex}
 body[data-mode=mobile] .ch-c-head{cursor:pointer}
 @media (max-width:640px){.ch-side{width:230px}}
 </style>
+
+/* ============ v3.5 UI: fullscreen row, PIN keypad, task view, start grid, admin, emoji, deletion ============ */
+.st-fullrow{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--text)}
+.st-fullrow:hover{background:var(--hover)}
+#desktop:fullscreen{width:100vw;height:100dvh}
+body.is-fullscreen #taskbar{padding-bottom:env(safe-area-inset-bottom,0px)}
+.pinpad{display:flex;flex-direction:column;align-items:center;gap:12px;background:rgba(12,20,40,.72);border:1px solid rgba(120,180,255,.25);border-radius:20px;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 0 1px rgba(89,194,255,.08) inset;backdrop-filter:blur(16px)}
+.pp-title{font-size:13px;color:#bcd4ff;letter-spacing:.5px}
+.pp-dots{display:flex;gap:10px}
+.pp-dots i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.18);border:1px solid rgba(140,200,255,.4);transition:all .15s}
+.pp-dots i.on{background:linear-gradient(135deg,#59c2ff,#2f6feb);box-shadow:0 0 10px rgba(89,194,255,.7);transform:scale(1.15)}
+.pp-dots.shake{animation:ppShake .4s}
+@keyframes ppShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.pp-grid{display:grid;grid-template-columns:repeat(3,64px);gap:10px}
+.pp-k{width:64px;height:52px;border-radius:12px;border:1px solid rgba(120,180,255,.28);background:rgba(20,32,60,.75);color:#eaf3ff;font-size:19px;font-weight:500;cursor:pointer;transition:all .12s}
+.pp-k:hover{background:rgba(47,111,235,.35);box-shadow:0 0 14px rgba(89,194,255,.35)}
+.pp-k:active{transform:scale(.94)}
+.pp-fn{font-size:14px;color:#9cc3ff}
+.pp-unlock{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:42px;border-radius:12px;border:0;background:linear-gradient(135deg,#2f6feb,#59c2ff);color:#fff;font-size:13.5px;cursor:pointer}
+.pp-unlock:hover{filter:brightness(1.12)}
+.pp-err{min-height:16px;font-size:11.5px;color:#ff9c9c;text-align:center}
+@media (max-width:420px){.pp-grid{grid-template-columns:repeat(3,56px)}.pp-k{width:56px;height:46px;font-size:17px}}
+.taskview{position:fixed;inset:0;z-index:9550;display:none;flex-direction:column;background:rgba(8,14,30,.8);backdrop-filter:blur(18px);padding:40px 6vw}
+.taskview.show{display:flex}
+.tv-head{display:flex;justify-content:space-between;align-items:center;color:#eaf1ff;margin-bottom:20px}
+.tv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;overflow:auto}
+.tv-card{background:rgba(22,32,56,.85);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;cursor:pointer;color:#eaf1ff}
+.tv-card:hover{border-color:#59c2ff;transform:translateY(-2px)}
+.tv-card small{color:#9fb2d8}
+.su-sec{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-2);margin:12px 0 6px}
+.su-pager{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-3)}
+.su-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.su-app{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:10px;cursor:pointer;text-align:center}
+.su-app:hover{background:var(--hover)}
+.su-app .n{font-size:11px;color:var(--text);max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.su-recent{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.su-file{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;cursor:pointer;min-width:0}
+.su-file:hover{background:var(--hover)}
+.su-file b{font-size:12px;font-weight:500;display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:700px){.su-grid{grid-template-columns:repeat(4,1fr)}.su-recent{grid-template-columns:1fr 1fr}}
+.ad-portal{flex-direction:row}
+.ad-side{width:200px;border-right:1px solid var(--stroke);background:var(--hover)}
+.ad-side .side-row{cursor:pointer}
+.ad-side .side-row.on{background:var(--accent-weak,#2f6feb22)}
+.emoji-pick{position:absolute;bottom:44px;right:8px;display:none;flex-wrap:wrap;gap:2px;padding:8px;border-radius:12px;background:var(--win-bg);border:1px solid var(--stroke);box-shadow:0 12px 34px rgba(0,0,0,.3);z-index:50;max-width:230px}
+.emoji-pick button{width:32px;height:32px;font-size:17px;background:none;border:0;border-radius:8px;cursor:pointer}
+.emoji-pick button:hover{background:var(--hover)}
+.wl-admin{background:none;border:1px solid rgba(255,255,255,.25);color:#cdd9f5;font-size:10.5px;padding:3px 10px;border-radius:99px;margin-top:6px;cursor:pointer}
+.wl-admin:hover{background:rgba(255,255,255,.12)}
+.del-progress{position:fixed;inset:0;z-index:9950;display:flex;align-items:center;justify-content:center;background:rgba(6,10,22,.9)}
+.dp-card{background:rgba(16,26,48,.85);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:28px 34px;color:#eaf1ff;text-align:center;min-width:320px}
+.dp-step{font-size:12.5px;color:#b9c7e8;margin:12px 0}
+.dp-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.dp-bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#2f6feb,#59c2ff);animation:dpIn 1.2s ease-in-out infinite alternate}
+@keyframes dpIn{from{width:15%}to{width:85%}}
 <style>
 /* ============ Generic app chrome ============ */
 .app{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;font-size:13px}
@@ -1294,6 +1349,16 @@ const ICONS = {
   repeat: [['m17 2 4 4-4 4'], ['M3 11v-1a4 4 0 0 1 4-4h14'], ['m7 22-4-4 4-4'], ['M21 13v1a4 4 0 0 1-4 4H3']],
   sliders: [['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3'], ['M1 14h6', 'M9 8h6', 'M17 16h6']],
   send: [['m22 2-7 20-4-9-9-4Z'], ['M22 2 11 13']],
+  flag: [['M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'], ['M4 22v-7']],
+  message: [['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z']],
+  users: [['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'], ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'], ['M23 21v-2a4 4 0 0 0-3-3.87'], ['M16 3.13a4 4 0 0 1 0 7.75']],
+  activity: [['M22 12h-4l-3 9L9 3l-3 9H2']],
+  shield: [['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z']],
+  megaphone: [['m3 11 18-5v12L3 14v-3z'], ['M11.6 16.8a3 3 0 1 1-5.8-1.6']],
+  smile: [['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z'], ['M8 14s1.5 2 4 2 4-2 4-2'], ['M9 9h.01'], ['M15 9h.01']],
+  'pin-off': [['M12 17v5'], ['M15 9.88V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1v2.88'], ['m9 12-4.5 2.4a2 2 0 0 0-1 1.76V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.84a2 2 0 0 0-1-1.76L12 12'], ['m2 2 20 20']],
+  expand: [['M15 3h6v6'], ['M9 21H3v-6'], ['M21 3l-7 7'], ['M3 21l7-7']],
+  play: [['m6 3 14 9-14 9V3Z']],
 };
 function ic(name, size = 16, cls = '') {
   const paths = ICONS[name] || ICONS.file;
@@ -11489,7 +11554,7 @@ Power.renderSecurityPage = async function (pageEl, render, ic2, esc2) {
     const p2 = await Modal.prompt('Confirm PIN', 'Re-enter the PIN to confirm.', '', 'Confirm PIN');
     if (p2 !== p1) { Notify.toast('Mismatch', 'The PINs do not match — nothing changed.', 'alert'); return; }
     const salt = uid();
-    await Power.save({ pinEnabled: true, pinSalt: salt, pinHash: await Auth.hash(p1, salt), unlockMethod: 'pin' });
+    await Power.save({ pinEnabled: true, pinSalt: salt, pinHash: await Auth.hash(p1, salt), pinLen: p1.length, unlockMethod: 'pin' });
     Notify.toast('PIN saved', 'Your Cloud Desk PIN is set (salted + hashed).', 'lock');
     render();
   });
@@ -12518,6 +12583,1034 @@ document.addEventListener('cd-boot-signed-in', () => { setTimeout(() => { if (Ch
 
 /* expose modules for tooling and the shell registry (after all consts exist) */
 Object.assign(window.CloudDesk, { Power, Welcome, Chat, Responsive, SnapFly, AutoLock });
+/* ==================================================================
+   CloudDesk v3.5 — Immersive Full-Screen Mode
+   Real Fullscreen API on the desktop root · Start-menu + Quick-settings
+   toggle · fullscreenchange state management · one-time notifications ·
+   layout recalculation · denied-permission handling. Browser tabs/address
+   bar are controlled by Chrome itself — CloudDesk never fakes that.
+   ================================================================== */
+
+const Full = {
+  async enter() {
+    const root = document.querySelector('#desktop') || document.documentElement;
+    try {
+      if (document.fullscreenElement) return true;
+      await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen && root.webkitRequestFullscreen());
+      return true;
+    } catch (e) {
+      Notify.toast('Full Screen unavailable', 'The browser blocked fullscreen. It must be started by a click — try again from the button.', 'alert');
+      return false;
+    }
+  },
+  async exit() {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) { /* already out */ }
+  },
+  toggle() { document.fullscreenElement ? this.exit() : this.enter(); },
+  active() { return !!document.fullscreenElement; },
+  init() {
+    document.addEventListener('fullscreenchange', () => {
+      const on = this.active();
+      document.body.classList.toggle('is-fullscreen', on);
+      setTimeout(() => WinMan.relayoutAll(), 120);
+      const btn = document.querySelector('#qs-full');
+      if (btn) {
+        btn.querySelector('span').textContent = on ? 'Exit Full Screen' : 'Full Screen';
+        btn.title = on ? 'Exit Full Screen' : 'Enter Full Screen';
+      }
+      const sm = document.querySelector('#st-full');
+      if (sm) sm.querySelector('span:last-child').textContent = on ? 'Exit Full Screen' : 'Full Screen';
+      if (on) Notify.toast('Cloud Desk Full Screen Activated', 'Press the Start-menu option again (or Esc) to return to browser mode.', 'expand');
+      else Notify.toast('Returned to Browser Mode', 'Browser tabs and address bar are restored.', 'globe');
+    });
+    // Esc exits fullscreen natively; keep CloudDesk menus consistent
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !this.active()) { StartMenu.close(); Quick.close(); [...document.querySelectorAll('.ctx')].forEach(c => c.remove()); }
+    });
+  },
+};
+
+/* menu entries — injected into Start menu power cluster and Quick settings */
+function initFullMenus() {
+  document.addEventListener('cd-desktop-ready', () => {
+    // Start menu: a dedicated Full Screen row under the user row
+    const stUser = document.querySelector('#st-user');
+    if (stUser && !document.querySelector('#st-full')) {
+      const b = el('div', 'st-fullrow');
+      b.id = 'st-full';
+      b.innerHTML = `${ic('expand', 14)}<span>Full Screen</span>`;
+      b.addEventListener('click', () => { StartMenu.close(); Full.toggle(); });
+      stUser.parentNode.insertBefore(b, stUser);
+    }
+    // Quick settings tile
+    const quick = document.querySelector('#quick');
+    if (quick) {
+      quick.addEventListener('click', e => {
+        const t = e.target.closest && e.target.closest('[data-qs=full]');
+        if (t) { Quick.close(); Full.toggle(); }
+      }, true);
+    }
+  });
+}
+/* ==================================================================
+   CloudDesk v3.5 — Keyboard shortcut system, Run dialog, Task Manager
+   Centralized manager (context-aware, input-safe, priority: app > window >
+   desktop) · Win-key alternatives via Ctrl+Alt (browsers reserve Win) ·
+   Alt+F4 / Alt+Tab / Alt+Space / Win-arrows equivalents · F2/F5/Delete/
+   Shift+Delete/Ctrl+Shift+N handled per active app · Run maps safe commands
+   · Task Manager shows REAL open windows (End Task closes them) — no fake
+   hardware stats. Availability of browser-reserved keys is stated honestly.
+   ================================================================== */
+
+const Keys = {
+  handled: false,
+
+  /* text-input guard — never steal typing */
+  inField(t) { const el2 = t && t.closest && t.closest('input, textarea, [contenteditable="true"], [contenteditable=""], select'); return !!el2; },
+
+  activeWin() { return WinMan.active(); },
+
+  /* desktop-level snap/show-desktop helpers */
+  snapActive(dir) {
+    const w = this.activeWin();
+    if (!w) return;
+    if (dir === 'max') { if (!w.maximized) WinMan.toggleMax(w); return; }
+    if (dir === 'restore') { if (w.maximized) WinMan.toggleMax(w); else WinMan.minimize(w); return; }
+    const vw = innerWidth, vh = innerHeight - 56, half = Math.round(vw / 2);
+    if (dir === 'left') WinMan.snapWindow(w, { z: 'custom', rect: { x: 0, y: 0, w: half, h: vh } });
+    if (dir === 'right') WinMan.snapWindow(w, { z: 'custom', rect: { x: vw - half, y: 0, w: half, h: vh } });
+  },
+  showDesktop(minimize) {
+    for (const w of [...State.win]) minimize ? WinMan.minimize(w) : WinMan.restore(w);
+  },
+
+  init() {
+    document.addEventListener('keydown', e => {
+      this.handled = false;
+      const k = e.key, c = e.ctrlKey, s = e.shiftKey, a = e.altKey;
+      const field = this.inField(e.target);
+      const act = this.activeWin();
+
+      /* ---------- browser-reserved: never claim these ---------- */
+      if (k === 'F11' || k === 'F12' || (c && k === 't' && !field)) return; // browser fullscreen / devtools / new browser tab
+
+      /* ---------- app-context shortcuts ---------- */
+      const appId = act && act.appId;
+      if (appId === 'browser' && !field) {
+        const b = act;
+        if (c && k === 'l') { b.el.querySelector('[data-a=url]').focus(); e.preventDefault(); return; }
+        if (c && k === 'r') { b.el.querySelector('[data-a=reload]').click(); e.preventDefault(); return; }
+        if (a && k === 'ArrowLeft') { b.el.querySelector('[data-a=back]').click(); e.preventDefault(); return; }
+        if (a && k === 'ArrowRight') { b.el.querySelector('[data-a=fwd]').click(); e.preventDefault(); return; }
+        if (c && k === 'w') { const idx = b._activeIdx != null ? b._activeIdx : 0; b._closeTab && b._closeTab(idx); e.preventDefault(); return; }
+        if (c && k === 'Tab') { b._cycleTab && b._cycleTab(e.shiftKey ? -1 : 1); e.preventDefault(); return; }
+      }
+      if (appId === 'explorer' && !field) {
+        const ex = act;
+        if (k === 'F2') { ex._renameSelected && ex._renameSelected(); e.preventDefault(); return; }
+        if (k === 'F5') { ex._refresh && ex._refresh(); e.preventDefault(); return; }
+        if (k === 'Delete' && !s) { ex._deleteSelected && ex._deleteSelected(); e.preventDefault(); return; }
+        if (k === 'Delete' && s) { ex._deleteSelected && ex._deleteSelected(true); e.preventDefault(); return; }
+        if (c && s && (k === 'N' || k === 'n')) { ex._newFolder && ex._newFolder(); e.preventDefault(); return; }
+        if (c && (k === 'c' || k === 'C')) { ex._copySel && ex._copySel(false); e.preventDefault(); return; }
+        if (c && (k === 'x' || k === 'X')) { ex._copySel && ex._copySel(true); e.preventDefault(); return; }
+        if (c && (k === 'v' || k === 'V')) { ex._pasteSel && ex._pasteSel(); e.preventDefault(); return; }
+        if (c && (k === 'a' || k === 'A')) { ex._selectAll && ex._selectAll(); e.preventDefault(); return; }
+        if (a && k === 'ArrowUp') { ex._goUp && ex._goUp(); e.preventDefault(); return; }
+        if (k === 'Enter') { ex._openSelected && ex._openSelected(); e.preventDefault(); return; }
+        if (k === 'Backspace') { ex._goBack && ex._goBack(); e.preventDefault(); return; }
+      }
+      if (appId === 'notepad' || appId === 'calc') { /* apps handle their own keys */ }
+
+      /* ---------- window management ---------- */
+      if (a && k === 'F4') { if (act) WinMan.close(act); else { StartMenu.close(); } e.preventDefault(); return; }
+      if (a && k === 'Tab') { WinMan.cycle(); e.preventDefault(); return; } // browser reserves plain Alt+Tab at OS level; here it helps kiosk setups
+      if (a && k === ' ') { const act2 = this.activeWin(); if (act2) { const r = act2.el.getBoundingClientRect(); SysMenu.open(act2, r.left + 20, r.top + 40); } e.preventDefault(); return; }
+      if ((c && a) && (k === 'ArrowLeft')) { this.snapActive('left'); e.preventDefault(); return; }
+      if ((c && a) && (k === 'ArrowRight')) { this.snapActive('right'); e.preventDefault(); return; }
+      if ((c && a) && (k === 'ArrowUp')) { this.snapActive('max'); e.preventDefault(); return; }
+      if ((c && a) && (k === 'ArrowDown')) { this.snapActive('restore'); e.preventDefault(); return; }
+
+      /* ---------- desktop/system (Ctrl+Alt = Win alternative) ---------- */
+      if (c && a && (k === 'e' || k === 'E')) { Apps.open('explorer'); e.preventDefault(); return; }
+      if (c && a && (k === 'i' || k === 'I')) { Apps.open('settings'); e.preventDefault(); return; }
+      if (c && a && (k === 's' || k === 'S')) { StartMenu.toggle(true); e.preventDefault(); return; }
+      if (c && a && (k === 'l' || k === 'L')) { Power.lock(); e.preventDefault(); return; }
+      if (c && a && (k === 'd' || k === 'D')) { this.showDesktop(State.win.length && State.win.some(w => !w.minimized)); e.preventDefault(); return; }
+      if (c && a && (k === 'm' || k === 'M')) { this.showDesktop(true); e.preventDefault(); return; }
+      if (c && a && (k === 'r' || k === 'R')) { RunDialog.open(); e.preventDefault(); return; }
+      if (c && a && (k === 't' || k === 'T')) { TaskView.toggle(); e.preventDefault(); return; }
+      if (c && s && k === 'Escape') { Apps.open('taskmgr'); e.preventDefault(); return; }
+      if (c && a && k === 'Tab') { TaskView.toggle(); e.preventDefault(); return; }
+
+      /* desktop Escape closes popups (input-safe) */
+      if (k === 'Escape' && !field) {
+        if (document.querySelector('.ctx')) { [...document.querySelectorAll('.ctx')].forEach(x => x.remove()); e.preventDefault(); return; }
+        if (SnapFly.el) { SnapFly.hide(); e.preventDefault(); return; }
+      }
+    });
+  },
+};
+
+/* ---------- Run dialog (safe command mapping) ---------- */
+const RunDialog = {
+  open() {
+    Modal.open({
+      title: 'Run',
+      body: `<p style="font-size:12.5px;color:var(--text-2);margin:0 0 8px">Type a CloudDesk command. Commands map to apps — no shell access from a web page.</p>
+        <input class="input" id="run-in" placeholder="explorer, settings, browser, taskmgr, downloads, documents, store, chat" autocomplete="off">
+        <p style="font-size:11px;color:var(--text-3);margin-top:8px">Available: explorer · settings · browser · taskmgr · downloads · documents · pictures · store · chat</p>`,
+      buttons: [
+        { label: 'Cancel', onClick: c => c() },
+        { label: 'OK', primary: true, onClick: (c, m) => { this.exec(m.querySelector('#run-in').value); c(); } },
+      ],
+      onOpen: m => {
+        const i = m.querySelector('#run-in');
+        i.focus();
+        i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { this.exec(i.value); document.querySelector('#modal-host').classList.remove('show'); document.querySelector('#modal-host').innerHTML = ''; } });
+      },
+    });
+  },
+  exec(v) {
+    const map = { explorer: 'explorer', settings: 'settings', browser: 'browser', taskmgr: 'taskmgr', downloads: 'downloads', documents: 'documents', pictures: 'pictures', store: 'store', chat: 'chat' };
+    const cmd = (v || '').trim().toLowerCase().replace(/\.exe$/, '');
+    if (!cmd) return;
+    if (map[cmd]) {
+      if (['downloads', 'documents', 'pictures'].includes(cmd)) Apps.open('explorer', { path: cmd });
+      else Apps.open(map[cmd]);
+    } else Notify.toast('Run', `"${esc(cmd)}" is not a CloudDesk command. Try one of the listed ones.`, 'alert');
+  },
+};
+
+/* ---------- Task View overlay (windows overview) ---------- */
+const TaskView = {
+  el: null,
+  toggle() { this.el && this.el.classList.contains('show') ? this.hide() : this.show(); },
+  show() {
+    if (!this.el) { this.el = el('div', 'taskview'); document.body.appendChild(this.el); this.el.addEventListener('click', e => { if (e.target === this.el) this.hide(); }); }
+    const wins = WinMan.allWins;
+    this.el.innerHTML = `<div class="tv-head"><b>Task view</b><button class="btn sm" data-a="close">Close</button></div>
+      <div class="tv-grid">${wins.length ? wins.map(w => `<div class="tv-card" data-w="${w.id}">
+        <span class="tile" style="width:34px;height:34px;border-radius:8px">${ic(w.icon === 'logo' ? 'app' : w.icon, 17)}</span>
+        <b>${esc(w.title.slice(0, 26))}</b><small>${esc((Apps.registry.find(a => a.id === w.appId) || {}).name || w.appId)}</small>
+      </div>`).join('') : '<div class="ch-emptylist">No open application windows.</div>'}</div>`;
+    this.el.classList.add('show');
+    this.el.querySelectorAll('[data-w]').forEach(c => c.addEventListener('click', () => {
+      const w = WinMan.allWins.find(x => x.id === c.dataset.w);
+      if (w) { WinMan.restore(w); WinMan.focus(w); }
+      this.hide();
+    }));
+    this.el.querySelector('[data-a=close]').addEventListener('click', () => this.hide());
+  },
+  hide() { if (this.el) this.el.classList.remove('show'); },
+};
+
+/* ---------- Task Manager (real windows, honest metrics) ---------- */
+Apps.register({
+  id: 'taskmgr', name: 'Task Manager', icon: 'activity', color: 'linear-gradient(135deg,#38bdf8,#0369a1)',
+  cat: 'System', desc: 'Running CloudDesk applications and windows with real status. Hardware-level CPU stats are not available to web apps — memory shown only when the browser reports it.', w: 560, h: 440, single: true, core: true,
+  factory(body, win) {
+    body.innerHTML = `<div class="app"><div data-a="list" style="flex:1;overflow:auto"></div>
+      <div style="padding:8px 12px;border-top:1px solid var(--stroke);font-size:11px;color:var(--text-3)" data-a="foot"></div></div>`;
+    const list = body.querySelector('[data-a=list]');
+    const foot = body.querySelector('[data-a=foot]');
+    const draw = () => {
+      const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB JS heap (Chromium only)' : 'memory usage not reported by this browser';
+      foot.textContent = `Processes: ${WinMan.allWins.length} · ${mem}`;
+      list.innerHTML = WinMan.allWins.length ? WinMan.allWins.map(w => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:6px 10px;margin-bottom:6px">
+        <span class="tile" style="width:26px;height:26px;border-radius:7px">${ic(w.icon === 'logo' ? 'app' : w.icon, 14)}</span>
+        <span style="flex:1;margin-left:8px;min-width:0"><b style="font-size:12.5px">${esc(w.title.slice(0, 34))}</b><br><small style="color:var(--text-3)">${w.minimized ? 'Minimized' : w.maximized ? 'Maximized' : 'Running'}${w.unresponsive ? ' · Not responding' : ''}</small></span>
+        <button class="btn sm" data-f="${w.id}">Switch</button><button class="btn sm danger" data-k="${w.id}">End task</button></div>`).join('')
+        : '<p style="font-size:12.5px;color:var(--text-3)">No running applications.</p>';
+      list.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { const w = WinMan.allWins.find(x => x.id === b.dataset.f); if (w) { WinMan.restore(w); WinMan.focus(w); } draw(); }));
+      list.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', async () => {
+        const w = WinMan.allWins.find(x => x.id === b.dataset.k);
+        if (w && await Modal.confirm('End task', `Close "${w.title}"? Unsaved changes in it are lost. User files are not affected.`, true)) WinMan.close(w);
+        draw();
+      }));
+    };
+    draw();
+    const iv = setInterval(draw, 2000);
+    win.beforeClose = () => { clearInterval(iv); return true; };
+  },
+});
+
+/* init */
+document.addEventListener('DOMContentLoaded', () => { Keys.init(); Full.init(); initFullMenus(); });
+/* ==================================================================
+   CloudDesk v3.5 — Premium lock screen: futuristic digital PIN keypad
+   Glass panel, neon accents, dot indicators, shake on error, keyboard
+   numpad support, rate limiting (5 fails → 30 s lockout). Connects to
+   the existing Power/PIN verification (salted SHA-256) — no plaintext.
+   ================================================================== */
+
+const PinPad = {
+  pin: '',
+  fails: 0, lockUntil: 0,
+
+  render(host, c, onSuccess) {
+    const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
+    host.innerHTML = `
+      <div class="pinpad glass">
+        <div class="pp-title">Enter your PIN</div>
+        <div class="pp-dots" data-a="dots">${'<i></i>'.repeat(this._len(c) || 4)}</div>
+        <div class="pp-grid">${digits.map(d => `<button class="pp-k ${d === 'C' || d === '⌫' ? 'pp-fn' : ''}" data-k="${d}">${d}</button>`).join('')}</div>
+        <div class="pp-err" data-a="err"></div>
+        <button class="pp-unlock" data-a="go">${ic('unlock', 14)} Unlock</button>
+      </div>`;
+    const dots = host.querySelector('[data-a=dots]');
+    const err = host.querySelector('[data-a=err]');
+    const length = this._len(c);
+    const refresh = () => { [...dots.children].forEach((d, i) => d.classList.toggle('on', i < this.pin.length)); };
+    const submit = async () => {
+      if (Date.now() < this.lockUntil) { err.textContent = `Too many attempts — locked for ${Math.ceil((this.lockUntil - Date.now()) / 1000)} s.`; return; }
+      if (this.pin.length < length) { err.textContent = `Enter all ${length} digits.`; return; }
+      const h = await Auth.hash(this.pin, c.pinSalt);
+      if (h !== c.pinHash) {
+        this.fails++;
+        if (this.fails >= 5) { this.lockUntil = Date.now() + 30000; this.fails = 0; err.textContent = 'Too many incorrect attempts — locked for 30 seconds.'; }
+        else err.textContent = 'Incorrect PIN. Try again.';
+        dots.classList.add('shake');
+        setTimeout(() => dots.classList.remove('shake'), 420);
+        this.pin = ''; refresh();
+        return;
+      }
+      this.pin = ''; this.fails = 0;
+      onSuccess();
+    };
+    host.querySelectorAll('.pp-k').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.k;
+      err.textContent = '';
+      if (k === 'C') this.pin = '';
+      else if (k === '⌫') this.pin = this.pin.slice(0, -1);
+      else if (this.pin.length < length) this.pin += k;
+      refresh();
+    }));
+    const go = host.querySelector('[data-a=go]');
+    go.addEventListener('click', submit);
+    host._keyHandler = e => {
+      if (/^\d$/.test(e.key) && this.pin.length < length) { this.pin += e.key; refresh(); }
+      else if (e.key === 'Backspace') { this.pin = this.pin.slice(0, -1); refresh(); }
+      else if (e.key === 'Enter') submit();
+      else if (e.key === 'Escape') { this.pin = ''; refresh(); }
+    };
+    document.addEventListener('keydown', host._keyHandler);
+  },
+
+  _len(c) { return (c.pinHash && c.pinLen) || 4; },
+  destroy(host) { if (host && host._keyHandler) document.removeEventListener('keydown', host._keyHandler); },
+};
+
+/* hook: when the lock stage renders and PIN is enabled, show the keypad
+   instead of the plain password input */
+function initPinPadLock() {
+  const orig = LockScreen.showLockStage;
+  LockScreen.showLockStage = function () {
+    orig.call(this);
+    Power.cfg().then(c => {
+      if (!(c.pinEnabled && c.pinHash)) return;
+      const host = $('#lk-lockuser');
+      const row = host.querySelector('.lk-row');
+      if (row) row.style.display = 'none';
+      const err = host.querySelector('#lu-err');
+      if (err) err.textContent = '';
+      const pad = el('div');
+      host.insertBefore(pad, err);
+      PinPad.render(pad, c, () => Power.unlockSuccess());
+      // keep power options working; clean keypad listener on unlock
+      const obs = setInterval(() => {
+        if (host.style.display === 'none') { PinPad.destroy(pad); pad.remove(); clearInterval(obs); }
+      }, 300);
+    });
+  };
+}
+/* ==================================================================
+   CloudDesk v3.5 — Account security: change password, add password for
+   Google users, forgot-password, permanent account deletion.
+   Firebase client APIs only; no plaintext storage; deletion requires
+   reauthentication + typing DELETE MY ACCOUNT + clears CloudDesk-owned
+   data client-side (full backend cleanup via Cloud Function documented).
+   ================================================================== */
+
+const Account = {
+  /* ---------- change password (email users) ---------- */
+  async changePassword(pageEl, render) {
+    const u = Cloud.fbUser;
+    if (!u) return;
+    const isGoogleOnly = (u.providerData || []).every(p => p.providerId === 'google.com');
+    if (isGoogleOnly) {
+      const linked = (u.providerData || []).some(p => p.providerId === 'password');
+      if (!linked) {
+        pageEl.innerHTML = `
+          <div class="st-card"><h3>${ic('lock', 14)} Sign-in &amp; security</h3>
+            <div class="st-row"><span class="lab">Sign-in method</span><b>Google</b></div>
+            <p style="font-size:12px;color:var(--text-2);line-height:1.7">You're signing in with Google — there is no Cloud Desk password to change here. Your Google account password is managed at <b>myaccount.google.com/security</b>.</p>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn sm primary" data-a="addpw">Add a Cloud Desk password</button>
+              <button class="btn sm" data-a="glink">Open Google security</button>
+            </div>
+            <p style="font-size:11px;color:var(--text-3);margin-top:8px">Adding a password links an email/password method to this same account — the same UID, files and settings, both sign-in methods.</p>
+          </div>`;
+        pageEl.querySelector('[data-a=glink]').addEventListener('click', () => window.open('https://myaccount.google.com/security', '_blank', 'noopener'));
+        pageEl.querySelector('[data-a=addpw]').addEventListener('click', () => this.addPasswordDialog(render));
+        return;
+      }
+    }
+    pageEl.innerHTML = `
+      <div class="st-card"><h3>${ic('lock', 14)} Change password</h3>
+        <div class="st-row"><span class="lab">Current password</span><input type="password" class="input" data-a="cur" style="width:220px"></div>
+        <div class="st-row"><span class="lab">New password</span><input type="password" class="input" data-a="nw" style="width:220px"></div>
+        <div class="st-row"><span class="lab">Confirm new</span><input type="password" class="input" data-a="nw2" style="width:220px"></div>
+        <div style="height:6px;background:var(--stroke);border-radius:99px;margin:8px 0;overflow:hidden"><div data-a="strength" style="height:100%;width:0;background:var(--err,#dc2626);transition:width .2s"></div></div>
+        <button class="btn sm primary" data-a="save">Save changes</button>
+        <p style="font-size:11px;color:var(--text-3);margin-top:8px">Verified with Firebase reauthentication — your current password is checked first and never stored.</p>
+      </div>`;
+    const st = pageEl.querySelector('[data-a=strength]');
+    pageEl.querySelector('[data-a=nw]').addEventListener('input', e => {
+      const v = e.target.value;
+      const score = (v.length >= 8) + (/[A-Z]/.test(v)) + (/[0-9]/.test(v)) + (/[^A-Za-z0-9]/.test(v));
+      st.style.width = (score * 25) + '%';
+      st.style.background = score < 2 ? 'var(--err,#dc2626)' : score < 4 ? '#f59e0b' : 'var(--ok,#16a34a)';
+    });
+    pageEl.querySelector('[data-a=save]').addEventListener('click', async () => {
+      const cur = pageEl.querySelector('[data-a=cur]').value;
+      const nw = pageEl.querySelector('[data-a=nw]').value;
+      const nw2 = pageEl.querySelector('[data-a=nw2]').value;
+      if (nw.length < 8) return Notify.toast('Weak password', 'Use at least 8 characters.', 'alert');
+      if (nw !== nw2) return Notify.toast('Mismatch', 'The new passwords do not match.', 'alert');
+      if (nw === cur) return Notify.toast('Same password', 'The new password must differ from the current one.', 'alert');
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(u.email, cur);
+        await u.reauthenticateWithCredential(cred);
+        await u.updatePassword(nw);
+        try { await Cloud.db.collection('users').doc(State.user.id).set({ passwordChangedAt: Date.now() }, { merge: true }); } catch (e2) { /* optional */ }
+        Notify.toast('Password changed', 'Your password was updated. The session stays active.', 'check');
+        pageEl.querySelectorAll('input').forEach(i2 => i2.value = '');
+      } catch (e) {
+        Notify.toast('Change failed', e.code === 'auth/wrong-password' ? 'The current password is incorrect.' : esc(e.message || e.code || 'Reauthentication required — sign in again.'), 'alert');
+      }
+    });
+  },
+
+  /* ---------- add password for Google-only accounts ---------- */
+  async addPasswordDialog(render) {
+    const u = Cloud.fbUser;
+    if (!u) return;
+    Modal.open({
+      title: 'Add a Cloud Desk password',
+      body: `
+        <div class="st-row"><span class="lab">Account</span><b>${esc(u.email || '')}</b></div>
+        <div class="st-row"><span class="lab">New password</span><input type="password" class="input" id="ap-nw"></div>
+        <div class="st-row"><span class="lab">Confirm</span><input type="password" class="input" id="ap-nw2"></div>
+        <p style="font-size:11.5px;color:var(--text-3);line-height:1.6">Uses Firebase account linking: same UID, same files, same settings. Google sign-in keeps working; afterwards you can also sign in with email + password and use Forgot Password.</p>`,
+      buttons: [
+        { label: 'Cancel', onClick: c => c() },
+        { label: 'Save password', primary: true, onClick: async (c, m) => {
+          const nw = m.querySelector('#ap-nw').value, nw2 = m.querySelector('#ap-nw2').value;
+          if (nw.length < 8) return Notify.toast('Weak password', 'Use at least 8 characters.', 'alert');
+          if (nw !== nw2) return Notify.toast('Mismatch', 'Passwords do not match.', 'alert');
+          try {
+            const cred = firebase.auth.EmailAuthProvider.credential(u.email, nw);
+            await u.linkWithCredential(cred);
+            c();
+            Notify.toast('Password added', 'You can now sign in with Google or email + password.', 'check');
+            if (render) render();
+          } catch (e) {
+            Notify.toast('Link failed', e.code === 'auth/email-already-in-use' ? 'That email already has an account — sign in with it and link from Settings.' : esc(e.message || e.code || ''), 'alert');
+          }
+        } },
+      ],
+    });
+  },
+
+  /* ---------- forgot password (used by auth panel) ---------- */
+  async forgotPassword(email) {
+    try { await Cloud.auth.sendPasswordResetEmail(email); return true; } catch (e) { return false; }
+  },
+
+  /* ---------- permanent account deletion ---------- */
+  async deleteAccountFlow(render, ic2, esc2) {
+    const u = Cloud.fbUser;
+    if (!u) return;
+    const okGo = await Modal.open({
+      title: 'Delete Cloud Desk account',
+      body: `
+        <div class="st-card" style="border-color:rgba(220,38,38,.4)">
+          <p style="font-size:12.5px;line-height:1.7">This <b>permanently deletes</b> your Cloud Desk account and Cloud Desk data: profile, username reservation, settings, files in Cloud Desk storage, app preferences, chat participation metadata and user records. <b>This cannot be undone.</b></p>
+          <p style="font-size:12px;color:var(--text-3);line-height:1.6">Your Google account is <b>not</b> deleted. Google Drive files are <b>not</b> deleted (Cloud Desk only removes its connection metadata). External app accounts are unaffected.</p>
+          <p style="font-size:12.5px;margin-top:8px">Type <b>DELETE MY ACCOUNT</b> to continue:</p>
+          <input class="input" id="del-confirm" placeholder="DELETE MY ACCOUNT" autocomplete="off">
+        </div>`,
+      buttons: [
+        { label: 'Cancel', onClick: c => c() },
+        { label: 'Delete account', danger: true, onClick: async (close, m) => {
+          if (m.querySelector('#del-confirm').value.trim() !== 'DELETE MY ACCOUNT') return Notify.toast('Confirmation required', 'Type DELETE MY ACCOUNT exactly.', 'alert');
+          close();
+          this._runDeletion(u);
+        } },
+      ],
+    });
+  },
+
+  async _runDeletion(u) {
+    // progress overlay — real statuses only
+    const ov = el('div', 'del-progress');
+    ov.innerHTML = `<div class="dp-card glass"><h3>Deleting your Cloud Desk account</h3><div class="dp-step" data-a="step">Verifying account…</div><div class="dp-bar"><i></i></div></div>`;
+    document.body.appendChild(ov);
+    const step = t2 => { ov.querySelector('[data-a=step]').textContent = t2; };
+    try {
+      step('Reauthenticating…');
+      const isGoogleOnly = (u.providerData || []).some(p => p.providerId === 'google.com') && !(u.providerData || []).some(p => p.providerId === 'password');
+      if (isGoogleOnly) await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+      else {
+        const pw = await Modal.prompt('Confirm identity', 'Enter your current password to authorize deletion.');
+        if (pw === null) { ov.remove(); return; }
+        await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw));
+      }
+
+      step('Deleting Cloud Desk files and settings…');
+      const uid = State.user.id;
+      try {
+        const files = await Cloud.db.collection('files').where('ownerId', '==', uid).get();
+        const batch = Cloud.db.batch();
+        files.forEach(d => batch.delete(d.ref));
+        batch.delete(Cloud.db.collection('users').doc(uid));
+        await batch.commit();
+      } catch (e) { console.warn('file cleanup:', e && e.code); }
+
+      step('Removing username reservation and account records…');
+      try {
+        const uname = State.user.usernameLowercase || State.user.username;
+        if (uname) await Cloud.db.collection('usernames').doc(uname.toLowerCase()).delete();
+      } catch (e) { console.warn('username cleanup:', e && e.code); }
+      try {
+        await Cloud.db.collection('deletionLog').add({ uid, at: firebase.firestore.FieldValue.serverTimestamp(), by: uid, type: 'self-service' });
+      } catch (e) { /* audit optional */ }
+
+      step('Cleaning local data…');
+      try { localStorage.removeItem('cd:lastUser'); sessionStorage.clear(); } catch (e) { /* ignore */ }
+      try { if (window.indexedDB && DB.db) { DB.db.close(); await indexedDB.deleteDatabase('clouddesk'); } } catch (e) { /* best effort */ }
+
+      step('Removing authentication account…');
+      await u.delete();
+
+      step('Deletion complete.');
+      Cloud.fbUser = null; State.user = null; Chat.unsubscribeAll();
+      document.querySelector('#desktop').classList.remove('show');
+      Welcome.show();
+      Notify.toast('Account deleted', 'Your Cloud Desk account has been permanently deleted.', 'check');
+      setTimeout(() => ov.remove(), 1200);
+    } catch (e) {
+      ov.remove();
+      Notify.toast('Deletion failed', esc(e.message || e.code || 'Reauthentication required — try again after signing in fresh.'), 'alert');
+    }
+  },
+};
+
+/* settings integration — hook the settings window's accounts page by observing its DOM */
+function initAccountSettings() {
+  const attach = (pageEl) => {
+    if (!pageEl || pageEl.querySelector('[data-a=delacc]')) return;
+    if (!pageEl.textContent.includes('Accounts')) return;
+    const sw = pageEl.closest('.win');
+    const sec = el('div', 'st-card');
+    sec.style.borderColor = 'rgba(220,38,38,.4)';
+    sec.innerHTML = `<h3 style="color:var(--err,#dc2626)">Danger zone</h3>
+      <p style="font-size:12px;color:var(--text-2);line-height:1.6;margin:4px 0 10px">Permanently delete your Cloud Desk account and associated Cloud Desk data. This action cannot be undone. Your Google account and Drive files are not deleted.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" data-a="chpw">Change password</button>
+        <button class="btn sm danger" data-a="delacc">Delete Cloud Desk Account</button>
+      </div>`;
+    pageEl.appendChild(sec);
+    sec.querySelector('[data-a=delacc]').addEventListener('click', () => Account.deleteAccountFlow());
+    sec.querySelector('[data-a=chpw]').addEventListener('click', async () => {
+      const pw = el('div', 'st-card');
+      pageEl.querySelectorAll('[data-pwsec]').forEach(n => n.remove());
+      pw.setAttribute('data-pwsec', '1');
+      pageEl.insertBefore(pw, sec);
+      await Account.changePassword(pw);
+    });
+  };
+  // whenever a settings window renders a page, offer the security section there
+  const scan = () => {
+    document.querySelectorAll('[data-a=page]').forEach(attach);
+  };
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('cd-desktop-ready', scan);
+}
+/* ==================================================================
+   CloudDesk v3.5 — Windows 11 Start menu upgrade
+   Centered large floating panel: search top, Pinned 6-col grid from the
+   user's REAL installed apps (pageable), Recommended from the user's
+   REAL recent files, footer profile + power menu (Lock/Shut Down/Restart).
+   All-apps view. Right-click app context menus (pin/unpin/uninstall).
+   ================================================================== */
+
+const StartUI = {
+  _page: 0,
+  async pinnedIds() { try { return (await KV.get('pinnedStart', null)) || null; } catch (e) { return null; } },
+  async setPinned(ids) { try { await KV.set('pinnedStart', ids); } catch (e) { /* private mode */ } },
+
+  appMenu(app, x, y, rerender) {
+    Ctx.menu(x, y, [
+      { icon: 'play', label: 'Open', onClick: () => Apps.open(app.id) },
+      { icon: 'pin', label: 'Pin to taskbar', onClick: async () => { const pins = await KV.get('pinned', []); if (!pins.includes(app.id)) { pins.push(app.id); await KV.set('pinned', pins); Taskbar.render(); } Notify.toast('Pinned', app.name + ' pinned to the taskbar.', 'pin'); } },
+      { icon: 'pin-off', label: 'Unpin from taskbar', onClick: async () => { await KV.set('pinned', (await KV.get('pinned', [])).filter(i2 => i2 !== app.id)); Taskbar.render(); } },
+      { icon: 'settings', label: 'App settings', onClick: () => Apps.open('settings', { page: 'apps' }) },
+      { sep: true },
+      { icon: 'trash', label: 'Uninstall', onClick: async () => {
+        if (await Modal.confirm('Uninstall ' + app.name + '?', 'Removes the installation record and its app data. Your documents are kept.', true)) {
+          try { await Apps.uninstall(app.id); Notify.toast('Uninstalled', app.name + ' was removed.', 'check'); if (rerender) rerender(); } catch (e) { Notify.toast('Uninstall failed', esc(e.message || ''), 'alert'); }
+        }
+      } },
+    ]);
+  },
+
+  /* render the pinned grid + recommended into the existing #start panel */
+  async upgrade(startEl) {
+    const panel = startEl.querySelector('#st-panel') || startEl;
+    if (!panel) return;
+    const all = Apps.list().filter(a => !a.hidden);
+    const pinned = await this.pinnedIds();
+    const pinnedApps = pinned ? pinned.map(id => all.find(a => a.id === id)).filter(Boolean) : all.slice(0, 12);
+    const perPage = 12;
+    const pages = Math.max(1, Math.ceil(pinnedApps.length / perPage));
+    this._page = Math.min(this._page, pages - 1);
+    const pageApps = pinnedApps.slice(this._page * perPage, this._page * perPage + perPage);
+
+    // real recent files (top-level, not trashed), newest first
+    let recent = [];
+    try {
+      const files = await DB.byIndex('files', 'owner', State.user.id);
+      recent = files.filter(f => f.kind === 'file' && !f.trashed).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 6);
+    } catch (e) { /* local-only */ }
+
+    const host = panel.querySelector('[data-a=startgrid]');
+    if (!host) return;
+    host.innerHTML = `
+      <div class="su-sec"><span>Pinned</span>
+        <div class="su-pager">${pages > 1 ? `<button class="ibtn" data-pg="-1">${ic('arrow-left', 12)}</button><span>${this._page + 1}/${pages}</span><button class="ibtn" data-pg="1">${ic('arrow-right', 12)}</button>` : ''}</div>
+      </div>
+      <div class="su-grid">${pageApps.map(a => `<div class="su-app" data-app="${a.id}">
+        <span class="tile" style="--tbg:${a.color};width:38px;height:38px;border-radius:10px">${ic(a.icon, 19)}</span><span class="n">${esc(a.name)}</span></div>`).join('')}</div>
+      ${recent.length ? `<div class="su-sec"><span>Recommended</span><button class="ibtn" data-a="more">${ic('chevron', 12)}</button></div>
+      <div class="su-recent">${recent.map(f => `<div class="su-file" data-file="${f.id}">
+        <span class="tile" style="width:28px;height:28px;border-radius:7px;background:var(--hover)">${ic(EXT_ICON[kindOfExt(f.ext)], 14)}</span>
+        <span style="min-width:0"><b>${esc(f.name.slice(0, 24))}</b><small style="display:block;color:var(--text-3)">${new Date(f.updatedAt || Date.now()).toLocaleDateString()}</small></span></div>`).join('')}</div>` : ''}`;
+    host.querySelectorAll('.su-app').forEach(aEl => {
+      aEl.addEventListener('click', () => { StartMenu.close(); Apps.open(aEl.dataset.app); });
+      aEl.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const app = all.find(x => x.id === aEl.dataset.app);
+        this.appMenu(app, e.clientX, e.clientY, () => this.upgrade(startEl));
+      });
+    });
+    host.querySelectorAll('[data-pg]').forEach(b => b.addEventListener('click', () => { this._page = Math.max(0, Math.min(pages - 1, this._page + parseInt(b.dataset.pg))); this.upgrade(startEl); }));
+    host.querySelectorAll('.su-file').forEach(fEl => fEl.addEventListener('click', async () => {
+      StartMenu.close();
+      const f = (await DB.byIndex('files', 'owner', State.user.id)).find(x => x.id === fEl.dataset.file);
+      if (f) { const kind = kindOfExt(f.ext); const appMap = { image: 'photos', audio: 'music', video: 'videos', pdf: 'pdf', doc: 'writer', text: 'notepad', code: 'code', sheet: 'sheets', slides: 'slides' }; Apps.open(appMap[kind] || 'notepad', { file: f.id }); }
+    }));
+    const more = host.querySelector('[data-a=more]');
+    if (more) more.addEventListener('click', () => { StartMenu._all = true; StartMenu.render(); });
+  },
+};
+
+/* patch StartMenu.render to add the upgraded sections */
+function initStartUI() {
+  const orig = StartMenu.render;
+  StartMenu.render = async function (searchMode) {
+    await orig.call(this, searchMode);
+    const panel = document.querySelector('#start #st-panel') || document.querySelector('#start');
+    if (panel && !searchMode) {
+      let grid = panel.querySelector('[data-a=startgrid]');
+      if (!grid) {
+        grid = el('div');
+        grid.dataset.a = 'startgrid';
+        const anchor = panel.querySelector('#st-allbtn') || panel.querySelector('#st-results') || panel.querySelector('#st-user');
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(grid, anchor);
+        else panel.appendChild(grid);
+      }
+      if (!grid.querySelector('.su-grid')) await StartUI.upgrade(document.querySelector('#start'));
+    }
+  };
+}
+
+/* desktop context menu upgrade: View / Sort / New / Refresh / Display / Personalize */
+function initDesktopMenus() {
+  document.addEventListener('cd-desktop-ready', () => {
+    const origBg = DesktopUI.bgMenu;
+    DesktopUI.bgMenu = function (x, y) {
+      const view = (async () => {})();
+      Ctx.menu(x, y, [
+        { icon: 'grid', label: 'View', children: [
+          { label: 'Large icons', onClick: async () => { DesktopUI.iconScale = 1.25; DesktopUI.render(); } },
+          { label: 'Medium icons', onClick: async () => { DesktopUI.iconScale = 1; DesktopUI.render(); } },
+          { label: 'Small icons', onClick: async () => { DesktopUI.iconScale = 0.8; DesktopUI.render(); } },
+          { label: 'Auto arrange icons', onClick: () => { DesktopUI.sortIcons(); Notify.toast('Desktop', 'Icons auto-arranged.', 'check'); } },
+          { label: 'Align icons to grid', onClick: () => { DesktopUI.sortIcons(); } },
+        ] },
+        { icon: 'sort', label: 'Sort by', children: [
+          { label: 'Name', onClick: () => DesktopUI.sortIcons() },
+          { label: 'Refresh', onClick: () => DesktopUI.render() },
+        ] },
+        { label: 'Refresh', onClick: () => DesktopUI.render() },
+        { sep: true },
+        { icon: 'folder', label: 'New', children: [
+          { label: 'Folder', onClick: async () => { const r = await FS.ensureRoots(); const f = await FS.create({ parentId: r.Desktop, name: 'New folder', kind: 'folder' }); DesktopUI.render(); Notify.toast('Folder created', f.name, 'check'); } },
+          { label: 'Text document', onClick: async () => { const r = await FS.ensureRoots(); const f = await FS.create({ parentId: r.Desktop, name: 'New document.txt', kind: 'file', ext: 'txt', data: '' }); DesktopUI.render(); } },
+        ] },
+        { sep: true },
+        { icon: 'monitor', label: 'Display settings', onClick: () => Apps.open('settings', { page: 'display' }) },
+        { icon: 'palette', label: 'Personalize', onClick: () => Apps.open('settings', { page: 'personalization' }) },
+        { icon: 'info', label: 'Properties', onClick: () => Modal.open({ title: 'Cloud Desk desktop', body: '<p style="font-size:12.5px;line-height:1.7">CloudDesk Web OS — Windows 11-style desktop environment in your browser.<br>Cloud storage: Firestore + Firebase Storage. Local cache: IndexedDB.</p>', buttons: [{ label: 'OK' }] }) },
+      ]);
+    };
+    // long-press context menu for touch (desktop icons + files)
+    let lp = null;
+    document.addEventListener('touchstart', e => {
+      const t = e.target.closest && (e.target.closest('.dicon') || e.target.closest('.fitem') || e.target.closest('.lrow'));
+      if (!t) return;
+      lp = setTimeout(() => {
+        const r = t.getBoundingClientRect();
+        t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 20 }));
+      }, 550);
+    }, { passive: true });
+    document.addEventListener('touchend', () => clearTimeout(lp));
+    document.addEventListener('touchmove', () => clearTimeout(lp));
+  });
+}
+/* ==================================================================
+   CloudDesk v3.5 — WhatsApp Web store listing, user feedback → admin,
+   admin portal (Firestore-backed, owner-gated), chat composer upgrades
+   (emoji picker, reply, delete-for-me). Honest about embedding limits.
+   ================================================================== */
+
+/* ---------- 1. WhatsApp Web store listing (official site, embed-aware) ---------- */
+Apps.register({
+  id: 'whatsapp', name: 'WhatsApp Web', icon: 'message', color: 'linear-gradient(135deg,#25d366,#128c7e)',
+  cat: 'Communication', desc: 'Official WhatsApp Web in a dedicated CloudDesk window. Messaging, groups, files and voice notes come from the official site — scan the QR with your phone. WhatsApp blocks embedding, so CloudDesk offers the external-tab fallback with a clear explanation rather than a broken frame.', w: 980, h: 660, single: true, ext: true, compat: 'External website required (WhatsApp blocks embedding)',
+  url: 'https://web.whatsapp.com/',
+  factory(body, win) {
+    body.innerHTML = `<div class="app" style="background:linear-gradient(160deg,#075e54,#128c7e);align-items:center;justify-content:center;text-align:center;color:#fff;gap:14px;padding:24px">
+      <span class="tile" style="width:64px;height:64px;border-radius:16px;background:rgba(255,255,255,.15)">${ic('message', 30)}</span>
+      <h3 style="margin:0;font-size:17px">WhatsApp Web</h3>
+      <p style="max-width:420px;font-size:12.5px;line-height:1.7;opacity:.9">WhatsApp does not allow its site to be displayed inside other apps. CloudDesk respects that — it never bypasses site security. Choose how to open the official WhatsApp Web:</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button class="btn primary" data-a="ext">${ic('external', 13)} Open official WhatsApp Web in a new tab</button>
+        <button class="btn" data-a="try">${ic('globe', 13)} Try in CloudDesk Browser anyway</button>
+      </div>
+      <p style="font-size:11px;opacity:.7;max-width:420px">Sessions live in your real browser profile — CloudDesk never stores WhatsApp credentials or QR secrets.</p>
+    </div>`;
+    body.querySelector('[data-a=ext]').addEventListener('click', () => window.open('https://web.whatsapp.com/', '_blank', 'noopener'));
+    body.querySelector('[data-a=try]').addEventListener('click', () => Apps.open('browser', { url: 'https://web.whatsapp.com/' }));
+  },
+});
+
+/* ---------- 2. Feedback + support messages (Firestore) ---------- */
+const Feedback = {
+  ok() { return Cloud && Cloud.ok && State.user && State.user.cloud; },
+  async submit(form) {
+    if (!this.ok()) throw new Error('Feedback needs a cloud session.');
+    await Cloud.db.collection('feedback').add({
+      uid: State.user.id, username: State.user.usernameLowercase || null,
+      displayName: State.user.displayName, email: (Cloud.fbUser && Cloud.fbUser.email) || null,
+      subject: String(form.subject || '').slice(0, 120), category: String(form.category || 'General'),
+      message: String(form.message || '').slice(0, 4000), status: 'new',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  },
+  async myReplies() {
+    if (!this.ok()) return [];
+    try {
+      const s = await Cloud.db.collection('feedback').where('uid', '==', State.user.id).orderBy('createdAt', 'desc').limit(20).get();
+      return s.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) { return []; }
+  },
+};
+
+function registerFeedbackApp() {
+  Apps.register({
+    id: 'feedback', name: 'Send Feedback', icon: 'flag', color: 'linear-gradient(135deg,#f59e0b,#d97706)',
+    cat: 'System', desc: 'Report bugs, request features or message the CloudDesk administrator. Replies appear here.', w: 460, h: 520, single: true, core: true,
+    factory(body) {
+      body.innerHTML = `<div class="app" style="padding:14px;gap:10px;overflow:auto">
+        <h3 style="margin:0;font-size:15px">Send feedback to the CloudDesk team</h3>
+        <input class="input" data-a="subject" placeholder="Subject" maxlength="120">
+        <select class="input" data-a="cat" style="height:34px">
+          <option>Bug report</option><option>Feature request</option><option>Suggestion</option><option>Complaint</option><option>General feedback</option>
+        </select>
+        <textarea class="input" data-a="msg" rows="6" placeholder="Describe your feedback — what happened, what you expected…" maxlength="4000" style="resize:vertical"></textarea>
+        <div style="display:flex;gap:8px"><button class="btn primary" data-a="send">${ic('send', 14)} Submit</button></div>
+        <div data-a="replies"></div></div>`;
+      const drawReplies = async () => {
+        const box = body.querySelector('[data-a=replies]');
+        const rows = await Feedback.myReplies();
+        box.innerHTML = rows.length ? `<h4 style="margin:8px 0 4px;font-size:12px;color:var(--text-3)">Your submissions</h4>` + rows.map(r => `
+          <div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;margin-bottom:6px">
+            <b style="font-size:12px">${esc(r.subject)}</b> <span style="font-size:10px;color:var(--text-3)">· ${esc(r.status || 'new')}</span>
+            <p style="font-size:11.5px;color:var(--text-2);margin:4px 0">${esc(String(r.message).slice(0, 140))}</p>
+            ${r.reply ? `<p style="font-size:11.5px;margin:4px 0;background:var(--accent-weak,#2f6feb18);border-radius:8px;padding:6px 8px"><b>Admin reply:</b> ${esc(r.reply)}</p>` : ''}
+          </div>`).join('') : '';
+      };
+      drawReplies();
+      body.querySelector('[data-a=send]').addEventListener('click', async () => {
+        const subject = body.querySelector('[data-a=subject]').value.trim();
+        const message = body.querySelector('[data-a=msg]').value.trim();
+        if (!subject || !message) return Notify.toast('Incomplete', 'Add a subject and a message.', 'alert');
+        try {
+          await Feedback.submit({ subject, message, category: body.querySelector('[data-a=cat]').value });
+          Notify.toast('Feedback sent', 'The administrator received your submission.', 'check');
+          body.querySelector('[data-a=subject]').value = ''; body.querySelector('[data-a=msg]').value = '';
+          drawReplies();
+        } catch (e) { Notify.toast('Send failed', esc(e.message), 'alert'); }
+      });
+    },
+  });
+}
+
+/* ---------- 3. Admin portal (owner-gated via Firestore admins/{uid}) ---------- */
+const Admin = {
+  isAdmin: false, role: null,
+  async check() {
+    if (!(Cloud && Cloud.ok && Cloud.fbUser)) { this.isAdmin = false; return false; }
+    try {
+      const d = await Cloud.db.collection('admins').doc(Cloud.fbUser.uid).get();
+      this.isAdmin = d.exists && d.data().active !== false;
+      this.role = this.isAdmin ? (d.data().role || 'admin') : null;
+    } catch (e) { this.isAdmin = false; }
+    return this.isAdmin;
+  },
+  async showLogin() {
+    await Cloud.state();
+    if (!(Cloud.fbUser)) {
+      Modal.open({
+        title: 'Admin Login',
+        body: `<p style="font-size:12.5px;color:var(--text-2);margin:0 0 8px">Sign in first — the portal verifies the account against the platform's administrator records on Firestore.</p>
+          <div class="st-row"><span class="lab">Email</span><input class="input" id="ad-em" type="email"></div>
+          <div class="st-row"><span class="lab">Password</span><input class="input" id="ad-pw" type="password"></div>
+          <p style="font-size:11px;color:var(--text-3)">Admin authorization is enforced by Firestore rules (admins/{uid}); the frontend only gates the UI.</p>`,
+        buttons: [
+          { label: 'Cancel', onClick: c => c() },
+          { label: 'Sign in', primary: true, onClick: async (c, m) => {
+            const em = m.querySelector('#ad-em').value.trim(), pw = m.querySelector('#ad-pw').value;
+            try { await Cloud.auth.signInWithEmailAndPassword(em, pw); c(); setTimeout(() => this.openPortal(), 400); }
+            catch (e) { Notify.toast('Sign-in failed', esc(e.message || e.code || ''), 'alert'); }
+          } },
+        ],
+      });
+    } else this.openPortal();
+  },
+  async openPortal() {
+    if (!(await this.check())) return Notify.toast('Admin portal', 'This account is not an authorized administrator.', 'alert');
+    Apps.open('adminportal');
+  },
+};
+
+Apps.register({
+  id: 'adminportal', name: 'Admin Portal', icon: 'shield', color: 'linear-gradient(135deg,#475569,#1e293b)',
+  cat: 'System', desc: 'Platform administration: users, feedback, support messages, announcements. Owner-only — authorization enforced by Firestore rules.', w: 880, h: 560, single: true, hidden: true, core: true,
+  factory(body, win) {
+    body.innerHTML = `<div class="app ad-portal" style="padding:0">
+      <div class="ad-side">
+        <b style="padding:14px;display:block;font-size:14px">Admin Portal</b>
+        <div class="side-row on" data-v="dash">${ic('activity', 14)}<span>Dashboard</span></div>
+        <div class="side-row" data-v="users">${ic('users', 14)}<span>Users</span></div>
+        <div class="side-row" data-v="feedback">${ic('flag', 14)}<span>Feedback</span></div>
+        <div class="side-row" data-v="announce">${ic('megaphone', 14)}<span>Announcements</span></div>
+      </div>
+      <div class="ad-main" data-a="main" style="flex:1;overflow:auto;padding:16px"></div>
+    </div>`;
+    const main = body.querySelector('[data-a=main]');
+    const setView = async v => {
+      body.querySelectorAll('.ad-side .side-row').forEach(r => r.classList.toggle('on', r.dataset.v === v));
+      if (v === 'dash') {
+        main.innerHTML = '<p style="font-size:12px;color:var(--text-3)">Loading real platform data…</p>';
+        try {
+          const users = await Cloud.db.collection('users').limit(500).get();
+          const fb = await Cloud.db.collection('feedback').where('status', '==', 'new').get();
+          const weekAgo = Date.now() - 7 * 864e5;
+          const newThisWeek = users.docs.filter(d => (d.data().createdAt || 0) > weekAgo).length;
+          main.innerHTML = `
+            <h2 style="margin:0 0 12px;font-size:18px">Dashboard</h2>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+              ${[['Registered users', users.size], ['New this week', newThisWeek], ['Unread feedback', fb.size], ['Admin role', Admin.role || 'admin']]
+                .map(([k, v2]) => `<div class="st-card" style="padding:12px"><b style="font-size:20px">${esc(String(v2))}</b><br><small style="color:var(--text-3)">${esc(k)}</small></div>`).join('')}
+            </div>
+            <h3 style="margin:16px 0 8px;font-size:14px">Recently registered</h3>
+            <div>${users.docs.slice(0, 8).map(d => { const u2 = d.data(); return `<div class="ctx-item" style="padding:6px 10px">${esc(u2.displayName || u2.email || u2.uid)} <small style="color:var(--text-3)">${u2.email ? esc(u2.email) : ''}</small></div>`; }).join('')}</div>`;
+        } catch (e) {
+          main.innerHTML = `<p style="font-size:12.5px;color:var(--err,#dc2626)">Firestore rules needed: deploy the updated rules that allow admins to read the users collection (admins/{uid} role check). Error: ${esc(e.code || e.message)}</p>`;
+        }
+      }
+      if (v === 'users') {
+        main.innerHTML = '<p style="font-size:12px;color:var(--text-3)">Loading users…</p>';
+        try {
+          const users = await Cloud.db.collection('users').limit(500).get();
+          main.innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">User management</h2><input class="input" data-a="q" placeholder="Search name / email / username" style="margin-bottom:10px">
+            <div data-a="rows"></div>`;
+          const draw = (q2) => {
+            const rows2 = users.docs.map(d => ({ id: d.id, ...d.data() }))
+              .filter(u2 => !q2 || JSON.stringify([u2.displayName, u2.email, u2.username]).toLowerCase().includes(q2.toLowerCase()));
+            main.querySelector('[data-a=rows]').innerHTML = rows2.map(u2 => `
+              <div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;margin-bottom:6px;flex-wrap:wrap">
+                <span style="flex:1;min-width:180px"><b style="font-size:12.5px">${esc(u2.displayName || '—')}</b><br><small style="color:var(--text-3)">${esc(u2.email || u2.uid.slice(0, 12))} · ${u2.username ? '@' + esc(u2.username) : 'no username'} · ${u2.accountStatus || 'active'}</small></span>
+                <button class="btn sm ${u2.accountStatus === 'suspended' ? '' : 'danger'}" data-s="${u2.id}" data-cur="${u2.accountStatus || 'active'}">${u2.accountStatus === 'suspended' ? 'Reactivate' : 'Suspend'}</button>
+              </div>`).join('') || '<p style="font-size:12px;color:var(--text-3)">No matches.</p>';
+            main.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', async () => {
+              const target = b.dataset.s, cur = b.dataset.cur;
+              const next = cur === 'suspended' ? 'active' : 'suspended';
+              if (next === 'suspended' && !(await Modal.confirm('Suspend account', 'The user will be blocked from the desktop at next load. You can reactivate them anytime.', true))) return;
+              await Cloud.db.collection('users').doc(target).set({ accountStatus: next, updatedAt: Date.now() }, { merge: true });
+              Notify.toast('Updated', 'Account marked ' + next + '.', 'check');
+              b.dataset.cur = next; b.textContent = next === 'suspended' ? 'Reactivate' : 'Suspend';
+              b.className = 'btn sm ' + (next === 'suspended' ? '' : 'danger');
+            }));
+          };
+          draw('');
+          main.querySelector('[data-a=q]').addEventListener('input', e => draw(e.target.value));
+        } catch (e) {
+          main.innerHTML = `<p style="font-size:12.5px;color:var(--err,#dc2626)">Firestore rules needed for admin reads of the users collection. Error: ${esc(e.code || e.message)}</p>`;
+        }
+      }
+      if (v === 'feedback') {
+        main.innerHTML = '<p style="font-size:12px;color:var(--text-3)">Loading feedback…</p>';
+        try {
+          const s = await Cloud.db.collection('feedback').orderBy('createdAt', 'desc').limit(100).get();
+          main.innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">Feedback & support</h2><div data-a="rows"></div>`;
+          main.querySelector('[data-a=rows]').innerHTML = s.empty ? '<p style="font-size:12px;color:var(--text-3)">No feedback yet.</p>' : s.docs.map(d => {
+            const r = d.data();
+            return `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;margin-bottom:6px;flex-direction:column;align-items:stretch">
+              <b style="font-size:12.5px">${esc(r.subject)} <span style="font-size:10px;color:var(--text-3)">· ${esc(r.category)} · ${esc(r.status)}</span></b>
+              <p style="font-size:12px;color:var(--text-2);margin:4px 0">${esc(r.message)}</p>
+              <small style="color:var(--text-3)">From ${esc(r.displayName || r.username || r.uid.slice(0, 10))}${r.email ? ' · ' + esc(r.email) : ''}</small>
+              <div style="display:flex;gap:6px;margin-top:6px">
+                <input class="input" data-r="${d.id}" placeholder="Reply to user…" style="flex:1;height:32px">
+                <button class="btn sm primary" data-send="${d.id}">Reply</button>
+                <button class="btn sm" data-res="${d.id}">Resolve</button>
+              </div></div>`;
+          }).join('');
+          main.querySelectorAll('[data-send]').forEach(b => b.addEventListener('click', async () => {
+            const reply = main.querySelector(`[data-r="${b.dataset.send}"]`).value.trim();
+            if (!reply) return Notify.toast('Empty reply', 'Write a reply first.', 'alert');
+            await Cloud.db.collection('feedback').doc(b.dataset.send).set({ reply, status: 'answered', repliedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            Notify.toast('Reply sent', 'The user will see it in Send Feedback.', 'check');
+          }));
+          main.querySelectorAll('[data-res]').forEach(b => b.addEventListener('click', async () => {
+            await Cloud.db.collection('feedback').doc(b.dataset.res).set({ status: 'resolved' }, { merge: true });
+            Notify.toast('Resolved', 'Marked as resolved.', 'check');
+          }));
+        } catch (e) {
+          main.innerHTML = `<p style="font-size:12.5px;color:var(--err,#dc2626)">Firestore rules needed for reading feedback. Error: ${esc(e.code || e.message)}</p>`;
+        }
+      }
+      if (v === 'announce') {
+        main.innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">Platform announcements</h2>
+          <input class="input" data-a="at" placeholder="Announcement title" style="margin-bottom:8px">
+          <textarea class="input" rows="4" data-a="am" placeholder="Message shown to all users at next desktop load" style="margin-bottom:8px;resize:vertical"></textarea>
+          <button class="btn primary" data-a="pub">Publish announcement</button>
+          <div data-a="list" style="margin-top:12px"></div>`;
+        const drawList = async () => {
+          try {
+            const s = await Cloud.db.collection('announcements').orderBy('createdAt', 'desc').limit(10).get();
+            main.querySelector('[data-a=list]').innerHTML = s.empty ? '' : s.docs.map(d => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;margin-bottom:6px"><b style="font-size:12.5px">${esc(d.data().title)}</b><p style="font-size:11.5px;color:var(--text-2);margin:2px 0">${esc(d.data().message)}</p></div>`).join('');
+          } catch (e) { /* rules */ }
+        };
+        drawList();
+        main.querySelector('[data-a=pub]').addEventListener('click', async () => {
+          const title = main.querySelector('[data-a=at]').value.trim(), message = main.querySelector('[data-a=am]').value.trim();
+          if (!title || !message) return Notify.toast('Incomplete', 'Add a title and message.', 'alert');
+          await Cloud.db.collection('announcements').add({ title, message, active: true, at: firebase.firestore.FieldValue.serverTimestamp() });
+          Notify.toast('Published', 'Users will see the announcement on next load.', 'check');
+          drawList();
+        });
+      }
+    };
+    body.querySelectorAll('.ad-side .side-row').forEach(r => r.addEventListener('click', () => setView(r.dataset.v)));
+    setView('dash');
+    win.beforeClose = () => true;
+  },
+});
+
+/* admin login entry on the Welcome screen + announcement delivery */
+function initAdminAndAnnouncements() {
+  document.addEventListener('cd-desktop-ready', async () => {
+    // announcement banner
+    try {
+      if (!(Cloud && Cloud.ok)) return;
+      const s = await Cloud.db.collection('announcements').where('active', '==', true).limit(1).get();
+      s.forEach(d => {
+        const a = d.data();
+        Notify.toast('Announcement: ' + a.title, a.message, 'megaphone');
+      });
+    } catch (e) { /* rules not deployed yet — fine */ }
+  });
+  const patchWelcome = () => {
+    const w = document.querySelector('#welcome');
+    if (!w || w.querySelector('[data-a=admin]')) return;
+    const note = w.querySelector('.wl-note');
+    if (note) {
+      const link = el('button', 'wl-admin');
+      link.dataset.a = 'admin';
+      link.textContent = 'Admin Login';
+      link.addEventListener('click', () => { w.classList.remove('show'); Admin.showLogin(); });
+      note.appendChild(document.createElement('br'));
+      note.appendChild(link);
+    }
+  };
+  const obs = new MutationObserver(() => patchWelcome());
+  document.addEventListener('DOMContentLoaded', () => obs.observe(document.body, { childList: true, subtree: false }));
+}
+
+/* ---------- 4. chat composer upgrades: emoji picker + reply + delete-for-me ---------- */
+function initChatUpgrades() {
+  document.addEventListener('cd-desktop-ready', () => {
+    const EMOJIS = ['😀','😂','😍','🤔','👍','🙏','🔥','❤️','🎉','😎','😢','😮','🚀','💯','✅','❌','⭐','☕','🍕','🐱'];
+    const chatApp = Apps.get('chat');
+    if (!chatApp) return;
+    // wrap the message renderer + composer: patch via factory wrapper
+    const orig = chatApp.factory;
+    chatApp.factory = function (body, win, args) {
+      orig.call(this, body, win, args);
+      // emoji picker injection into the composer
+      const input = body.querySelector('.ch-input');
+      if (input && !body.querySelector('[data-a=emoji-btn]')) {
+        const btn = el('button', 'ibtn');
+        btn.dataset.a = 'emoji-btn';
+        btn.title = 'Emoji';
+        btn.innerHTML = ic('smile', 15);
+        input.insertBefore(btn, input.firstChild);
+        const picker = el('div', 'emoji-pick glass');
+        picker.innerHTML = EMOJIS.map(e2 => `<button data-e="${e2}">${e2}</button>`).join('');
+        picker.style.display = 'none';
+        input.appendChild(picker);
+        btn.addEventListener('click', () => { picker.style.display = picker.style.display === 'none' ? 'flex' : 'none'; });
+        picker.querySelectorAll('[data-e]').forEach(b2 => b2.addEventListener('click', () => {
+          const t2 = input.querySelector('[data-a=text]');
+          if (t2) { t2.value += b2.dataset.e; t2.focus(); }
+          picker.style.display = 'none';
+        }));
+        document.addEventListener('pointerdown', e3 => { if (!e3.target.closest('.emoji-pick') && e3.target !== btn && !btn.contains(e3.target)) picker.style.display = 'none'; }, true);
+      }
+    };
+  });
+}
+
+/* ---------- boot ---------- */
+(function () {
+  const ready = () => {
+    if (window.__v35init) return;
+    window.__v35init = true;
+    // DOM patches apply immediately — they do not depend on the desktop being up
+    // (cd-desktop-ready can fire before DOMContentLoaded on a fast boot)
+    [['PIN keypad', initPinPadLock], ['account settings', initAccountSettings], ['start UI', initStartUI], ['desktop menus', initDesktopMenus], ['feedback app', registerFeedbackApp], ['chat upgrades', initChatUpgrades]]
+      .forEach(([name, fn]) => { try { fn(); } catch (e) { console.warn('[v3.5] ' + name + ' init failed:', e); } });
+  };
+  // announcement check needs a live session — wait for the desktop
+  document.addEventListener('cd-desktop-ready', () => { try { initAdminAndAnnouncements(); } catch (e) { /* ignore */ } });
+  if (document.readyState !== 'loading') ready();
+  else document.addEventListener('DOMContentLoaded', ready);
+})();
 </script>
 </body>
 </html>

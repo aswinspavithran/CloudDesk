@@ -34,6 +34,12 @@ mkdir -p /home/z/my-project/download
   cat p20_responsive.js
   cat p21_dnd.js
   cat p22_chat.js
+  cat p23_fullscreen.js
+  cat p24_shortcuts.js
+  cat p25_lockui.js
+  cat p26_account.js
+  cat p27_startui.js
+  cat p28_extra.js
   echo '</script>'
   echo '</body>'
   echo '</html>'

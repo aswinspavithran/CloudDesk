@@ -70,7 +70,10 @@ service cloud.firestore {
         && name.matches('^[a-z0-9_]{3,20}$')
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;             // immutable once claimed (no hijacking)
+      // delete allowed only by the reservation owner (permanent account deletion);
+      // updates stay denied so a username can never be hijacked
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false;
     }
 
     // ---------------- email → uid lookup (privacy-preserving) ----------------
@@ -144,6 +147,44 @@ service cloud.firestore {
         allow read, write: if signedIn()
           && get(/databases/$(database)/documents/files/$(fileId)).data.ownerId == request.auth.uid;
       }
+    }
+
+    // ---------------- platform administration ----------------
+    // admin records are created manually / via backend; users can read their own record
+    function platformAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;                      // managed in console / backend only
+    }
+
+    // feedback: users create + read their own; admins read all, reply, resolve
+    match /feedback/{feedbackId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 4000;
+      allow read, update: if signedIn()
+        && (resource.data.uid == request.auth.uid || platformAdmin());
+      allow delete: if false;
+    }
+
+    // platform announcements: admin writes, everyone signed-in reads
+    match /announcements/{announcementId} {
+      allow read: if signedIn();
+      allow write: if platformAdmin();
+    }
+
+    // deletion audit trail (self-service + admin)
+    match /deletionLog/{logId} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read: if platformAdmin();
+      allow update, delete: if false;
     }
 
     // Everything else is denied (including other users' data)

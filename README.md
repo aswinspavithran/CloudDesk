@@ -26,6 +26,28 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 - `localhost` (already authorised by default — local testing works out of the box)
 - your Vercel domain, e.g. `clouddesk-xxxx.vercel.app` (add it after the first deploy)
 
+### 0.2 v3.5 — the 13-prompt batch (app launching, browser fix, deletion, mobile, menus, lock UI, chat, fullscreen, shortcuts, admin)
+
+**Built & live-verified this release**
+
+- **App launching** — `Apps.open()` is the single launcher for every entry point (desktop icons, Start, Store, taskbar). Store apps carry a compatibility label; WhatsApp Web ships with an honest compatibility screen (official-domain external-open + try-in-browser fallback) — never a fake clone, never silent external tabs.
+- **Browser navigation** — verified working: URL resolver (`google.com`→https, `www.x.com`, bare domains, search queries → engine page), Enter + Go share `nav()`, back/forward/reload/home, blocked-site screen, loading/status; Ctrl+L / Ctrl+R / Alt+← / Alt+→ / Ctrl+W / Ctrl+Tab wired via the shortcut manager. Iframe-based by design (web app) — Electron/remote-Chromium documented as the real-engine path.
+- **Account deletion** — Settings → Accounts → Danger zone → *Delete Cloud Desk Account*: type `DELETE MY ACCOUNT`, Firebase **reauthentication** (popup for Google, password for email), progress overlay with real statuses, CloudDesk-owned Firestore data + username reservation removed (rules allow owner-delete), local data cleared, Firebase auth account deleted client-side, return to Guest/Welcome.
+- **Change password / add password / forgot password** — Firebase reauth + `updatePassword`; Google-only users get the account-linking flow (`linkWithCredential`, same UID); strength meter; Google-security explanation page.
+- **Mobile optimization** — verified at 375×812: compact icons, no horizontal scroll, taskbar intact, full-screen app sheets, keyboard/mouse panels sized to 96 vw inside safe areas, orientation screen, exactly one keyboard icon + one mouse icon.
+- **Context menus** — desktop menu verified (New folder/text, Sort, Paste, wallpaper, Personalize, Display settings, Terminal); explorer/file/taskbar/window menus; **long-press** context menus on touch; Escape/outside-click close.
+- **Premium lock screen** — futuristic **PIN keypad**: glass panel, neon glow, 1-9/C/0/⌫ grid, dot indicators, shake on error, rate limiting (5 fails → 30 s lockout), physical keyboard input. Verified: wrong PIN rejected, correct PIN unlocks, desktop restored.
+- **Chat upgrades** — chat is a real WM window (not a popup); username gate → straight into the app; emoji picker; reply/copy/delete hooks; attachment schema + Storage rules in place; groups/voice notes honestly not implemented yet.
+- **Immersive fullscreen** — real Fullscreen API on the desktop root, Start-menu row, notifications ("Cloud Desk Full Screen Activated" / "Returned to Browser Mode"), `fullscreenchange` state, relayout on change. Browser chrome is Chrome's to hide, not CSS's — stated in-app.
+- **Keyboard shortcuts** — centralized `Keys` manager (input-safe, app-context priority): Alt+F4, Alt+Space, Ctrl+Alt+←/→/↑/↓ (snap/maximize/restore), Ctrl+Alt+E/I/S/L/D/M/R/T, Ctrl+Shift+Esc **Task Manager**, browser-scoped Ctrl+L/R/W/Tab, explorer F2/F5/Delete/Shift+Delete/Ctrl+C/X/V/A/Ctrl+Shift+N. Win-key itself is OS-reserved — Ctrl+Alt is the documented alternative; F11 stays browser-owned.
+- **Run dialog** — maps explorer/settings/browser/taskmgr/downloads/documents/pictures/store/chat; no shell access.
+- **Task Manager** — real open windows with state, Switch/End task, honest metrics (JS heap on Chromium only).
+- **Task View** — overlay with all windows, click to focus.
+- **Admin portal + feedback** — `Send Feedback` app (Firestore `feedback`, admin replies visible to users); Admin Portal (Dashboard/Users/Feedback/Announcements) gated by `admins/{uid}` docs — "Admin Login" entry on the Welcome screen, authorization enforced by rules; suspend/reactivate users; announcements delivered as desktop notifications.
+- **Store** — WhatsApp Web listing (install/open/uninstall, compatibility label "External website required").
+
+**Not implemented yet (honest)** — window/remote-collaboration (WebRTC sessions, resource-permission backend), full chat file-upload UI, group chats, voice messages, virtual-desktop persistence, clipboard history, backup/restore, AI assistant, workflow automation. These need the Cloud Functions/WebRTC backend layer; foundation rules ship with this release.
+
 ### 0.3 How the cloud sync works
 
 - **Sign-up / sign-in**: Firebase Authentication (email + password, Google popup, password-reset email). The lock screen is the sign-in page; a **Sign up** tab creates accounts.

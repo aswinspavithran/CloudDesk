@@ -232,7 +232,7 @@ Power.renderSecurityPage = async function (pageEl, render, ic2, esc2) {
     const p2 = await Modal.prompt('Confirm PIN', 'Re-enter the PIN to confirm.', '', 'Confirm PIN');
     if (p2 !== p1) { Notify.toast('Mismatch', 'The PINs do not match — nothing changed.', 'alert'); return; }
     const salt = uid();
-    await Power.save({ pinEnabled: true, pinSalt: salt, pinHash: await Auth.hash(p1, salt), unlockMethod: 'pin' });
+    await Power.save({ pinEnabled: true, pinSalt: salt, pinHash: await Auth.hash(p1, salt), pinLen: p1.length, unlockMethod: 'pin' });
     Notify.toast('PIN saved', 'Your Cloud Desk PIN is set (salted + hashed).', 'lock');
     render();
   });
