@@ -158,9 +158,14 @@ ${ta.value.replace(/<\/script/gi, '<\\/script')}
 /* ---------------- CloudDesk Browser ---------------- */
 Apps.register({
   id: 'browser', name: 'CloudDesk Browser', icon: 'globe', color: 'linear-gradient(135deg,#2563eb,#1e40af)',
-  cat: 'Internet', desc: 'Tabbed web browsing with bookmarks. Some sites block embedding and offer an external-open fallback.', w: 980, h: 620, core: true,
+  cat: 'Internet', desc: 'Chrome-style internal browser: tabs, bookmarks with folders, history, private tabs, search engines, downloads and a professional fallback for sites that refuse embedding.', w: 980, h: 640, core: true,
   factory(body, win, args) {
-    let tabs = [], active = 0, seq = 0;
+    /* ---------------- state ---------------- */
+    let tabs = [], active = 0, seq = 0, closedStack = [];
+    const START = 'clouddesk://start';
+    const ENGINES = { google: q => 'https://www.google.com/search?q=' + encodeURIComponent(q), bing: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q), ddg: q => 'https://duckduckgo.com/?q=' + encodeURIComponent(q) };
+    const engine = () => BR.cfg.searchEngine;
+    const BR = { cfg: { searchEngine: 'google', homepage: START, startup: 'newtab', theme: 'system', fontSize: 100, recordHistory: true }, bookmarks: [], history: [], shortcuts: [] };
     body.innerHTML = `
       <div class="app" style="background:var(--win-bg)">
         <div class="br-tabs" data-a="tabs"></div>
@@ -168,101 +173,252 @@ Apps.register({
           <button class="ibtn" data-a="back" title="Back">${ic('arrow-left', 15)}</button>
           <button class="ibtn" data-a="fwd" title="Forward">${ic('arrow-right', 15)}</button>
           <button class="ibtn" data-a="reload" title="Reload">${ic('refresh', 14)}</button>
-          <input class="input" data-a="url" placeholder="Search or enter address" spellcheck="false">
-          <button class="ibtn" data-a="home" title="Start page">${ic('home', 14)}</button>
+          <button class="ibtn" data-a="home" title="Home">${ic('home', 14)}</button>
+          <input class="input" data-a="url" placeholder="Search the web or enter address" spellcheck="false" style="flex:1">
           <button class="ibtn" data-a="bm" title="Bookmark this page">${ic('star', 14)}</button>
-          <button class="ibtn" data-a="ext" title="Open in your real browser tab">${ic('external', 14)}</button>
+          <button class="ibtn" data-a="menu" title="Browser menu">${ic('list', 14)}</button>
         </div>
+        <div class="br-bmbar" data-a="bmbar" style="display:none;gap:4px;padding:4px 10px;border-bottom:1px solid var(--stroke);overflow-x:auto"></div>
         <div class="br-view" data-a="view"></div>
+        <div class="br-status" data-a="status" style="display:none;padding:4px 12px;font-size:11px;color:var(--text-3);border-top:1px solid var(--stroke)"></div>
       </div>`;
     const tabsEl = body.querySelector('[data-a=tabs]'), view = body.querySelector('[data-a=view]');
-    const urlEl = body.querySelector('[data-a=url]');
-    const START = 'clouddesk://start';
-    function startHtml() {
-      return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-      body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:linear-gradient(160deg,#0d2b58,#123a7c 55%,#0d2b58);color:#fff}
-      .b{font-size:30px;font-weight:300;letter-spacing:.5px} .s{opacity:.7;font-size:13px}
-      .l{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:560px;padding:0 16px}
-      .l a{color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:8px 18px;border-radius:99px;font-size:13px}
-      .l a:hover{background:rgba(255,255,255,.25)}
-      .n{font-size:11.5px;opacity:.55;max-width:540px;text-align:center;line-height:1.6;padding:0 16px}
-      </style></head><body>
-      <div class="b">CloudDesk Browser</div>
-      <div class="l">
-        <a href="https://example.com">example.com</a>
-        <a href="https://www.openstreetmap.org/export/embed.html?bbox=-0.35,51.42,0.1,51.6">OpenStreetMap</a>
-        <a href="https://en.m.wikipedia.org/wiki/Main_Page">Wikipedia (mobile)</a>
-      </div>
-      <div class="n">Type words in the address bar to search (opens in a real tab — search engines refuse embedding), or a full URL to open inside CloudDesk. Sites that send X-Frame-Options can only be opened externally — CloudDesk tells you when.</div>
-      </body></html>`;
+    const urlEl = body.querySelector('[data-a=url]'), bmBar = body.querySelector('[data-a=bmbar]');
+    const status = body.querySelector('[data-a=status]');
+    const say = t2 => { status.style.display = t2 ? '' : 'none'; status.textContent = t2 || ''; };
+
+    /* ---------------- persistence ---------------- */
+    async function load() {
+      BR.cfg = Object.assign(BR.cfg, (await KV.get('brCfg', {})) || {});
+      BR.bookmarks = (await KV.get('brBookmarks', [])) || [];
+      BR.history = (await KV.get('brHistory', [])) || [];
+      BR.shortcuts = (await KV.get('brShortcuts', [
+        { title: 'Wikipedia', url: 'https://en.m.wikipedia.org/wiki/Main_Page' },
+        { title: 'OpenStreetMap', url: 'https://www.openstreetmap.org/export/embed.html?bbox=-0.35,51.42,0.1,51.6' },
+        { title: 'Example', url: 'https://example.com' },
+      ])) || [];
     }
+    const saveCfg = () => KV.set('brCfg', BR.cfg);
+    const saveBm = () => KV.set('brBookmarks', BR.bookmarks);
+    const saveHist = () => KV.set('brHistory', BR.history.slice(-500));
+    const saveShort = () => KV.set('brShortcuts', BR.shortcuts);
+
+    /* ---------------- start page (new tab) ---------------- */
+    function startHtml(t) {
+      const freq = {};
+      for (const h of BR.history) freq[h.url] = (freq[h.url] || 0) + 1;
+      const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const recent = BR.history.slice(-6).reverse();
+      const sc = BR.shortcuts.map((x, i) => `<div class="sh" data-sh="${i}"><span class="shx" data-shx="${i}">×</span><a href="${esc(x.url)}">${esc(x.title)}</a></div>`).join('');
+      const esc2 = escape2;
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+      body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;background:linear-gradient(160deg,#0d2b58,#123a7c 55%,#0d2b58);color:#fff;display:flex;flex-direction:column;align-items:center;padding:34px 16px;gap:18px}
+      .lg{font-size:26px;font-weight:300;letter-spacing:.5px}
+      .sb{width:min(560px,92%);display:flex} .sb input{flex:1;padding:12px 18px;border-radius:99px;border:0;font-size:14px;outline:none}
+      .sb button{margin-left:8px;padding:0 20px;border-radius:99px;border:0;background:#2f6feb;color:#fff;font-size:13px;cursor:pointer}
+      h4{margin:6px 0 4px;font-weight:500;opacity:.75;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+      .l{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:600px}
+      .l a,.sh{color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:7px 15px;border-radius:99px;font-size:12.5px}
+      .l a:hover,.sh:hover{background:rgba(255,255,255,.25)}
+      .sh{position:relative;padding-right:26px}
+      .shx{position:absolute;right:7px;top:6px;opacity:.6;cursor:pointer;font-size:12px}
+      .sm{font-size:11px;opacity:.55;max-width:560px;text-align:center;line-height:1.6}
+      </style></head><body>
+      <div class="lg">CloudDesk Browser</div>
+      <form class="sb" id="sf"><input id="sq" placeholder="Search the web or enter address"><button>Search</button></form>
+      ${BR.shortcuts.length ? `<h4>Shortcuts</h4><div class="l">${sc}</div>` : ''}
+      ${top.length ? `<h4>Frequently visited</h4><div class="l">${top.map(([u]) => `<a href="${esc2(u)}">${esc2(u.replace(/^https?:\/\//, '').slice(0, 30))}</a>`).join('')}</div>` : ''}
+      ${recent.length ? `<h4>Recent</h4><div class="l">${recent.map(h => `<a href="${esc2(h.url)}">${esc2(h.title === h.url ? h.url.replace(/^https?:\/\//, '').slice(0, 26) : h.title.slice(0, 26))}</a>`).join('')}</div>` : ''}
+      <p class="sm">Compatible sites load inside CloudDesk. Sites that block embedding get a clear fallback — never a blank page. Search results open in a real browser tab because search engines refuse embedding.</p>
+      <script>
+      document.getElementById('sf').addEventListener('submit', e => { e.preventDefault(); const q = document.getElementById('sq').value.trim(); if (q) location.replace('clouddesk://search?' + encodeURIComponent(q)); });
+      document.querySelectorAll('.shx').forEach(x => x.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); location.replace('clouddesk://delshort?' + x.dataset.shx); }));
+      <\/script></body></html>`;
+    }
+    const escape2 = s2 => String(s2).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    /* ---------------- URL normalisation ---------------- */
     function normalize(input) {
-      input = input.trim();
+      input = (input || '').trim();
       if (!input) return START;
-      if (input === 'start' || input.startsWith('clouddesk://')) return START;
+      if (input.startsWith('clouddesk://')) return input;
       if (/^https?:\/\//i.test(input)) return input;
       if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input)) return 'https://' + input;
-      // search query — engines never allow framing, so open a real tab directly
       return 'SEARCH:' + input;
     }
-    function newTab(url = START) {
-      tabs.push({ url, hist: [url], idx: 0, id: ++seq, loaded: false });
+
+    /* ---------------- tabs ---------------- */
+    function newTab(url = START, priv = false) {
+      tabs.push({ url, hist: [url], idx: 0, id: ++seq, loaded: false, private: priv, title: url === START ? 'New tab' : url });
       active = tabs.length - 1;
       render();
+      return tabs[active];
     }
     function closeTab(i) {
+      if (!tabs[i]) return;
+      closedStack.push({ url: tabs[i].url, private: tabs[i].private });
+      if (closedStack.length > 12) closedStack.shift();
       tabs.splice(i, 1);
       if (!tabs.length) { WinMan.close(win); return; }
       active = clamp(active, 0, tabs.length - 1);
       render();
     }
-    function render() {
-      tabsEl.innerHTML = tabs.map((t, i) => `<div class="br-tab ${i === active ? 'on' : ''}" data-i="${i}">
-        ${ic('globe', 13)}<span class="tt">${esc(t.url === START ? 'Start page' : t.url.startsWith('SEARCH:') ? 'Search: ' + t.url.slice(7, 32) : t.url.replace(/^https?:\/\//, '').slice(0, 40))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
-        + `<button class="br-tab" data-new style="min-width:34px;justify-content:center">${ic('plus', 13)}</button>`;
-      tabsEl.querySelectorAll('.br-tab[data-i]').forEach(tb => {
-        tb.addEventListener('click', e => { if (e.target.closest('[data-x]')) return; active = +tb.dataset.i; render(); });
-        tb.addEventListener('auxclick', e => { if (e.button === 1) closeTab(+tb.dataset.i); });
-      });
-      tabsEl.querySelectorAll('[data-x]').forEach(x => x.addEventListener('click', () => closeTab(+x.dataset.x)));
-      tabsEl.querySelector('[data-new]').addEventListener('click', () => newTab());
-      const t = tabs[active];
-      urlEl.value = t.url === START ? '' : t.url;
-      renderView();
+    function recordHistory(t) {
+      if (t.private || !BR.cfg.recordHistory || t.url === START || t.url.startsWith('SEARCH:')) return;
+      BR.history.push({ url: t.url, title: t.url, ts: Date.now() });
+      saveHist();
     }
     function renderView() {
       const t = tabs[active];
+      if (!t) return;
+      clearTimeout(t._to);
       t.loaded = false;
+      say('');
       if (t.url === START) {
-        view.innerHTML = `<iframe sandbox="allow-top-navigation-by-user-activation" srcdoc="${esc(startHtml())}" title="start"></iframe>`;
-      } else if (t.url.startsWith('SEARCH:')) {
-        const q = t.url.slice(7);
+        view.innerHTML = `<iframe sandbox="allow-top-navigation-by-user-activation allow-scripts" srcdoc="${esc(startHtml(t))}" title="start"></iframe>`;
+        wireStart();
+      } else if (t.url.startsWith('SEARCH:') || t.url.startsWith('clouddesk://search?')) {
+        const q = t.url.startsWith('SEARCH:') ? decodeURIComponent(t.url.slice(7)) : decodeURIComponent(t.url.split('?')[1] || '');
+        t.title = 'Search: ' + q;
         view.innerHTML = `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Search: ${esc(q)}</b>
-          <p>Search engines (Google, Bing, DuckDuckGo) block embedding for security — CloudDesk opens the results in a real browser tab instead.</p>
+          <p style="max-width:420px">Search engines block embedding for security. CloudDesk opens the results in a real browser tab — honest by design, no proxy tricks.</p>
           <div style="display:flex;gap:8px;margin-top:8px">
-            <button class="btn primary" data-s="google">Search with Google</button>
-            <button class="btn" data-s="ddg">DuckDuckGo</button>
-            <button class="btn" data-s="bing">Bing</button>
+            <button class="btn primary" data-s="cur">${ic('external', 12)} Search with ${esc(engine())}</button>
+            <button class="btn" data-s="copy">Copy search URL</button>
           </div></div>`;
-        view.querySelector('[data-s=google]').addEventListener('click', () => window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank'));
-        view.querySelector('[data-s=ddg]').addEventListener('click', () => window.open('https://duckduckgo.com/?q=' + encodeURIComponent(q), '_blank'));
-        view.querySelector('[data-s=bing]').addEventListener('click', () => window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank'));
+        view.querySelector('[data-s=cur]').addEventListener('click', () => { window.open(ENGINES[engine()](q), '_blank', 'noopener'); say('Search results opened in a real browser tab.'); });
+        view.querySelector('[data-s=copy]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(ENGINES[engine()](q)); Notify.toast('Copied', 'Search URL copied to the clipboard.', 'copy'); } catch (e) { /* ignore */ } });
+      } else if (t.url.startsWith('BLOCKED:')) {
+        const u = t.url.slice(8);
+        t.title = 'Blocked — ' + u.replace(/^https?:\/\//, '');
+        view.innerHTML = `<div class="empty" style="width:100%;padding:30px 16px">${ic('alert', 40)}<b>This website does not allow embedded browsing.</b>
+          <p style="max-width:430px">${esc(u.replace(/^https?:\/\//, ''))} sends security headers (X-Frame-Options / CSP frame-ancestors) that forbid being displayed inside another app. CloudDesk respects that — it will never bypass or proxy site security.</p>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center">
+            <button class="btn primary" data-b="retry">${ic('refresh', 13)} Try again</button>
+            <button class="btn" data-b="ext">${ic('external', 13)} Open in external browser</button>
+            <button class="btn" data-b="nt">Return to new tab</button>
+          </div></div>`;
+        view.querySelector('[data-b=retry]').addEventListener('click', () => { t.url = u; renderView(); });
+        view.querySelector('[data-b=ext]').addEventListener('click', () => window.open(u, '_blank', 'noopener'));
+        view.querySelector('[data-b=nt]').addEventListener('click', () => { t.url = START; t.hist = [START]; t.idx = 0; render(); });
       } else {
-        view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" src="${esc(t.url)}" title="page"></iframe>
-          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Page not loading? Many sites (search engines, social media) refuse to be embedded. Try the external-open button.</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button><button class="btn sm" data-hide>Hide</button></div>`;
-        view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank'));
-        view.querySelector('[data-hide]').addEventListener('click', () => view.querySelector('[data-note]').remove());
+        view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin" src="${esc(t.url)}" title="page"></iframe>
+          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Connecting…</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button></div>`;
+        view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank', 'noopener'));
         const frame = view.querySelector('iframe');
-        frame.addEventListener('load', () => { t.loaded = true; const n = view.querySelector('[data-note-t]'); if (n) n.textContent = 'Loaded. If this page looks wrong, the site may block embedding — use "Open externally".'; });
-        setTimeout(() => {
-          if (!t.loaded && tabs[active] === t) {
-            const n = view.querySelector('[data-note-t]');
-            if (n) n.innerHTML = `<b>${esc(t.url.replace(/^https?:\/\//, '').slice(0, 48))}</b> probably refuses embedding (X-Frame-Options). CloudDesk cannot bypass that security header — open it in a real tab.`;
-            const nn = view.querySelector('[data-note]');
-            if (nn) nn.style.background = 'rgba(220,38,38,.25)';
+        const noteT = view.querySelector('[data-note-t]');
+        frame.addEventListener('load', () => {
+          // Chromium: an X-Frame-Options/CSP refusal yields a frame whose contentDocument is null
+          let refused = false;
+          try { refused = fr.contentDocument === null; } catch (e) { refused = false; }
+          if (refused) {
+            clearTimeout(t._to);
+            if (!t.url.startsWith('BLOCKED:')) {
+              view.innerHTML = '';
+              t.url = 'BLOCKED:' + t.url;
+              renderView();
+              say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
+            }
+            return;
           }
-        }, 4000);
+          t.loaded = true;
+          try { t.title = frame.contentDocument && frame.contentDocument.title ? frame.contentDocument.title : t.url.replace(/^https?:\/\//, ''); } catch (e) { t.title = t.url.replace(/^https?:\/\//, '').slice(0, 40); }
+          noteT.innerHTML = `${ic('check', 13)} Loaded inside CloudDesk. If this page looks wrong, the site may restrict embedding — use "Open externally".`;
+          setTimeout(() => { const n2 = view.querySelector('[data-note]'); if (n2 && t.loaded) n2.style.opacity = '.0'; setTimeout(() => { const n3 = view.querySelector('[data-note]'); if (n3 && t.loaded) n3.remove(); }, 300); }, 2600);
+          // refusal state settles AFTER load in Chromium — re-probe once
+          setTimeout(() => {
+            try {
+              if (fr.contentDocument === null && tabs[active] === t && !t.url.startsWith('BLOCKED:')) {
+                t.url = 'BLOCKED:' + t.url;
+                renderView();
+                say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
+              }
+            } catch (e) { /* cross-origin success — embedded fine */ }
+          }, 1500);
+          renderTabs();
+        });
+        t._to = setTimeout(() => {
+          if (!t.loaded && tabs[active] === t && !t.url.startsWith('BLOCKED:')) {
+            view.innerHTML = '';
+            t.url = 'BLOCKED:' + t.url;
+            renderView();
+            say('The site did not answer in time or refuses embedding.');
+          }
+        }, 6500);
+        recordHistory(t);
       }
+      urlEl.value = t.url === START || t.url.startsWith('clouddesk://') ? '' : t.url.replace(/^BLOCKED:/, '');
+      renderTabs();
+    }
+    function wireStart() {
+      const f = view.querySelector('iframe');
+      if (!f) return;
+      f.addEventListener('load', () => {
+        try {
+          const d = f.contentDocument;
+          if (!d) return;
+          d.addEventListener('click', ev => {
+            const a = ev.target.closest && ev.target.closest('a[href]');
+            if (a) { ev.preventDefault(); nav(a.getAttribute('href')); }
+            const x = ev.target.closest && ev.target.closest('.shx');
+            if (x) { ev.preventDefault(); ev.stopPropagation(); delShortcut(parseInt(x.dataset.shx)); }
+          });
+          const form = d.getElementById('sf');
+          if (form) form.addEventListener('submit', ev2 => {
+            ev2.preventDefault();
+            const q = d.getElementById('sq').value.trim();
+            if (q) nav('SEARCH:' + q);
+          });
+        } catch (e) { /* sandboxed doc — internal links only */ }
+      });
+    }
+    async function delShortcut(i) {
+      BR.shortcuts.splice(i, 1);
+      await saveShort();
+      renderView();
+      Notify.toast('Shortcut removed', 'Start-page shortcuts updated.', 'check');
+    }
+    function renderTabs() {
+      const t = tabs[active];
+      tabsEl.innerHTML = tabs.map((x, i) => `<div class="br-tab ${i === active ? 'on' : ''}" data-i="${i}" draggable="true">
+        ${x.private ? ic('lock', 11) : ic('globe', 13)}<span class="tt">${esc(x.title === START ? 'New tab' : String(x.title).slice(0, 30))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
+        + `<button class="br-tab" data-new style="min-width:34px;justify-content:center" title="New tab">${ic('plus', 13)}</button>`
+        + (closedStack.length ? `<button class="br-tab" data-reopen style="min-width:34px;justify-content:center" title="Reopen closed tab">${ic('refresh', 12)}</button>` : '');
+      tabsEl.querySelectorAll('.br-tab[data-i]').forEach(tb => {
+        tb.addEventListener('click', e => { if (e.target.closest('[data-x]')) return; active = +tb.dataset.i; render(); });
+        tb.addEventListener('auxclick', e => { if (e.button === 1) closeTab(+tb.dataset.i); });
+        tb.addEventListener('contextmenu', e => {
+          e.preventDefault();
+          Ctx.menu(e.clientX, e.clientY, [
+            { icon: 'copy', label: 'Duplicate tab', onClick: () => { const src = tabs[+tb.dataset.i]; const nt = newTab(src.url, src.private); nt.hist = [...src.hist]; nt.idx = src.idx; render(); } },
+            { icon: 'pin', label: t.private ? 'Convert to normal tab' : 'Convert to private tab', onClick: () => { t.private = !t.private; renderTabs(); Notify.toast(t.private ? 'Private tab' : 'Normal tab', t.private ? 'History and bookmarks are not recorded in private tabs.' : 'Back to normal browsing.', 'lock'); } },
+            { icon: 'x', label: 'Close tab', onClick: () => closeTab(+tb.dataset.i) },
+          ]);
+        });
+        // drag to reorder
+        tb.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/tab', String(tb.dataset.i)); });
+        tb.addEventListener('dragover', ev => ev.preventDefault());
+        tb.addEventListener('drop', ev => {
+          ev.preventDefault();
+          const from = parseInt(ev.dataTransfer.getData('text/tab'));
+          const to = +tb.dataset.i;
+          if (isNaN(from) || from === to) return;
+          const [mv] = tabs.splice(from, 1);
+          tabs.splice(to, 0, mv);
+          active = tabs.indexOf(tabs[active] === mv ? mv : tabs[Math.min(to, tabs.length - 1)]);
+          render();
+        });
+      });
+      tabsEl.querySelector('[data-new]').addEventListener('click', () => newTab());
+      const ro = tabsEl.querySelector('[data-reopen]');
+      if (ro) ro.addEventListener('click', () => { const last = closedStack.pop(); if (last) newTab(last.url, last.private); });
+    }
+    function render() {
+      const t = tabs[active];
+      urlEl.value = t && !(t.url === START || t.url.startsWith('clouddesk://')) ? t.url.replace(/^BLOCKED:/, '') : '';
+      renderTabs();
+      renderView();
+      renderBmBar();
     }
     function nav(u) {
       const t = tabs[active];
@@ -271,37 +427,179 @@ Apps.register({
       t.hist.push(u); t.idx = t.hist.length - 1; t.url = u;
       render();
     }
+
+    /* ---------------- bookmarks (folders) ---------------- */
+    async function renderBmBar() {
+      const flat = BR.bookmarks.filter(b2 => !b2.folder);
+      if (!BR.bookmarks.length) { bmBar.style.display = 'none'; return; }
+      bmBar.style.display = 'flex';
+      bmBar.innerHTML = flat.slice(0, 14).map((b2, i) => `<button class="btn sm" data-b="${b2.id}" style="font-size:11px" title="${esc(b2.url)}">${ic('star', 11)} ${esc(b2.title.slice(0, 24))}</button>`).join('')
+        + BR.bookmarks.filter(b2 => b2.folder).map(f2 => `<button class="btn sm" data-f="${f2.id}" style="font-size:11px">${ic('list', 11)} ${esc(f2.title)}</button>`).join('');
+      bmBar.querySelectorAll('[data-b]').forEach(btn => btn.addEventListener('click', e => {
+        const bm = BR.bookmarks.find(b3 => b3.id === btn.dataset.b);
+        if (!bm) return;
+        if (e.ctrlKey) newTab(bm.url); else nav(bm.url);
+      }));
+      bmBar.querySelectorAll('[data-f]').forEach(btn => btn.addEventListener('click', e => {
+        const folder = BR.bookmarks.find(b3 => b3.id === btn.dataset.f);
+        Ctx.menu(e.clientX, e.clientY, folder.children.map(c2 => ({ icon: 'star', label: c2.title.slice(0, 30), onClick: () => nav(c2.url) }))
+          .concat([{ sep: true }, { icon: 'edit', label: 'Manage bookmarks', onClick: () => openManager() }]));
+      }));
+      bmBar.addEventListener('contextmenu', bmCtx);
+    }
+    function bmCtx(e) {
+      const btn = e.target.closest && e.target.closest('[data-b]');
+      if (!btn) return;
+      e.preventDefault();
+      const bm = BR.bookmarks.find(b3 => b3.id === btn.dataset.b);
+      Ctx.menu(e.clientX, e.clientY, [
+        { icon: 'external', label: 'Open in new tab', onClick: () => newTab(bm.url) },
+        { icon: 'edit', label: 'Edit bookmark', onClick: async () => {
+          const t2 = await Modal.prompt('Edit bookmark', 'Title', bm.title);
+          if (t2 === null) return;
+          const u2 = await Modal.prompt('Edit bookmark', 'URL', bm.url);
+          if (u2 === null) return;
+          bm.title = t2; bm.url = normalize(u2); await saveBm(); renderBmBar();
+        } },
+        { icon: 'trash', label: 'Remove bookmark', onClick: async () => { BR.bookmarks = BR.bookmarks.filter(b3 => b3.id !== bm.id); await saveBm(); renderBmBar(); } },
+      ]);
+    }
+    function openManager() {
+      Modal.open({ title: 'Bookmarks', wide: true, body: `
+        <div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn sm primary" data-m="folder">${ic('list', 12)} New folder</button><button class="btn sm" data-m="bm">${ic('star', 12)} Add current page</button></div>
+        <div data-m="list" style="max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>`,
+        buttons: [{ label: 'Done' }],
+        onOpen: (m, close) => {
+          const list = m.querySelector('[data-m=list]');
+          const draw = () => {
+            list.innerHTML = BR.bookmarks.map(b2 => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:6px 10px">
+              ${ic(b2.folder ? 'list' : 'star', 13)}<span style="flex:1;margin-left:6px">${esc(b2.title)} <small style="color:var(--text-3)">${b2.folder ? '(folder · ' + (b2.children || []).length + ')' : esc(b2.url.slice(0, 40))}</small></span>
+              <button class="ibtn" data-del="${b2.id}">${ic('trash', 12)}</button></div>`).join('') || '<p style="font-size:12px;color:var(--text-3)">No bookmarks yet.</p>';
+            list.querySelectorAll('[data-del]').forEach(d2 => d2.addEventListener('click', async () => { BR.bookmarks = BR.bookmarks.filter(b3 => b3.id !== d2.dataset.del); await saveBm(); draw(); renderBmBar(); }));
+          };
+          draw();
+          m.querySelector('[data-m=folder]').addEventListener('click', async () => {
+            const t2 = await Modal.prompt('New folder', 'Folder name');
+            if (!t2) return;
+            BR.bookmarks.push({ id: uid(), title: t2, folder: true, children: [] });
+            await saveBm(); draw(); renderBmBar();
+          });
+          m.querySelector('[data-m=bm]').addEventListener('click', async () => {
+            const t2 = tabs[active];
+            if (t2.url === START) return Notify.toast('Bookmark', 'Navigate to a page first.', 'alert');
+            await bookmarkCurrent();
+            draw(); renderBmBar();
+          });
+        } });
+    }
+    async function bookmarkCurrent() {
+      const t = tabs[active];
+      if (t.url === START || t.url.startsWith('SEARCH:')) return;
+      const folders = BR.bookmarks.filter(b2 => b2.folder);
+      const choice = folders.length ? await new Promise(res => Ctx.menu(innerWidth / 2 - 120, innerHeight / 2 - 60, [
+        { icon: 'star', label: 'Bookmarks bar (top level)', onClick: () => res('root') },
+        ...folders.map(f2 => ({ icon: 'list', label: f2.title, onClick: () => res(f2.id) })),
+        { sep: true }, { icon: 'x', label: 'Cancel', onClick: () => res(null) },
+      ])) : 'root';
+      if (choice === null) return;
+      if (choice === 'root') {
+        if (BR.bookmarks.some(b2 => b2.url === t.url)) return Notify.toast('Bookmarks', 'Already bookmarked.', 'star');
+        BR.bookmarks.push({ id: uid(), title: t.title === START ? t.url : String(t.title).slice(0, 40), url: t.url });
+      } else {
+        const f2 = BR.bookmarks.find(b2 => b2.id === choice);
+        if (f2 && !f2.children.some(c2 => c2.url === t.url)) f2.children.push({ title: String(t.title).slice(0, 40), url: t.url });
+      }
+      await saveBm();
+      Notify.toast('Bookmarked', String(t.title).slice(0, 44), 'star');
+      renderBmBar();
+    }
+
+    /* ---------------- history manager ---------------- */
+    function openHistory() {
+      Modal.open({ title: 'Browsing history', wide: true, body: `
+        <div style="display:flex;gap:8px;margin-bottom:10px"><input class="input" data-h="q" placeholder="Search history" style="flex:1"><button class="btn sm danger" data-h="clear">Clear all</button></div>
+        <div data-h="list" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:4px"></div>`,
+        buttons: [{ label: 'Close' }],
+        onOpen: (m, close) => {
+          const list = m.querySelector('[data-h=list]');
+          const q = m.querySelector('[data-h=q]');
+          const draw = () => {
+            const rows = BR.history.filter(h => !q.value || (h.url + h.title).toLowerCase().includes(q.value.toLowerCase())).slice().reverse();
+            list.innerHTML = rows.map(h => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:6px 10px">
+              <span style="flex:1;min-width:0"><b style="font-size:12px">${esc(String(h.title).slice(0, 34))}</b> <small style="color:var(--text-3)">${esc(h.url.slice(0, 46))} · ${new Date(h.ts).toLocaleString()}</small></span>
+              <button class="ibtn" data-go="${esc(h.url)}">${ic('external', 12)}</button><button class="ibtn" data-rm="${h.ts}">${ic('trash', 12)}</button></div>`).join('') || '<p style="font-size:12px;color:var(--text-3)">No history yet — private tabs and disabled history are never recorded.</p>';
+            list.querySelectorAll('[data-go]').forEach(g2 => g2.addEventListener('click', () => { close(); nav(g2.dataset.go); }));
+            list.querySelectorAll('[data-rm]').forEach(r2 => r2.addEventListener('click', async () => { BR.history = BR.history.filter(x => String(x.ts) !== r2.dataset.rm); await saveHist(); draw(); }));
+          };
+          draw();
+          q.addEventListener('input', draw);
+          m.querySelector('[data-h=clear]').addEventListener('click', async () => {
+            if (await Modal.confirm('Clear history', 'Delete ALL browsing history for this user? This cannot be undone.', true)) { BR.history = []; await saveHist(); draw(); }
+          });
+        } });
+    }
+
+    /* ---------------- browser menu ---------------- */
+    body.querySelector('[data-a=menu]').addEventListener('click', e => {
+      const r = e.currentTarget.getBoundingClientRect();
+      Ctx.menu(r.right - 220, r.bottom + 6, [
+        { icon: 'star', label: 'Bookmark this page', onClick: () => bookmarkCurrent() },
+        { icon: 'list', label: 'Manage bookmarks', onClick: () => openManager() },
+        { icon: 'clock', label: 'History', onClick: () => openHistory() },
+        { icon: 'lock', label: 'New private tab', onClick: () => { newTab(START, true); Notify.toast('Private tab', 'History and bookmarks are not recorded. Note: embedded sites still share the real browser session — this is not anonymous browsing.', 'lock'); } },
+        { icon: 'download', label: 'Downloads', onClick: () => openDownloads() },
+        { sep: true },
+        { icon: 'settings', label: 'Browser settings', onClick: () => openSettings() },
+      ]);
+    });
+    function openDownloads() {
+      Modal.open({ title: 'Downloads', body: `
+        <p style="font-size:12.5px;line-height:1.7">Files you download through embedded pages go to your real browser's download folder (cross-origin rules prevent CloudDesk from intercepting them — by design, not by bug).</p>
+        <p style="font-size:12.5px;line-height:1.7">To bring a downloaded file into CloudDesk: open <b>File Explorer → This Device → Upload</b>, or drag it onto the Explorer window from your browser's download bar.</p>`,
+        buttons: [{ label: 'OK' }] });
+    }
+    async function openSettings() {
+      Modal.open({ title: 'Browser settings', wide: true, body: `
+        <div class="st-row"><span class="lab">Search engine</span><select data-bs="engine">${Object.keys(ENGINES).map(e2 => `<option value="${e2}"${BR.cfg.searchEngine === e2 ? ' selected' : ''}>${e2}</option>`).join('')}</select></div>
+        <div class="st-row"><span class="lab">Homepage</span><select data-bs="home"><option value="start"${BR.cfg.homepage === START ? ' selected' : ''}>CloudDesk start page</option></select></div>
+        <div class="st-row"><span class="lab">On startup</span><select data-bs="startup"><option value="newtab"${BR.cfg.startup === 'newtab' ? ' selected' : ''}>Open the new tab page</option><option value="restore"${BR.cfg.startup === 'restore' ? ' selected' : ''}>Restore last session tabs</option></select></div>
+        <div class="st-row"><span class="lab">Font size</span><input type="range" min="85" max="130" value="${BR.cfg.fontSize}" data-bs="font"></div>
+        <label class="check"><input type="checkbox" data-bs="hist" ${BR.cfg.recordHistory ? 'checked' : ''}> Record browsing history</label>
+        <p style="font-size:11px;color:var(--text-3)">Settings, bookmarks and history are stored per CloudDesk user. Private tabs are never recorded; embedded sites still use the real browser session.</p>`,
+        buttons: [{ label: 'Done' }],
+        onOpen: (m) => {
+          m.querySelector('[data-bs=engine]').addEventListener('change', e => { BR.cfg.searchEngine = e.target.value; saveCfg(); });
+          m.querySelector('[data-bs=home]').addEventListener('change', e => { BR.cfg.homepage = e.target.value === 'start' ? START : e.target.value; saveCfg(); });
+          m.querySelector('[data-bs=startup]').addEventListener('change', e => { BR.cfg.startup = e.target.value; saveCfg(); });
+          m.querySelector('[data-bs=font]').addEventListener('input', e => { BR.cfg.fontSize = parseInt(e.target.value); view.style.fontSize = BR.cfg.fontSize + '%'; saveCfg(); });
+          m.querySelector('[data-bs=hist]').addEventListener('change', e => { BR.cfg.recordHistory = e.target.checked; saveCfg(); });
+        } });
+    }
+
+    /* ---------------- controls ---------------- */
     urlEl.addEventListener('keydown', e => { if (e.key === 'Enter') nav(urlEl.value); });
     body.querySelector('[data-a=back]').addEventListener('click', () => { const t = tabs[active]; if (t.idx > 0) { t.idx--; t.url = t.hist[t.idx]; render(); } });
     body.querySelector('[data-a=fwd]').addEventListener('click', () => { const t = tabs[active]; if (t.idx < t.hist.length - 1) { t.idx++; t.url = t.hist[t.idx]; render(); } });
-    body.querySelector('[data-a=reload]').addEventListener('click', renderView);
-    body.querySelector('[data-a=home]').addEventListener('click', () => nav('clouddesk://start'));
-    body.querySelector('[data-a=ext]').addEventListener('click', () => { const t = tabs[active]; if (t.url !== START) window.open(t.url, '_blank'); });
-    body.querySelector('[data-a=bm]').addEventListener('click', async () => {
-      const t = tabs[active];
-      if (t.url === START) return;
-      const bms = await KV.get('bookmarks', []);
-      if (bms.some(b => b.url === t.url)) { Notify.toast('Bookmarks', 'Already bookmarked.', 'star'); return; }
-      bms.push({ url: t.url, ts: Date.now() });
-      await KV.set('bookmarks', bms);
-      Notify.toast('Bookmarked', esc(t.url), 'star');
-      renderBmBar();
-    });
-    async function renderBmBar() {
-      const bms = await KV.get('bookmarks', []);
-      if (!bms.length) return;
-      let bar = body.querySelector('.bm-bar');
-      if (!bar) {
-        bar = el('div', 'bm-bar');
-        bar.style.cssText = 'display:flex;gap:4px;padding:4px 10px;border-bottom:1px solid var(--stroke);overflow-x:auto';
-        body.querySelector('.br-url').after(bar);
-      }
-      bar.innerHTML = bms.map((b, i) => `<button class="btn sm" data-b="${i}" style="font-size:11.5px">${ic('star', 11)} ${esc(b.url.replace(/^https?:\/\//, '').slice(0, 30))}</button>`).join('');
-      bar.querySelectorAll('[data-b]').forEach(btn => btn.addEventListener('click', () => nav(bms[+btn.dataset.b].url)));
-    }
-    renderBmBar();
-    newTab(args.url || START);
-    if (args.url) nav(args.url);
+    body.querySelector('[data-a=reload]').addEventListener('click', () => renderView());
+    body.querySelector('[data-a=home]').addEventListener('click', () => nav(BR.cfg.homepage || START));
+    // external-open lives in the browser menu and the blocked-page fallback (spec §5)
+    body.querySelector('[data-a=bm]').addEventListener('click', () => bookmarkCurrent());
+    win.onTabSwitch = null;
+
+    /* ---------------- boot ---------------- */
+    (async () => {
+      await load();
+      view.style.fontSize = BR.cfg.fontSize + '%';
+      const startup = BR.cfg.startup || 'newtab';
+      if (startup === 'restore' && closedStack.length === 0) {
+        const lastTabs = (await KV.get('brLastTabs', [])) || [];
+        if (lastTabs.length) { lastTabs.forEach(u2 => newTab(u2)); tabs[0] && (tabs[0].url = tabs[0].url); }
+        else newTab(START);
+      } else newTab(START);
+      if (args.url) nav(args.url);
+      if (args.search) nav('SEARCH:' + args.search);
+      win.beforeClose = () => { KV.set('brLastTabs', tabs.filter(t2 => !t2.private && !t2.url.startsWith('clouddesk://')).map(t2 => t2.url)).catch(() => {}); return true; };
+    })();
   },
 });
 

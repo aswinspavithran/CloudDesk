@@ -509,4 +509,17 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
 @media (prefers-reduced-motion:reduce){
   .vpx-panel,.tbprev-card,.vkey.anim{transition:none;animation:none}
 }
+
+
+/* v3.4 mobile: floating keyboard/mouse fit inside small screens (keys compress via flex) */
+body[data-mode=mobile] #vpx-kb{width:96vw!important;left:2vw!important;right:2vw!important;transform:none!important;top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom,0px))!important}
+body[data-mode=mobile] #vpx-mouse{width:70vw!important;transform:none!important;top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom,0px))!important}
+body[data-mode=mobile] .vk-rows{min-width:0}
+body[data-mode=mobile] .vkey{min-width:0!important}
+body[data-mode=mobile] .vk-side{display:none}
+body[data-mode=mobile] .vk-row{flex-wrap:nowrap}
+@media (max-width:420px){
+  .vkey{font-size:10px}
+  .vm-cfg{display:none}
+}
 </style>

@@ -475,7 +475,7 @@ Apps.register({
     const nav = body.querySelector('[data-a=nav]'), pageEl = body.querySelector('[data-a=page]');
     const PAGES = [
       ['system', 'System', 'monitor'], ['personalization', 'Personalisation', 'palette'], ['accounts', 'Accounts', 'user'],
-      ['peripherals', 'Peripherals', 'mouse'], ['storage', 'Storage', 'hard-drive'], ['apps', 'Apps', 'store'], ['about', 'About', 'info'],
+      ['peripherals', 'Peripherals', 'mouse'], ['display', 'Display', 'monitor'], ['security', 'Security', 'lock'], ['chat', 'Chat', 'user'], ['storage', 'Storage', 'hard-drive'], ['apps', 'Apps', 'store'], ['about', 'About', 'info'],
     ];
     function renderNav() {
       nav.innerHTML = PAGES.map(([id, n, icn]) => `<div class="side-row ${id === page ? 'on' : ''}" data-p="${id}">${ic(icn, 15)}<span class="n">${n}</span></div>`).join('');
@@ -636,6 +636,50 @@ Apps.register({
           });
           inp.click();
         });
+      }
+      else if (page === 'display') {
+        await Responsive.renderDisplayPage(pageEl, render, ic);
+      }
+      else if (page === 'security') {
+        await Power.renderSecurityPage(pageEl, render, ic, esc);
+      }
+      else if (page === 'chat') {
+        const uname = Chat.myUsername || (await Chat.loadUsername());
+        const notifPref = await KV.get('chatNotif', false);
+        pageEl.innerHTML = `
+          <h2>Chat</h2><p class="desc">Your CloudDesk chat identity and privacy controls. Usernames are reserved atomically on Firestore and never used as credentials.</p>
+          <div class="st-card"><h3>${ic('user', 14)} Identity</h3>
+            <div class="st-row"><span class="lab">Username</span><b>${uname ? '@' + esc(uname) : '<span style="color:var(--text-3)">Not created yet — open Chat to choose one</span>'}</b></div>
+            <div class="st-row"><span class="lab">Display name</span><b>${esc(State.user.displayName || '')}</b></div>
+            <button class="btn sm" data-a="dn">Change display name</button>
+          </div>
+          <div class="st-card"><h3>${ic('alert', 14)} Notifications & privacy</h3>
+            <label class="check"><input type="checkbox" data-a="notif" ${notifPref ? 'checked' : ''}> Browser notifications for new messages (asks permission only when enabled)</label>
+            <p style="font-size:11px;color:var(--text-3);margin-top:6px">Online status and last-seen are hidden by design — Firestore alone cannot provide reliable presence, and CloudDesk never shows fake status.</p>
+            <button class="btn sm" data-a="blocks" style="margin-top:6px">Manage blocked users</button>
+          </div>`;
+        pageEl.querySelector('[data-a=dn]').addEventListener('click', async () => {
+          const v = await Modal.prompt('Display name', 'Shown to people you chat with.', State.user.displayName || '');
+          if (!v) return;
+          try {
+            await Cloud.db.collection('users').doc(State.user.id).set({ displayName: v, updatedAt: Date.now() }, { merge: true });
+            try { await Cloud.auth.currentUser.updateProfile({ displayName: v }); } catch (e2) { /* cosmetic */ }
+            State.user.displayName = v;
+            Notify.toast('Saved', 'Display name updated for chat.', 'check');
+            render();
+          } catch (e3) { Notify.toast('Failed', esc(e3.message), 'alert'); }
+        });
+        pageEl.querySelector('[data-a=notif]').addEventListener('change', async e => {
+          if (e.target.checked) {
+            try {
+              const perm = await Notification.requestPermission();
+              if (perm !== 'granted') { Notify.toast('Notifications', 'Permission was not granted — staying in-app only.', 'alert'); e.target.checked = false; return; }
+            } catch (er) { e.target.checked = false; return; }
+          }
+          await KV.set('chatNotif', e.target.checked);
+          Chat._notifPref = e.target.checked;
+        });
+        pageEl.querySelector('[data-a=blocks]').addEventListener('click', () => { Apps.open('chat'); });
       }
       else if (page === 'storage') {
         const used = await FS.usage();

@@ -59,7 +59,8 @@ const LockScreen = {
   async show() {
     const bootEl = $('#boot');
     if (bootEl) bootEl.style.display = 'none';
-    WinMan.closeAll();
+    // locking preserves the session: open windows stay alive behind the lock overlay
+    // (spec: Lock keeps applications and window positions; restart/shutdown handle closing)
     $('#desktop').classList.remove('show');
     this.el.classList.add('show');
     this.el.classList.remove('stage2');

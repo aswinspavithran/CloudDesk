@@ -369,6 +369,140 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 /* ============ Shut-down overlay ============ */
 #shutdown{position:fixed;inset:0;z-index:9800;background:#000;color:#9aa7bb;display:none;place-items:center;font-size:15px;letter-spacing:.3px}
 #shutdown.show{display:grid}
+
+
+/* v3.4 — Guest/Welcome screen + locked-user stage + lock wallpaper */
+#welcome{position:fixed;inset:0;z-index:9898;display:none;align-items:center;justify-content:center;background:linear-gradient(150deg,#0a1633 0%,#12306b 48%,#0a1633 100%);padding:20px}
+#welcome.show{display:flex}
+.wl-card{background:rgba(16,26,48,.72);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:34px 38px;max-width:460px;width:100%;color:#eaf1ff;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(18px)}
+.wl-logo{width:56px;height:56px;margin:0 auto 14px;border-radius:14px;background:linear-gradient(135deg,#59c2ff,#2f6feb);display:flex;align-items:center;justify-content:center;color:#fff}
+.wl-card h1{font-size:22px;font-weight:600;margin:0 0 8px}
+.wl-sub{font-size:12.5px;color:#b9c7e8;line-height:1.7;margin:0 0 20px}
+.wl-actions{display:flex;flex-direction:column;gap:9px}
+.wl-actions .btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;height:40px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px}
+.wl-actions .btn.primary{background:linear-gradient(135deg,#2f6feb,#59c2ff);border-color:transparent}
+.wl-actions .btn:hover{background:rgba(255,255,255,.2)}
+.wl-guest{opacity:.85}
+.wl-note{font-size:10.5px;color:#8fa3cc;margin-top:16px;line-height:1.6}
+.lk-lockuser{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:5}
+.lk-lockuser .lk-uname{font-size:20px;font-weight:600;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.5)}
+.lk-lockuser .lk-row{width:min(320px,84vw)}
+.lw-custom{pointer-events:none}
+@media (max-width:520px){.wl-card{padding:26px 20px;border-radius:14px}}
+
+/* ============ v3.4 responsive system ============ */
+/* snap layouts flyout */
+.snap-fly{position:fixed;z-index:9600;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:var(--win-bg);border:1px solid var(--stroke);box-shadow:0 14px 40px rgba(0,0,0,.28);animation:sfIn .14s ease}
+.sf-row{display:flex;gap:6px}
+.sf-z{width:64px;height:40px;border:1px solid var(--stroke);border-radius:8px;background:var(--hover);padding:3px;cursor:pointer}
+.sf-z.sf-tall{height:52px}
+.sf-z i{display:block;width:100%;height:100%;border-radius:4px;background:linear-gradient(180deg,#59c2ff33,#2f6feb55);border:1px solid #2f6feb66}
+.sf-z:hover{background:var(--accent-hover,#2f6feb22)} .sf-z:hover i{background:linear-gradient(180deg,#59c2ff66,#2f6feb88)}
+@keyframes sfIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1}}
+/* window open animation + snap transition (reduced-motion respected) */
+.win{animation:winIn .16s cubic-bezier(.2,.8,.2,1)}
+@keyframes winIn{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
+.win,.win-title,.win-body{transition:left .12s ease, top .12s ease, width .12s ease, height .12s ease}
+.win.dragging,.win.resizing{transition:none!important}
+@media (prefers-reduced-motion: reduce){.win,.win-title,.win-body{animation:none!important;transition:none!important}}
+/* dynamic viewport + safe areas */
+#desktop,#lock,#boot{min-height:100vh;min-height:100dvh}
+#taskbar{padding-bottom:env(safe-area-inset-bottom,0px)}
+#lock{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#welcome{padding-top:env(safe-area-inset-top,20px)}
+html,body{overflow-x:hidden;max-width:100vw}
+/* orientation selection screen */
+#orient{position:fixed;inset:0;z-index:9900;display:none;align-items:center;justify-content:center;background:linear-gradient(150deg,#0a1633,#12306b);padding:22px}
+#orient.show{display:flex}
+.or-card{background:rgba(16,26,48,.78);border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:30px 26px;max-width:420px;width:100%;color:#eaf1ff;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.or-phone{width:52px;height:88px;margin:0 auto 16px;border-radius:10px;border:3px solid #9cc3ff;position:relative;animation:orRot 2.6s ease-in-out infinite}
+.or-phone i{position:absolute;left:50%;top:10px;width:16px;height:3px;margin-left:-8px;border-radius:2px;background:#59c2ff}
+@keyframes orRot{0%,20%{transform:rotate(0)}55%,80%{transform:rotate(90deg)}100%{transform:rotate(90deg)}}
+.or-card h2{font-size:20px;font-weight:600;margin:0 0 8px}
+.or-card p{font-size:12.5px;color:#b9c7e8;line-height:1.7;margin:0 0 16px}
+.or-opts{display:flex;flex-direction:column;gap:9px}
+.or-opts .btn{height:42px;border-radius:10px}
+.or-opts .btn.primary{background:linear-gradient(135deg,#2f6feb,#59c2ff)}
+.or-opts .btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff}
+.or-note{font-size:11px;color:#8fa3cc!important;margin-top:14px;line-height:1.65}
+/* floating control cluster for touch modes */
+#resp-fab{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:9300;display:none;flex-direction:column;gap:8px}
+#resp-fab button{width:44px;height:44px;border-radius:50%;background:rgba(22,30,50,.82);color:#eaf1ff;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px)}
+#resp-fab button:active{transform:scale(.94)}
+/* ---- mobile portrait mode: dedicated layout, not a shrunk desktop ---- */
+body[data-mode=mobile] #win-layer{inset:0}
+body[data-mode=mobile] .win{border-radius:0!important;box-shadow:none!important}
+body[data-mode=mobile] .win .rz{display:none}
+body[data-mode=mobile] .win-title{height:44px;touch-action:none}
+body[data-mode=mobile] .wbtn{width:44px;height:44px}
+body[data-mode=mobile] #widgets{display:none}
+body[data-mode=mobile] .dicon{width:88px;height:96px}
+body[data-mode=mobile] .dicon .ic{width:52px;height:52px;font-size:26px}
+body[data-mode=mobile] #tb-left .tb-start span{display:none}
+body[data-mode=mobile] #tb-apps{gap:2px;max-width:44vw;overflow-x:auto}
+body[data-mode=mobile] .tb-btn{width:38px;height:38px}
+body[data-mode=mobile] #st-panel{left:0!important;right:0!important;top:auto!important;bottom:52px!important;width:100%!important;max-height:calc(100dvh - 64px);border-radius:16px 16px 0 0}
+body[data-mode=mobile] #quick{right:8px!important;left:8px!important;width:auto!important;max-width:360px;margin:0 auto}
+body[data-mode=mobile] #lock .lk-stage{padding-top:calc(env(safe-area-inset-top,0px) + 16px)}
+body[data-mode=mobile] .win.single-app{border-radius:12px 12px 0 0}
+/* ---- tablet mode: touch-friendly, everything inside the viewport ---- */
+body[data-mode=tablet] .dicon{width:104px;height:110px}
+body[data-mode=tablet] .wbtn{width:42px;height:36px}
+body[data-mode=tablet] .tb-btn{width:42px;height:42px}
+body[data-mode=tablet] .btn,body[data-mode=tablet] .ibtn{min-height:36px}
+body[data-mode=tablet] .win-title{height:40px;touch-action:none}
+body.touch-ctl .btn,body.touch-ctl .ibtn,body.touch-ctl .ctx-item{min-height:40px}
+body.density-compact .app-bar,body.density-compact .win-title{height:34px}
+/* 21:9 / 32:9 ultrawide: cap content width so windows don't stretch absurdly */
+body[data-ar=ultrawide] #st-panel{max-width:560px}
+@media (min-width:2400px){.dicon{width:112px;height:118px}}
+/* mobile chat + browser adaptivity hooks */
+@media (max-width:520px){.ch-body{flex-direction:column}.ch-side{width:100%!important;max-height:38%}.br-url{gap:4px}.br-url .input{min-width:0}}
+
+/* v3.4 DnD ghost preview */
+.dnd-ghost{position:fixed;z-index:9999;pointer-events:none;display:flex;align-items:center;gap:6px;background:rgba(22,30,50,.9);color:#eaf1ff;border:1px solid rgba(255,255,255,.25);padding:5px 10px;border-radius:8px;font-size:12px;box-shadow:0 10px 26px rgba(0,0,0,.4)}
+.dnd-ghost b{background:#2f6feb;border-radius:99px;font-size:10px;padding:1px 6px}
+.drop-target{outline:2px solid var(--accent)!important;outline-offset:-2px;background:var(--accent-weak,#2f6feb18)!important}
+
+/* ============ v3.4 floating chat ============ */
+.chat-fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:9250}
+.chat-fab button{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;border:1px solid rgba(255,255,255,.3);box-shadow:0 10px 28px rgba(21,128,61,.5);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.chat-fab button:hover{transform:scale(1.05)}
+.chat-fab .chat-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:99px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.chat-fab.mob button{width:42px;height:42px}
+.ch-body{display:flex;gap:0;height:100%}
+.ch-side{width:280px;border-right:1px solid var(--stroke);display:flex;flex-direction:column;background:var(--hover)}
+.ch-main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--win-bg)}
+.ch-setup{padding:18px}
+.ch-setup h3{font-size:15px;margin:0 0 6px}
+.ch-setup p{font-size:12px;color:var(--text-2);line-height:1.6}
+.ch-avail{min-height:18px;font-size:12px;margin:6px 0}
+.ch-note{font-size:10.5px;color:var(--text-3);margin-top:10px;line-height:1.6}
+.ch-head{padding:12px 12px 8px}
+.ch-me{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);margin-bottom:8px}
+.ch-search .input{width:100%;height:32px;font-size:12.5px}
+.ch-results{margin-top:8px;border:1px solid var(--stroke);border-radius:10px;max-height:180px;overflow:auto;background:var(--win-bg)}
+.ch-sec{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);margin:10px 0 4px}
+.ch-convs{flex:1;overflow:auto;padding:4px 8px 8px}
+.ch-conv.on{background:var(--accent-weak,#2f6feb22)}
+.ch-foot{padding:8px 12px;border-top:1px solid var(--stroke)}
+.ch-emptylist{padding:20px 14px;font-size:12px;color:var(--text-3);text-align:center;line-height:1.7}
+.ch-c-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--stroke)}
+.ch-back{display:none}
+.ch-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.ch-msg{max-width:74%;display:flex;flex-direction:column;gap:2px}
+.ch-msg small{font-size:10px;color:var(--text-3);padding:0 6px}
+.ch-msg.me{align-self:flex-end;align-items:flex-end}
+.ch-msg.them{align-self:flex-start;align-items:flex-start}
+.ch-bub{padding:8px 12px;border-radius:14px;font-size:13px;line-height:1.5;word-break:break-word}
+.ch-msg.me .ch-bub{background:linear-gradient(135deg,#2f6feb,#2563eb);color:#fff;border-bottom-right-radius:4px}
+.ch-msg.them .ch-bub{background:var(--hover);border:1px solid var(--stroke);border-bottom-left-radius:4px}
+.ch-input{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--stroke)}
+.ch-input .input{flex:1;height:38px}
+body[data-mode=mobile] .ch-side{width:100%;border-right:0}
+body[data-mode=mobile] .ch-back{display:inline-flex}
+body[data-mode=mobile] .ch-c-head{cursor:pointer}
+@media (max-width:640px){.ch-side{width:230px}}
 </style>
 <style>
 /* ============ Generic app chrome ============ */
@@ -881,6 +1015,19 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
 @media (prefers-reduced-motion:reduce){
   .vpx-panel,.tbprev-card,.vkey.anim{transition:none;animation:none}
 }
+
+
+/* v3.4 mobile: floating keyboard/mouse fit inside small screens (keys compress via flex) */
+body[data-mode=mobile] #vpx-kb{width:96vw!important;left:2vw!important;right:2vw!important;transform:none!important;top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom,0px))!important}
+body[data-mode=mobile] #vpx-mouse{width:70vw!important;transform:none!important;top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom,0px))!important}
+body[data-mode=mobile] .vk-rows{min-width:0}
+body[data-mode=mobile] .vkey{min-width:0!important}
+body[data-mode=mobile] .vk-side{display:none}
+body[data-mode=mobile] .vk-row{flex-wrap:nowrap}
+@media (max-width:420px){
+  .vkey{font-size:10px}
+  .vm-cfg{display:none}
+}
 </style>
 <body data-theme="light">
 
@@ -924,6 +1071,7 @@ body[data-theme=dark] .tk-com{color:#6b7a8d}
   </div>
   <div class="lk-users" id="lk-users" style="display:none"></div>
   <div class="lk-auth" id="lk-auth" style="display:none"></div>
+  <div class="lk-lockuser" id="lk-lockuser" style="display:none"></div>
 </div>
 
 <!-- Desktop -->
@@ -1823,7 +1971,8 @@ const LockScreen = {
   async show() {
     const bootEl = $('#boot');
     if (bootEl) bootEl.style.display = 'none';
-    WinMan.closeAll();
+    // locking preserves the session: open windows stay alive behind the lock overlay
+    // (spec: Lock keeps applications and window positions; restart/shutdown handle closing)
     $('#desktop').classList.remove('show');
     this.el.classList.add('show');
     this.el.classList.remove('stage2');
@@ -2046,6 +2195,15 @@ const Cloud = {
   ok() { return this.state() === 'signed-in' && !!(State.user && State.user.cloud); },
 
   splash(text) { const s = $('#boot .bdots'); if (s) s.textContent = text; },
+  hideSplash() { const b = $('#boot'); if (b) b.style.display = 'none'; },
+  /* 'local' / 'guest' entry for recovery paths — delegates to the local account system */
+  async enter(mode) {
+    if (mode === 'local' || mode === 'guest') {
+      const last = localStorage.getItem('cd:lastUser');
+      this.hideSplash();
+      await Auth.enter(mode === 'guest' || !last ? 'guest' : last);
+    }
+  },
 
   async init() {
     if (typeof firebase === 'undefined') { this.mode = 'unavailable'; return; }
@@ -2178,6 +2336,18 @@ const Cloud = {
     State.settings.volume = State.settings.volume ?? 0.8;
     applySettings();
     this.splash('SYNCING YOUR CLOUD FILES…');
+    // never an infinite spinner (spec §6): hard 30s watchdog with recovery UI
+    clearTimeout(this._splashWatch);
+    this._splashWatch = setTimeout(() => {
+      const b = $('#boot');
+      if (!b || b.style.display === 'none') return;
+      this.hideSplash();
+      Modal.open({ title: 'Still loading…', body: `<p style="font-size:13px;line-height:1.7">CloudDesk is taking unusually long to load your profile. Your sign-in succeeded — this is usually a slow network or a Firestore rules step that still needs deploying.</p>`,
+        buttons: [
+          { label: 'Continue locally', onClick: close => { close(); Cloud.enter('local'); } },
+          { label: 'Reload CloudDesk', primary: true, onClick: close => { close(); location.reload(); } },
+        ] });
+    }, 30000);
     try {
       const meta = await this.db.collection('users').doc(State.user.id).get();
       this._firstLoginAt = (meta.exists && meta.data().createdAt) || Date.now();
@@ -2216,7 +2386,9 @@ const Cloud = {
     document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t && window.PERIPH) PERIPH.Shell2 && PERIPH.Shell2.recordCopy(t); } catch (e3) { /* ignore */ } });
     Apps.ensureInstalledDefaults();
     Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
+    clearTimeout(this._splashWatch);
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+    document.dispatchEvent(new CustomEvent('cd-desktop-ready'));
     if (window.__purgeOldTrash) window.__purgeOldTrash().catch(() => {});
   },
 
@@ -2479,7 +2651,15 @@ const Cloud = {
     this.el.removeEventListener('click', this.wakeHandler);
     this.el.removeEventListener('keydown', this.keyHandler);
     this.el.classList.remove('stage-auth');
-    const wake = () => { if (Cloud.state() === 'available') this.showAuth(); else this.renderUsers(); };
+    const wake = () => {
+      if (Cloud.state() === 'available') {
+        // authenticated user → per-user lock stage (unlock per configured method)
+        if (Cloud.auth.currentUser && Power) { this.showLockStage(); return; }
+        // signed out → Guest / Welcome screen (spec §5)
+        if (Welcome) { Welcome.show(); return; }
+        this.showAuth();
+      } else this.renderUsers();
+    };
     this.wakeHandler = wake; this.keyHandler = wake;
     this.el.addEventListener('click', wake, { once: true });
     this.el.addEventListener('keydown', wake, { once: true });
@@ -2554,7 +2734,7 @@ const Cloud = {
         await Cloud.signInGoogle(); // popup or redirect
       } catch (e) { err.textContent = Cloud.friendlyError(e); }
     });
-    host.querySelector('#au-offline').addEventListener('click', () => this.enter('guest'));
+    host.querySelector('#au-offline').addEventListener('click', () => { LockScreen.hide(); Cloud.enter('guest'); });
     const fg = host.querySelector('#au-forgot');
     if (fg) fg.addEventListener('click', async () => {
       const email = emailIn.value.trim();
@@ -3259,13 +3439,33 @@ const WinMan = (() => {
     cycle._t = setTimeout(() => { ov.classList.remove('show'); focus(wins[altIdx]); altIdx = 0; }, 700);
   }
 
+  function relayoutAll() {
+    const { w: vw, h: vh } = bounds();
+    // mobile: every open window becomes a full-screen sheet (no floating overlap)
+    if (isMobile()) {
+      for (const w of State.win) {
+        if (!w.maximized) { w.preMax = w.preMax || { x: w.x, y: w.y, w: w.w, h: w.h }; w.maximized = true; w.el.classList.add('max'); }
+        applyGeom(w);
+        if (w.onResize) w.onResize();
+      }
+      return;
+    }
+    for (const w of State.win) {
+      if (w.maximized) continue;
+      w.w = Math.min(w.w, Math.max(280, vw - 16)); w.h = Math.min(w.h, Math.max(200, vh - 16));
+      w.x = clamp(w.x, 8 - w.w + 60, Math.max(8, vw - 60)); w.x = Math.max(8, Math.min(w.x, Math.max(8, vw - w.w - 8)));
+      w.y = Math.max(8, Math.min(w.y, Math.max(8, vh - w.h - 8)));
+      applyGeom(w);
+      if (w.onResize) w.onResize();
+    }
+  }
   function snapWindow(win, zone) {
     if (!win) return;
     if (win.minimized) restore(win);
     focus(win);
     applySnap(win, zone);
   }
-  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile, snapWindow,
+  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile, snapWindow, relayoutAll,
     get wins() { return State.win; },
     get allWins() { return State.winAll || State.win; } };
 })();
@@ -3897,15 +4097,15 @@ const StartMenu = {
     });
     $('#st-allbtn').addEventListener('click', () => { this._all = !this._all; this.render(); });
     $('#st-user').addEventListener('click', () => { this.close(); Apps.open('settings', { page: 'accounts' }); });
-    $('#st-lock').addEventListener('click', () => Auth.lock());
+    $('#st-lock').addEventListener('click', () => Power.lock());
     $('#st-power').addEventListener('click', e => {
       e.stopPropagation();
       const r = e.currentTarget.getBoundingClientRect();
-      Ctx.menu(r.left - 60, r.top - 130, [
-        { icon: 'lock', label: 'Lock', onClick: () => Auth.lock() },
-        { icon: 'log-out', label: 'Sign out', onClick: () => Auth.signOut() },
-        { icon: 'refresh', label: 'Restart', onClick: () => location.reload() },
-        { icon: 'power', label: 'Shut down', onClick: () => { WinMan.closeAll(); $('#shutdown').classList.add('show'); } },
+      // Final power menu (spec): exactly Lock / Shut Down / Restart — no Sleep, no separate sign-out
+      Ctx.menu(r.left - 60, r.top - 110, [
+        { icon: 'lock', label: 'Lock', onClick: () => Power.lock() },
+        { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
+        { icon: 'power', label: 'Shut down', onClick: () => Power.shutdown() },
       ]);
     });
   }
@@ -5201,15 +5401,21 @@ function ExplorerFactory(body, win, args) {
     const raw = e.dataTransfer.getData('text/cd-items');
     if (!raw) return false;
     const items = JSON.parse(raw);
+    // Ctrl+drag = copy · Shift+drag = move · default = move (Windows behaviour)
+    const wantCopy = !!(DND && DND.copyMode) && !e.shiftKey;
+    let moved = 0, copied = 0;
     for (const item of items) {
-      if (item.providerId === 'cloud' && targetProvider === 'cloud' && folderItem) {
-        try { await FS.move(item.id, folderItem.id); acted = true; } catch (er) { Notify.toast('Move failed', esc(er.message), 'alert'); }
+      if (item.providerId === 'cloud' && targetProvider === 'cloud' && (folderItem || targetDirId)) {
+        const dest = folderItem ? folderItem.id : targetDirId;
+        if (item.id === dest) continue;
+        try { await (wantCopy ? FS.copy(item.id, dest) : FS.move(item.id, dest)); acted = true; if (wantCopy) copied++; else moved++; } catch (er) { Notify.toast(wantCopy ? 'Copy failed' : 'Move failed', esc(er.message), 'alert'); }
       } else if (item.providerId !== targetProvider || (folderItem && item.parentId !== folderItem.id)) {
         if (item.providerId === targetProvider && folderItem && item.parentId === folderItem.id) continue;
         StoreCore.sendTo(item, item.providerId, targetProvider, targetDirId, (StoreCore.providers[targetProvider] || {}).name);
         acted = true;
       }
     }
+    if (acted && (moved || copied)) Notify.toast(wantCopy ? 'Copied' : 'Moved', `${copied || moved} item${(copied || moved) > 1 ? 's' : ''} ${wantCopy ? 'copied' : 'moved'} — actual storage + metadata updated.`, 'check');
     return acted;
   }
 
@@ -7959,9 +8165,14 @@ ${ta.value.replace(/<\/script/gi, '<\\/script')}
 /* ---------------- CloudDesk Browser ---------------- */
 Apps.register({
   id: 'browser', name: 'CloudDesk Browser', icon: 'globe', color: 'linear-gradient(135deg,#2563eb,#1e40af)',
-  cat: 'Internet', desc: 'Tabbed web browsing with bookmarks. Some sites block embedding and offer an external-open fallback.', w: 980, h: 620, core: true,
+  cat: 'Internet', desc: 'Chrome-style internal browser: tabs, bookmarks with folders, history, private tabs, search engines, downloads and a professional fallback for sites that refuse embedding.', w: 980, h: 640, core: true,
   factory(body, win, args) {
-    let tabs = [], active = 0, seq = 0;
+    /* ---------------- state ---------------- */
+    let tabs = [], active = 0, seq = 0, closedStack = [];
+    const START = 'clouddesk://start';
+    const ENGINES = { google: q => 'https://www.google.com/search?q=' + encodeURIComponent(q), bing: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q), ddg: q => 'https://duckduckgo.com/?q=' + encodeURIComponent(q) };
+    const engine = () => BR.cfg.searchEngine;
+    const BR = { cfg: { searchEngine: 'google', homepage: START, startup: 'newtab', theme: 'system', fontSize: 100, recordHistory: true }, bookmarks: [], history: [], shortcuts: [] };
     body.innerHTML = `
       <div class="app" style="background:var(--win-bg)">
         <div class="br-tabs" data-a="tabs"></div>
@@ -7969,101 +8180,252 @@ Apps.register({
           <button class="ibtn" data-a="back" title="Back">${ic('arrow-left', 15)}</button>
           <button class="ibtn" data-a="fwd" title="Forward">${ic('arrow-right', 15)}</button>
           <button class="ibtn" data-a="reload" title="Reload">${ic('refresh', 14)}</button>
-          <input class="input" data-a="url" placeholder="Search or enter address" spellcheck="false">
-          <button class="ibtn" data-a="home" title="Start page">${ic('home', 14)}</button>
+          <button class="ibtn" data-a="home" title="Home">${ic('home', 14)}</button>
+          <input class="input" data-a="url" placeholder="Search the web or enter address" spellcheck="false" style="flex:1">
           <button class="ibtn" data-a="bm" title="Bookmark this page">${ic('star', 14)}</button>
-          <button class="ibtn" data-a="ext" title="Open in your real browser tab">${ic('external', 14)}</button>
+          <button class="ibtn" data-a="menu" title="Browser menu">${ic('list', 14)}</button>
         </div>
+        <div class="br-bmbar" data-a="bmbar" style="display:none;gap:4px;padding:4px 10px;border-bottom:1px solid var(--stroke);overflow-x:auto"></div>
         <div class="br-view" data-a="view"></div>
+        <div class="br-status" data-a="status" style="display:none;padding:4px 12px;font-size:11px;color:var(--text-3);border-top:1px solid var(--stroke)"></div>
       </div>`;
     const tabsEl = body.querySelector('[data-a=tabs]'), view = body.querySelector('[data-a=view]');
-    const urlEl = body.querySelector('[data-a=url]');
-    const START = 'clouddesk://start';
-    function startHtml() {
-      return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-      body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:linear-gradient(160deg,#0d2b58,#123a7c 55%,#0d2b58);color:#fff}
-      .b{font-size:30px;font-weight:300;letter-spacing:.5px} .s{opacity:.7;font-size:13px}
-      .l{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:560px;padding:0 16px}
-      .l a{color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:8px 18px;border-radius:99px;font-size:13px}
-      .l a:hover{background:rgba(255,255,255,.25)}
-      .n{font-size:11.5px;opacity:.55;max-width:540px;text-align:center;line-height:1.6;padding:0 16px}
-      </style></head><body>
-      <div class="b">CloudDesk Browser</div>
-      <div class="l">
-        <a href="https://example.com">example.com</a>
-        <a href="https://www.openstreetmap.org/export/embed.html?bbox=-0.35,51.42,0.1,51.6">OpenStreetMap</a>
-        <a href="https://en.m.wikipedia.org/wiki/Main_Page">Wikipedia (mobile)</a>
-      </div>
-      <div class="n">Type words in the address bar to search (opens in a real tab — search engines refuse embedding), or a full URL to open inside CloudDesk. Sites that send X-Frame-Options can only be opened externally — CloudDesk tells you when.</div>
-      </body></html>`;
+    const urlEl = body.querySelector('[data-a=url]'), bmBar = body.querySelector('[data-a=bmbar]');
+    const status = body.querySelector('[data-a=status]');
+    const say = t2 => { status.style.display = t2 ? '' : 'none'; status.textContent = t2 || ''; };
+
+    /* ---------------- persistence ---------------- */
+    async function load() {
+      BR.cfg = Object.assign(BR.cfg, (await KV.get('brCfg', {})) || {});
+      BR.bookmarks = (await KV.get('brBookmarks', [])) || [];
+      BR.history = (await KV.get('brHistory', [])) || [];
+      BR.shortcuts = (await KV.get('brShortcuts', [
+        { title: 'Wikipedia', url: 'https://en.m.wikipedia.org/wiki/Main_Page' },
+        { title: 'OpenStreetMap', url: 'https://www.openstreetmap.org/export/embed.html?bbox=-0.35,51.42,0.1,51.6' },
+        { title: 'Example', url: 'https://example.com' },
+      ])) || [];
     }
+    const saveCfg = () => KV.set('brCfg', BR.cfg);
+    const saveBm = () => KV.set('brBookmarks', BR.bookmarks);
+    const saveHist = () => KV.set('brHistory', BR.history.slice(-500));
+    const saveShort = () => KV.set('brShortcuts', BR.shortcuts);
+
+    /* ---------------- start page (new tab) ---------------- */
+    function startHtml(t) {
+      const freq = {};
+      for (const h of BR.history) freq[h.url] = (freq[h.url] || 0) + 1;
+      const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const recent = BR.history.slice(-6).reverse();
+      const sc = BR.shortcuts.map((x, i) => `<div class="sh" data-sh="${i}"><span class="shx" data-shx="${i}">×</span><a href="${esc(x.url)}">${esc(x.title)}</a></div>`).join('');
+      const esc2 = escape2;
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+      body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;background:linear-gradient(160deg,#0d2b58,#123a7c 55%,#0d2b58);color:#fff;display:flex;flex-direction:column;align-items:center;padding:34px 16px;gap:18px}
+      .lg{font-size:26px;font-weight:300;letter-spacing:.5px}
+      .sb{width:min(560px,92%);display:flex} .sb input{flex:1;padding:12px 18px;border-radius:99px;border:0;font-size:14px;outline:none}
+      .sb button{margin-left:8px;padding:0 20px;border-radius:99px;border:0;background:#2f6feb;color:#fff;font-size:13px;cursor:pointer}
+      h4{margin:6px 0 4px;font-weight:500;opacity:.75;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+      .l{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:600px}
+      .l a,.sh{color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:7px 15px;border-radius:99px;font-size:12.5px}
+      .l a:hover,.sh:hover{background:rgba(255,255,255,.25)}
+      .sh{position:relative;padding-right:26px}
+      .shx{position:absolute;right:7px;top:6px;opacity:.6;cursor:pointer;font-size:12px}
+      .sm{font-size:11px;opacity:.55;max-width:560px;text-align:center;line-height:1.6}
+      </style></head><body>
+      <div class="lg">CloudDesk Browser</div>
+      <form class="sb" id="sf"><input id="sq" placeholder="Search the web or enter address"><button>Search</button></form>
+      ${BR.shortcuts.length ? `<h4>Shortcuts</h4><div class="l">${sc}</div>` : ''}
+      ${top.length ? `<h4>Frequently visited</h4><div class="l">${top.map(([u]) => `<a href="${esc2(u)}">${esc2(u.replace(/^https?:\/\//, '').slice(0, 30))}</a>`).join('')}</div>` : ''}
+      ${recent.length ? `<h4>Recent</h4><div class="l">${recent.map(h => `<a href="${esc2(h.url)}">${esc2(h.title === h.url ? h.url.replace(/^https?:\/\//, '').slice(0, 26) : h.title.slice(0, 26))}</a>`).join('')}</div>` : ''}
+      <p class="sm">Compatible sites load inside CloudDesk. Sites that block embedding get a clear fallback — never a blank page. Search results open in a real browser tab because search engines refuse embedding.</p>
+      <script>
+      document.getElementById('sf').addEventListener('submit', e => { e.preventDefault(); const q = document.getElementById('sq').value.trim(); if (q) location.replace('clouddesk://search?' + encodeURIComponent(q)); });
+      document.querySelectorAll('.shx').forEach(x => x.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); location.replace('clouddesk://delshort?' + x.dataset.shx); }));
+      <\/script></body></html>`;
+    }
+    const escape2 = s2 => String(s2).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    /* ---------------- URL normalisation ---------------- */
     function normalize(input) {
-      input = input.trim();
+      input = (input || '').trim();
       if (!input) return START;
-      if (input === 'start' || input.startsWith('clouddesk://')) return START;
+      if (input.startsWith('clouddesk://')) return input;
       if (/^https?:\/\//i.test(input)) return input;
       if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input)) return 'https://' + input;
-      // search query — engines never allow framing, so open a real tab directly
       return 'SEARCH:' + input;
     }
-    function newTab(url = START) {
-      tabs.push({ url, hist: [url], idx: 0, id: ++seq, loaded: false });
+
+    /* ---------------- tabs ---------------- */
+    function newTab(url = START, priv = false) {
+      tabs.push({ url, hist: [url], idx: 0, id: ++seq, loaded: false, private: priv, title: url === START ? 'New tab' : url });
       active = tabs.length - 1;
       render();
+      return tabs[active];
     }
     function closeTab(i) {
+      if (!tabs[i]) return;
+      closedStack.push({ url: tabs[i].url, private: tabs[i].private });
+      if (closedStack.length > 12) closedStack.shift();
       tabs.splice(i, 1);
       if (!tabs.length) { WinMan.close(win); return; }
       active = clamp(active, 0, tabs.length - 1);
       render();
     }
-    function render() {
-      tabsEl.innerHTML = tabs.map((t, i) => `<div class="br-tab ${i === active ? 'on' : ''}" data-i="${i}">
-        ${ic('globe', 13)}<span class="tt">${esc(t.url === START ? 'Start page' : t.url.startsWith('SEARCH:') ? 'Search: ' + t.url.slice(7, 32) : t.url.replace(/^https?:\/\//, '').slice(0, 40))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
-        + `<button class="br-tab" data-new style="min-width:34px;justify-content:center">${ic('plus', 13)}</button>`;
-      tabsEl.querySelectorAll('.br-tab[data-i]').forEach(tb => {
-        tb.addEventListener('click', e => { if (e.target.closest('[data-x]')) return; active = +tb.dataset.i; render(); });
-        tb.addEventListener('auxclick', e => { if (e.button === 1) closeTab(+tb.dataset.i); });
-      });
-      tabsEl.querySelectorAll('[data-x]').forEach(x => x.addEventListener('click', () => closeTab(+x.dataset.x)));
-      tabsEl.querySelector('[data-new]').addEventListener('click', () => newTab());
-      const t = tabs[active];
-      urlEl.value = t.url === START ? '' : t.url;
-      renderView();
+    function recordHistory(t) {
+      if (t.private || !BR.cfg.recordHistory || t.url === START || t.url.startsWith('SEARCH:')) return;
+      BR.history.push({ url: t.url, title: t.url, ts: Date.now() });
+      saveHist();
     }
     function renderView() {
       const t = tabs[active];
+      if (!t) return;
+      clearTimeout(t._to);
       t.loaded = false;
+      say('');
       if (t.url === START) {
-        view.innerHTML = `<iframe sandbox="allow-top-navigation-by-user-activation" srcdoc="${esc(startHtml())}" title="start"></iframe>`;
-      } else if (t.url.startsWith('SEARCH:')) {
-        const q = t.url.slice(7);
+        view.innerHTML = `<iframe sandbox="allow-top-navigation-by-user-activation allow-scripts" srcdoc="${esc(startHtml(t))}" title="start"></iframe>`;
+        wireStart();
+      } else if (t.url.startsWith('SEARCH:') || t.url.startsWith('clouddesk://search?')) {
+        const q = t.url.startsWith('SEARCH:') ? decodeURIComponent(t.url.slice(7)) : decodeURIComponent(t.url.split('?')[1] || '');
+        t.title = 'Search: ' + q;
         view.innerHTML = `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Search: ${esc(q)}</b>
-          <p>Search engines (Google, Bing, DuckDuckGo) block embedding for security — CloudDesk opens the results in a real browser tab instead.</p>
+          <p style="max-width:420px">Search engines block embedding for security. CloudDesk opens the results in a real browser tab — honest by design, no proxy tricks.</p>
           <div style="display:flex;gap:8px;margin-top:8px">
-            <button class="btn primary" data-s="google">Search with Google</button>
-            <button class="btn" data-s="ddg">DuckDuckGo</button>
-            <button class="btn" data-s="bing">Bing</button>
+            <button class="btn primary" data-s="cur">${ic('external', 12)} Search with ${esc(engine())}</button>
+            <button class="btn" data-s="copy">Copy search URL</button>
           </div></div>`;
-        view.querySelector('[data-s=google]').addEventListener('click', () => window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank'));
-        view.querySelector('[data-s=ddg]').addEventListener('click', () => window.open('https://duckduckgo.com/?q=' + encodeURIComponent(q), '_blank'));
-        view.querySelector('[data-s=bing]').addEventListener('click', () => window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank'));
+        view.querySelector('[data-s=cur]').addEventListener('click', () => { window.open(ENGINES[engine()](q), '_blank', 'noopener'); say('Search results opened in a real browser tab.'); });
+        view.querySelector('[data-s=copy]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(ENGINES[engine()](q)); Notify.toast('Copied', 'Search URL copied to the clipboard.', 'copy'); } catch (e) { /* ignore */ } });
+      } else if (t.url.startsWith('BLOCKED:')) {
+        const u = t.url.slice(8);
+        t.title = 'Blocked — ' + u.replace(/^https?:\/\//, '');
+        view.innerHTML = `<div class="empty" style="width:100%;padding:30px 16px">${ic('alert', 40)}<b>This website does not allow embedded browsing.</b>
+          <p style="max-width:430px">${esc(u.replace(/^https?:\/\//, ''))} sends security headers (X-Frame-Options / CSP frame-ancestors) that forbid being displayed inside another app. CloudDesk respects that — it will never bypass or proxy site security.</p>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center">
+            <button class="btn primary" data-b="retry">${ic('refresh', 13)} Try again</button>
+            <button class="btn" data-b="ext">${ic('external', 13)} Open in external browser</button>
+            <button class="btn" data-b="nt">Return to new tab</button>
+          </div></div>`;
+        view.querySelector('[data-b=retry]').addEventListener('click', () => { t.url = u; renderView(); });
+        view.querySelector('[data-b=ext]').addEventListener('click', () => window.open(u, '_blank', 'noopener'));
+        view.querySelector('[data-b=nt]').addEventListener('click', () => { t.url = START; t.hist = [START]; t.idx = 0; render(); });
       } else {
-        view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" src="${esc(t.url)}" title="page"></iframe>
-          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Page not loading? Many sites (search engines, social media) refuse to be embedded. Try the external-open button.</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button><button class="btn sm" data-hide>Hide</button></div>`;
-        view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank'));
-        view.querySelector('[data-hide]').addEventListener('click', () => view.querySelector('[data-note]').remove());
+        view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin" src="${esc(t.url)}" title="page"></iframe>
+          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Connecting…</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button></div>`;
+        view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank', 'noopener'));
         const frame = view.querySelector('iframe');
-        frame.addEventListener('load', () => { t.loaded = true; const n = view.querySelector('[data-note-t]'); if (n) n.textContent = 'Loaded. If this page looks wrong, the site may block embedding — use "Open externally".'; });
-        setTimeout(() => {
-          if (!t.loaded && tabs[active] === t) {
-            const n = view.querySelector('[data-note-t]');
-            if (n) n.innerHTML = `<b>${esc(t.url.replace(/^https?:\/\//, '').slice(0, 48))}</b> probably refuses embedding (X-Frame-Options). CloudDesk cannot bypass that security header — open it in a real tab.`;
-            const nn = view.querySelector('[data-note]');
-            if (nn) nn.style.background = 'rgba(220,38,38,.25)';
+        const noteT = view.querySelector('[data-note-t]');
+        frame.addEventListener('load', () => {
+          // Chromium: an X-Frame-Options/CSP refusal yields a frame whose contentDocument is null
+          let refused = false;
+          try { refused = fr.contentDocument === null; } catch (e) { refused = false; }
+          if (refused) {
+            clearTimeout(t._to);
+            if (!t.url.startsWith('BLOCKED:')) {
+              view.innerHTML = '';
+              t.url = 'BLOCKED:' + t.url;
+              renderView();
+              say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
+            }
+            return;
           }
-        }, 4000);
+          t.loaded = true;
+          try { t.title = frame.contentDocument && frame.contentDocument.title ? frame.contentDocument.title : t.url.replace(/^https?:\/\//, ''); } catch (e) { t.title = t.url.replace(/^https?:\/\//, '').slice(0, 40); }
+          noteT.innerHTML = `${ic('check', 13)} Loaded inside CloudDesk. If this page looks wrong, the site may restrict embedding — use "Open externally".`;
+          setTimeout(() => { const n2 = view.querySelector('[data-note]'); if (n2 && t.loaded) n2.style.opacity = '.0'; setTimeout(() => { const n3 = view.querySelector('[data-note]'); if (n3 && t.loaded) n3.remove(); }, 300); }, 2600);
+          // refusal state settles AFTER load in Chromium — re-probe once
+          setTimeout(() => {
+            try {
+              if (fr.contentDocument === null && tabs[active] === t && !t.url.startsWith('BLOCKED:')) {
+                t.url = 'BLOCKED:' + t.url;
+                renderView();
+                say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
+              }
+            } catch (e) { /* cross-origin success — embedded fine */ }
+          }, 1500);
+          renderTabs();
+        });
+        t._to = setTimeout(() => {
+          if (!t.loaded && tabs[active] === t && !t.url.startsWith('BLOCKED:')) {
+            view.innerHTML = '';
+            t.url = 'BLOCKED:' + t.url;
+            renderView();
+            say('The site did not answer in time or refuses embedding.');
+          }
+        }, 6500);
+        recordHistory(t);
       }
+      urlEl.value = t.url === START || t.url.startsWith('clouddesk://') ? '' : t.url.replace(/^BLOCKED:/, '');
+      renderTabs();
+    }
+    function wireStart() {
+      const f = view.querySelector('iframe');
+      if (!f) return;
+      f.addEventListener('load', () => {
+        try {
+          const d = f.contentDocument;
+          if (!d) return;
+          d.addEventListener('click', ev => {
+            const a = ev.target.closest && ev.target.closest('a[href]');
+            if (a) { ev.preventDefault(); nav(a.getAttribute('href')); }
+            const x = ev.target.closest && ev.target.closest('.shx');
+            if (x) { ev.preventDefault(); ev.stopPropagation(); delShortcut(parseInt(x.dataset.shx)); }
+          });
+          const form = d.getElementById('sf');
+          if (form) form.addEventListener('submit', ev2 => {
+            ev2.preventDefault();
+            const q = d.getElementById('sq').value.trim();
+            if (q) nav('SEARCH:' + q);
+          });
+        } catch (e) { /* sandboxed doc — internal links only */ }
+      });
+    }
+    async function delShortcut(i) {
+      BR.shortcuts.splice(i, 1);
+      await saveShort();
+      renderView();
+      Notify.toast('Shortcut removed', 'Start-page shortcuts updated.', 'check');
+    }
+    function renderTabs() {
+      const t = tabs[active];
+      tabsEl.innerHTML = tabs.map((x, i) => `<div class="br-tab ${i === active ? 'on' : ''}" data-i="${i}" draggable="true">
+        ${x.private ? ic('lock', 11) : ic('globe', 13)}<span class="tt">${esc(x.title === START ? 'New tab' : String(x.title).slice(0, 30))}</span><button class="xx" data-x="${i}">${ic('x', 10)}</button></div>`).join('')
+        + `<button class="br-tab" data-new style="min-width:34px;justify-content:center" title="New tab">${ic('plus', 13)}</button>`
+        + (closedStack.length ? `<button class="br-tab" data-reopen style="min-width:34px;justify-content:center" title="Reopen closed tab">${ic('refresh', 12)}</button>` : '');
+      tabsEl.querySelectorAll('.br-tab[data-i]').forEach(tb => {
+        tb.addEventListener('click', e => { if (e.target.closest('[data-x]')) return; active = +tb.dataset.i; render(); });
+        tb.addEventListener('auxclick', e => { if (e.button === 1) closeTab(+tb.dataset.i); });
+        tb.addEventListener('contextmenu', e => {
+          e.preventDefault();
+          Ctx.menu(e.clientX, e.clientY, [
+            { icon: 'copy', label: 'Duplicate tab', onClick: () => { const src = tabs[+tb.dataset.i]; const nt = newTab(src.url, src.private); nt.hist = [...src.hist]; nt.idx = src.idx; render(); } },
+            { icon: 'pin', label: t.private ? 'Convert to normal tab' : 'Convert to private tab', onClick: () => { t.private = !t.private; renderTabs(); Notify.toast(t.private ? 'Private tab' : 'Normal tab', t.private ? 'History and bookmarks are not recorded in private tabs.' : 'Back to normal browsing.', 'lock'); } },
+            { icon: 'x', label: 'Close tab', onClick: () => closeTab(+tb.dataset.i) },
+          ]);
+        });
+        // drag to reorder
+        tb.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/tab', String(tb.dataset.i)); });
+        tb.addEventListener('dragover', ev => ev.preventDefault());
+        tb.addEventListener('drop', ev => {
+          ev.preventDefault();
+          const from = parseInt(ev.dataTransfer.getData('text/tab'));
+          const to = +tb.dataset.i;
+          if (isNaN(from) || from === to) return;
+          const [mv] = tabs.splice(from, 1);
+          tabs.splice(to, 0, mv);
+          active = tabs.indexOf(tabs[active] === mv ? mv : tabs[Math.min(to, tabs.length - 1)]);
+          render();
+        });
+      });
+      tabsEl.querySelector('[data-new]').addEventListener('click', () => newTab());
+      const ro = tabsEl.querySelector('[data-reopen]');
+      if (ro) ro.addEventListener('click', () => { const last = closedStack.pop(); if (last) newTab(last.url, last.private); });
+    }
+    function render() {
+      const t = tabs[active];
+      urlEl.value = t && !(t.url === START || t.url.startsWith('clouddesk://')) ? t.url.replace(/^BLOCKED:/, '') : '';
+      renderTabs();
+      renderView();
+      renderBmBar();
     }
     function nav(u) {
       const t = tabs[active];
@@ -8072,37 +8434,179 @@ Apps.register({
       t.hist.push(u); t.idx = t.hist.length - 1; t.url = u;
       render();
     }
+
+    /* ---------------- bookmarks (folders) ---------------- */
+    async function renderBmBar() {
+      const flat = BR.bookmarks.filter(b2 => !b2.folder);
+      if (!BR.bookmarks.length) { bmBar.style.display = 'none'; return; }
+      bmBar.style.display = 'flex';
+      bmBar.innerHTML = flat.slice(0, 14).map((b2, i) => `<button class="btn sm" data-b="${b2.id}" style="font-size:11px" title="${esc(b2.url)}">${ic('star', 11)} ${esc(b2.title.slice(0, 24))}</button>`).join('')
+        + BR.bookmarks.filter(b2 => b2.folder).map(f2 => `<button class="btn sm" data-f="${f2.id}" style="font-size:11px">${ic('list', 11)} ${esc(f2.title)}</button>`).join('');
+      bmBar.querySelectorAll('[data-b]').forEach(btn => btn.addEventListener('click', e => {
+        const bm = BR.bookmarks.find(b3 => b3.id === btn.dataset.b);
+        if (!bm) return;
+        if (e.ctrlKey) newTab(bm.url); else nav(bm.url);
+      }));
+      bmBar.querySelectorAll('[data-f]').forEach(btn => btn.addEventListener('click', e => {
+        const folder = BR.bookmarks.find(b3 => b3.id === btn.dataset.f);
+        Ctx.menu(e.clientX, e.clientY, folder.children.map(c2 => ({ icon: 'star', label: c2.title.slice(0, 30), onClick: () => nav(c2.url) }))
+          .concat([{ sep: true }, { icon: 'edit', label: 'Manage bookmarks', onClick: () => openManager() }]));
+      }));
+      bmBar.addEventListener('contextmenu', bmCtx);
+    }
+    function bmCtx(e) {
+      const btn = e.target.closest && e.target.closest('[data-b]');
+      if (!btn) return;
+      e.preventDefault();
+      const bm = BR.bookmarks.find(b3 => b3.id === btn.dataset.b);
+      Ctx.menu(e.clientX, e.clientY, [
+        { icon: 'external', label: 'Open in new tab', onClick: () => newTab(bm.url) },
+        { icon: 'edit', label: 'Edit bookmark', onClick: async () => {
+          const t2 = await Modal.prompt('Edit bookmark', 'Title', bm.title);
+          if (t2 === null) return;
+          const u2 = await Modal.prompt('Edit bookmark', 'URL', bm.url);
+          if (u2 === null) return;
+          bm.title = t2; bm.url = normalize(u2); await saveBm(); renderBmBar();
+        } },
+        { icon: 'trash', label: 'Remove bookmark', onClick: async () => { BR.bookmarks = BR.bookmarks.filter(b3 => b3.id !== bm.id); await saveBm(); renderBmBar(); } },
+      ]);
+    }
+    function openManager() {
+      Modal.open({ title: 'Bookmarks', wide: true, body: `
+        <div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn sm primary" data-m="folder">${ic('list', 12)} New folder</button><button class="btn sm" data-m="bm">${ic('star', 12)} Add current page</button></div>
+        <div data-m="list" style="max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>`,
+        buttons: [{ label: 'Done' }],
+        onOpen: (m, close) => {
+          const list = m.querySelector('[data-m=list]');
+          const draw = () => {
+            list.innerHTML = BR.bookmarks.map(b2 => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:6px 10px">
+              ${ic(b2.folder ? 'list' : 'star', 13)}<span style="flex:1;margin-left:6px">${esc(b2.title)} <small style="color:var(--text-3)">${b2.folder ? '(folder · ' + (b2.children || []).length + ')' : esc(b2.url.slice(0, 40))}</small></span>
+              <button class="ibtn" data-del="${b2.id}">${ic('trash', 12)}</button></div>`).join('') || '<p style="font-size:12px;color:var(--text-3)">No bookmarks yet.</p>';
+            list.querySelectorAll('[data-del]').forEach(d2 => d2.addEventListener('click', async () => { BR.bookmarks = BR.bookmarks.filter(b3 => b3.id !== d2.dataset.del); await saveBm(); draw(); renderBmBar(); }));
+          };
+          draw();
+          m.querySelector('[data-m=folder]').addEventListener('click', async () => {
+            const t2 = await Modal.prompt('New folder', 'Folder name');
+            if (!t2) return;
+            BR.bookmarks.push({ id: uid(), title: t2, folder: true, children: [] });
+            await saveBm(); draw(); renderBmBar();
+          });
+          m.querySelector('[data-m=bm]').addEventListener('click', async () => {
+            const t2 = tabs[active];
+            if (t2.url === START) return Notify.toast('Bookmark', 'Navigate to a page first.', 'alert');
+            await bookmarkCurrent();
+            draw(); renderBmBar();
+          });
+        } });
+    }
+    async function bookmarkCurrent() {
+      const t = tabs[active];
+      if (t.url === START || t.url.startsWith('SEARCH:')) return;
+      const folders = BR.bookmarks.filter(b2 => b2.folder);
+      const choice = folders.length ? await new Promise(res => Ctx.menu(innerWidth / 2 - 120, innerHeight / 2 - 60, [
+        { icon: 'star', label: 'Bookmarks bar (top level)', onClick: () => res('root') },
+        ...folders.map(f2 => ({ icon: 'list', label: f2.title, onClick: () => res(f2.id) })),
+        { sep: true }, { icon: 'x', label: 'Cancel', onClick: () => res(null) },
+      ])) : 'root';
+      if (choice === null) return;
+      if (choice === 'root') {
+        if (BR.bookmarks.some(b2 => b2.url === t.url)) return Notify.toast('Bookmarks', 'Already bookmarked.', 'star');
+        BR.bookmarks.push({ id: uid(), title: t.title === START ? t.url : String(t.title).slice(0, 40), url: t.url });
+      } else {
+        const f2 = BR.bookmarks.find(b2 => b2.id === choice);
+        if (f2 && !f2.children.some(c2 => c2.url === t.url)) f2.children.push({ title: String(t.title).slice(0, 40), url: t.url });
+      }
+      await saveBm();
+      Notify.toast('Bookmarked', String(t.title).slice(0, 44), 'star');
+      renderBmBar();
+    }
+
+    /* ---------------- history manager ---------------- */
+    function openHistory() {
+      Modal.open({ title: 'Browsing history', wide: true, body: `
+        <div style="display:flex;gap:8px;margin-bottom:10px"><input class="input" data-h="q" placeholder="Search history" style="flex:1"><button class="btn sm danger" data-h="clear">Clear all</button></div>
+        <div data-h="list" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:4px"></div>`,
+        buttons: [{ label: 'Close' }],
+        onOpen: (m, close) => {
+          const list = m.querySelector('[data-h=list]');
+          const q = m.querySelector('[data-h=q]');
+          const draw = () => {
+            const rows = BR.history.filter(h => !q.value || (h.url + h.title).toLowerCase().includes(q.value.toLowerCase())).slice().reverse();
+            list.innerHTML = rows.map(h => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:6px 10px">
+              <span style="flex:1;min-width:0"><b style="font-size:12px">${esc(String(h.title).slice(0, 34))}</b> <small style="color:var(--text-3)">${esc(h.url.slice(0, 46))} · ${new Date(h.ts).toLocaleString()}</small></span>
+              <button class="ibtn" data-go="${esc(h.url)}">${ic('external', 12)}</button><button class="ibtn" data-rm="${h.ts}">${ic('trash', 12)}</button></div>`).join('') || '<p style="font-size:12px;color:var(--text-3)">No history yet — private tabs and disabled history are never recorded.</p>';
+            list.querySelectorAll('[data-go]').forEach(g2 => g2.addEventListener('click', () => { close(); nav(g2.dataset.go); }));
+            list.querySelectorAll('[data-rm]').forEach(r2 => r2.addEventListener('click', async () => { BR.history = BR.history.filter(x => String(x.ts) !== r2.dataset.rm); await saveHist(); draw(); }));
+          };
+          draw();
+          q.addEventListener('input', draw);
+          m.querySelector('[data-h=clear]').addEventListener('click', async () => {
+            if (await Modal.confirm('Clear history', 'Delete ALL browsing history for this user? This cannot be undone.', true)) { BR.history = []; await saveHist(); draw(); }
+          });
+        } });
+    }
+
+    /* ---------------- browser menu ---------------- */
+    body.querySelector('[data-a=menu]').addEventListener('click', e => {
+      const r = e.currentTarget.getBoundingClientRect();
+      Ctx.menu(r.right - 220, r.bottom + 6, [
+        { icon: 'star', label: 'Bookmark this page', onClick: () => bookmarkCurrent() },
+        { icon: 'list', label: 'Manage bookmarks', onClick: () => openManager() },
+        { icon: 'clock', label: 'History', onClick: () => openHistory() },
+        { icon: 'lock', label: 'New private tab', onClick: () => { newTab(START, true); Notify.toast('Private tab', 'History and bookmarks are not recorded. Note: embedded sites still share the real browser session — this is not anonymous browsing.', 'lock'); } },
+        { icon: 'download', label: 'Downloads', onClick: () => openDownloads() },
+        { sep: true },
+        { icon: 'settings', label: 'Browser settings', onClick: () => openSettings() },
+      ]);
+    });
+    function openDownloads() {
+      Modal.open({ title: 'Downloads', body: `
+        <p style="font-size:12.5px;line-height:1.7">Files you download through embedded pages go to your real browser's download folder (cross-origin rules prevent CloudDesk from intercepting them — by design, not by bug).</p>
+        <p style="font-size:12.5px;line-height:1.7">To bring a downloaded file into CloudDesk: open <b>File Explorer → This Device → Upload</b>, or drag it onto the Explorer window from your browser's download bar.</p>`,
+        buttons: [{ label: 'OK' }] });
+    }
+    async function openSettings() {
+      Modal.open({ title: 'Browser settings', wide: true, body: `
+        <div class="st-row"><span class="lab">Search engine</span><select data-bs="engine">${Object.keys(ENGINES).map(e2 => `<option value="${e2}"${BR.cfg.searchEngine === e2 ? ' selected' : ''}>${e2}</option>`).join('')}</select></div>
+        <div class="st-row"><span class="lab">Homepage</span><select data-bs="home"><option value="start"${BR.cfg.homepage === START ? ' selected' : ''}>CloudDesk start page</option></select></div>
+        <div class="st-row"><span class="lab">On startup</span><select data-bs="startup"><option value="newtab"${BR.cfg.startup === 'newtab' ? ' selected' : ''}>Open the new tab page</option><option value="restore"${BR.cfg.startup === 'restore' ? ' selected' : ''}>Restore last session tabs</option></select></div>
+        <div class="st-row"><span class="lab">Font size</span><input type="range" min="85" max="130" value="${BR.cfg.fontSize}" data-bs="font"></div>
+        <label class="check"><input type="checkbox" data-bs="hist" ${BR.cfg.recordHistory ? 'checked' : ''}> Record browsing history</label>
+        <p style="font-size:11px;color:var(--text-3)">Settings, bookmarks and history are stored per CloudDesk user. Private tabs are never recorded; embedded sites still use the real browser session.</p>`,
+        buttons: [{ label: 'Done' }],
+        onOpen: (m) => {
+          m.querySelector('[data-bs=engine]').addEventListener('change', e => { BR.cfg.searchEngine = e.target.value; saveCfg(); });
+          m.querySelector('[data-bs=home]').addEventListener('change', e => { BR.cfg.homepage = e.target.value === 'start' ? START : e.target.value; saveCfg(); });
+          m.querySelector('[data-bs=startup]').addEventListener('change', e => { BR.cfg.startup = e.target.value; saveCfg(); });
+          m.querySelector('[data-bs=font]').addEventListener('input', e => { BR.cfg.fontSize = parseInt(e.target.value); view.style.fontSize = BR.cfg.fontSize + '%'; saveCfg(); });
+          m.querySelector('[data-bs=hist]').addEventListener('change', e => { BR.cfg.recordHistory = e.target.checked; saveCfg(); });
+        } });
+    }
+
+    /* ---------------- controls ---------------- */
     urlEl.addEventListener('keydown', e => { if (e.key === 'Enter') nav(urlEl.value); });
     body.querySelector('[data-a=back]').addEventListener('click', () => { const t = tabs[active]; if (t.idx > 0) { t.idx--; t.url = t.hist[t.idx]; render(); } });
     body.querySelector('[data-a=fwd]').addEventListener('click', () => { const t = tabs[active]; if (t.idx < t.hist.length - 1) { t.idx++; t.url = t.hist[t.idx]; render(); } });
-    body.querySelector('[data-a=reload]').addEventListener('click', renderView);
-    body.querySelector('[data-a=home]').addEventListener('click', () => nav('clouddesk://start'));
-    body.querySelector('[data-a=ext]').addEventListener('click', () => { const t = tabs[active]; if (t.url !== START) window.open(t.url, '_blank'); });
-    body.querySelector('[data-a=bm]').addEventListener('click', async () => {
-      const t = tabs[active];
-      if (t.url === START) return;
-      const bms = await KV.get('bookmarks', []);
-      if (bms.some(b => b.url === t.url)) { Notify.toast('Bookmarks', 'Already bookmarked.', 'star'); return; }
-      bms.push({ url: t.url, ts: Date.now() });
-      await KV.set('bookmarks', bms);
-      Notify.toast('Bookmarked', esc(t.url), 'star');
-      renderBmBar();
-    });
-    async function renderBmBar() {
-      const bms = await KV.get('bookmarks', []);
-      if (!bms.length) return;
-      let bar = body.querySelector('.bm-bar');
-      if (!bar) {
-        bar = el('div', 'bm-bar');
-        bar.style.cssText = 'display:flex;gap:4px;padding:4px 10px;border-bottom:1px solid var(--stroke);overflow-x:auto';
-        body.querySelector('.br-url').after(bar);
-      }
-      bar.innerHTML = bms.map((b, i) => `<button class="btn sm" data-b="${i}" style="font-size:11.5px">${ic('star', 11)} ${esc(b.url.replace(/^https?:\/\//, '').slice(0, 30))}</button>`).join('');
-      bar.querySelectorAll('[data-b]').forEach(btn => btn.addEventListener('click', () => nav(bms[+btn.dataset.b].url)));
-    }
-    renderBmBar();
-    newTab(args.url || START);
-    if (args.url) nav(args.url);
+    body.querySelector('[data-a=reload]').addEventListener('click', () => renderView());
+    body.querySelector('[data-a=home]').addEventListener('click', () => nav(BR.cfg.homepage || START));
+    // external-open lives in the browser menu and the blocked-page fallback (spec §5)
+    body.querySelector('[data-a=bm]').addEventListener('click', () => bookmarkCurrent());
+    win.onTabSwitch = null;
+
+    /* ---------------- boot ---------------- */
+    (async () => {
+      await load();
+      view.style.fontSize = BR.cfg.fontSize + '%';
+      const startup = BR.cfg.startup || 'newtab';
+      if (startup === 'restore' && closedStack.length === 0) {
+        const lastTabs = (await KV.get('brLastTabs', [])) || [];
+        if (lastTabs.length) { lastTabs.forEach(u2 => newTab(u2)); tabs[0] && (tabs[0].url = tabs[0].url); }
+        else newTab(START);
+      } else newTab(START);
+      if (args.url) nav(args.url);
+      if (args.search) nav('SEARCH:' + args.search);
+      win.beforeClose = () => { KV.set('brLastTabs', tabs.filter(t2 => !t2.private && !t2.url.startsWith('clouddesk://')).map(t2 => t2.url)).catch(() => {}); return true; };
+    })();
   },
 });
 
@@ -9131,7 +9635,7 @@ Apps.register({
     const nav = body.querySelector('[data-a=nav]'), pageEl = body.querySelector('[data-a=page]');
     const PAGES = [
       ['system', 'System', 'monitor'], ['personalization', 'Personalisation', 'palette'], ['accounts', 'Accounts', 'user'],
-      ['peripherals', 'Peripherals', 'mouse'], ['storage', 'Storage', 'hard-drive'], ['apps', 'Apps', 'store'], ['about', 'About', 'info'],
+      ['peripherals', 'Peripherals', 'mouse'], ['display', 'Display', 'monitor'], ['security', 'Security', 'lock'], ['chat', 'Chat', 'user'], ['storage', 'Storage', 'hard-drive'], ['apps', 'Apps', 'store'], ['about', 'About', 'info'],
     ];
     function renderNav() {
       nav.innerHTML = PAGES.map(([id, n, icn]) => `<div class="side-row ${id === page ? 'on' : ''}" data-p="${id}">${ic(icn, 15)}<span class="n">${n}</span></div>`).join('');
@@ -9292,6 +9796,50 @@ Apps.register({
           });
           inp.click();
         });
+      }
+      else if (page === 'display') {
+        await Responsive.renderDisplayPage(pageEl, render, ic);
+      }
+      else if (page === 'security') {
+        await Power.renderSecurityPage(pageEl, render, ic, esc);
+      }
+      else if (page === 'chat') {
+        const uname = Chat.myUsername || (await Chat.loadUsername());
+        const notifPref = await KV.get('chatNotif', false);
+        pageEl.innerHTML = `
+          <h2>Chat</h2><p class="desc">Your CloudDesk chat identity and privacy controls. Usernames are reserved atomically on Firestore and never used as credentials.</p>
+          <div class="st-card"><h3>${ic('user', 14)} Identity</h3>
+            <div class="st-row"><span class="lab">Username</span><b>${uname ? '@' + esc(uname) : '<span style="color:var(--text-3)">Not created yet — open Chat to choose one</span>'}</b></div>
+            <div class="st-row"><span class="lab">Display name</span><b>${esc(State.user.displayName || '')}</b></div>
+            <button class="btn sm" data-a="dn">Change display name</button>
+          </div>
+          <div class="st-card"><h3>${ic('alert', 14)} Notifications & privacy</h3>
+            <label class="check"><input type="checkbox" data-a="notif" ${notifPref ? 'checked' : ''}> Browser notifications for new messages (asks permission only when enabled)</label>
+            <p style="font-size:11px;color:var(--text-3);margin-top:6px">Online status and last-seen are hidden by design — Firestore alone cannot provide reliable presence, and CloudDesk never shows fake status.</p>
+            <button class="btn sm" data-a="blocks" style="margin-top:6px">Manage blocked users</button>
+          </div>`;
+        pageEl.querySelector('[data-a=dn]').addEventListener('click', async () => {
+          const v = await Modal.prompt('Display name', 'Shown to people you chat with.', State.user.displayName || '');
+          if (!v) return;
+          try {
+            await Cloud.db.collection('users').doc(State.user.id).set({ displayName: v, updatedAt: Date.now() }, { merge: true });
+            try { await Cloud.auth.currentUser.updateProfile({ displayName: v }); } catch (e2) { /* cosmetic */ }
+            State.user.displayName = v;
+            Notify.toast('Saved', 'Display name updated for chat.', 'check');
+            render();
+          } catch (e3) { Notify.toast('Failed', esc(e3.message), 'alert'); }
+        });
+        pageEl.querySelector('[data-a=notif]').addEventListener('change', async e => {
+          if (e.target.checked) {
+            try {
+              const perm = await Notification.requestPermission();
+              if (perm !== 'granted') { Notify.toast('Notifications', 'Permission was not granted — staying in-app only.', 'alert'); e.target.checked = false; return; }
+            } catch (er) { e.target.checked = false; return; }
+          }
+          await KV.set('chatNotif', e.target.checked);
+          Chat._notifPref = e.target.checked;
+        });
+        pageEl.querySelector('[data-a=blocks]').addEventListener('click', () => { Apps.open('chat'); });
       }
       else if (page === 'storage') {
         const used = await FS.usage();
@@ -10707,6 +11255,1269 @@ const PERIPH = (() => {
   }
   return { init, VP, VM, VK, Icons, FS, Previews, SettingsPage, cfg: () => cfg };
 })();
+/* ==================================================================
+   CloudDesk v3.4 — Power management, lock security, guest/welcome screen
+   Spec: power menu is EXACTLY Lock / Shut Down / Restart (no Sleep anywhere).
+   - Lock      : keeps the Firebase session + all windows (nothing is closed)
+   - Shut Down : save state → Firebase signOut → Guest/Welcome screen
+   - Restart   : save state → keep Firebase session → reinit → Lock Screen
+   - Lock security settings per user (PIN salted+hashed, wallpaper, unlock
+     method, inactivity auto-lock) in users/{uid}/settings/lockScreen
+   ================================================================== */
+
+const Power = {
+  /* ---------- per-user lock settings ---------- */
+  DEFAULT_LOCK: { wallpaper: 'desktop', customLockWallpaper: null, showAvatar: true, showName: true, unlockMethod: 'button', pinEnabled: false, pinHash: null, pinSalt: null, autoLockMinutes: 0 },
+  _cfg: null,
+
+  async cfg() {
+    if (this._cfg) return this._cfg;
+    let c = null;
+    try { c = (await KV.get('lockSettings', null)) || null; } catch (e) { /* offline */ }
+    // cloud copy wins when present (users/{uid}/settings/lockScreen)
+    if (Cloud && Cloud.ok && State.user && State.user.cloud) {
+      try {
+        const doc = await Cloud.db.collection('users').doc(State.user.id).collection('settings').doc('lockScreen').get();
+        if (doc.exists) c = Object.assign({}, c || {}, doc.data() || {});
+      } catch (e2) { console.warn('lock cfg cloud:', e2 && e2.code); }
+    }
+    this._cfg = Object.assign({}, this.DEFAULT_LOCK, c || {});
+    return this._cfg;
+  },
+
+  async save(patch) {
+    const c = Object.assign({}, await this.cfg(), patch);
+    this._cfg = c;
+    try { await KV.set('lockSettings', c); } catch (e) { /* private mode */ }
+    if (Cloud && Cloud.ok && State.user && State.user.cloud) {
+      try { await Cloud.db.collection('users').doc(State.user.id).collection('settings').doc('lockScreen').set(c, { merge: true }); } catch (e2) { console.warn('lock cfg save:', e2 && e2.code); }
+    }
+    return c;
+  },
+
+  /* ---------- desktop state snapshot (restart / shutdown safety) ---------- */
+  async saveSessionState() {
+    try {
+      const wins = WinMan.allWins.map(w => ({ appId: w.appId, x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h), max: !!w.maximized }));
+      await KV.set('lastSession', { wins, at: Date.now() });
+    } catch (e) { /* best effort */ }
+  },
+
+  /* ---------- LOCK ---------- */
+  async lock() {
+    try { sessionStorage.setItem('cd:locked', '1'); } catch (e) { /* private mode */ }
+    await this.saveSessionState();
+    // preserves the Firebase session AND every open window (spec §2)
+    StartMenu.close(); Quick.close(); Notify.close();
+    await LockScreen.show();
+    if (Cloud && Cloud.ok && Cloud.fbUser) {
+      LockScreen.showLockStage();
+    } else {
+      LockScreen.renderUsers();
+    }
+    AutoLock.restartTimer();
+  },
+
+  /* ---------- SHUT DOWN ---------- */
+  async shutdown() {
+    const ok = await Modal.confirm('Shut down Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account stays signed in to the browser.', true);
+    if (!ok) return;
+    Notify.toast('Saving session…', 'Preserving your desktop state before sign-out.', 'save');
+    await this.saveSessionState();
+    try { sessionStorage.removeItem('cd:locked'); } catch (e) { /* ignore */ }
+    try { sessionStorage.setItem('cd:guest', '1'); } catch (e) { /* ignore */ }
+    WinMan.closeAll();
+    if (Cloud && Cloud.state() === 'signed-in') await Cloud.signOutCloud();
+    State.user = null;
+    Cloud._cfg = null;
+    localStorage.removeItem('cd:lastUser');
+    // Guest / Welcome screen — NOT the authenticated lock screen (spec §5)
+    Welcome.show();
+  },
+
+  /* ---------- RESTART ---------- */
+  async restart() {
+    const ok = await Modal.confirm('Restart Cloud Desk', 'CloudDesk will restart. Your sign-in session is preserved — you will unlock at the Lock Screen and your desktop will be restored.', true);
+    if (!ok) return;
+    Notify.toast('Restarting…', 'Session state saved. Reloading CloudDesk.', 'refresh');
+    await this.saveSessionState();
+    try { sessionStorage.removeItem('cd:locked'); sessionStorage.setItem('cd:restart', '1'); } catch (e) { /* ignore */ }
+    setTimeout(() => location.reload(), 450);
+  },
+};
+
+/* ---------- inactivity auto-lock ---------- */
+const AutoLock = {
+  timer: null,
+  async arm() {
+    const c = await Power.cfg();
+    this.stop();
+    if (!c.autoLockMinutes || c.autoLockMinutes < 1) return;
+    this.timer = setTimeout(() => { if (State.user && !LockScreen.visible()) Power.lock(); }, c.autoLockMinutes * 60000);
+  },
+  restartTimer() { if (this.timer && State.user) { clearTimeout(this.timer); this.arm(); } },
+  stop() { clearTimeout(this.timer); this.timer = null; },
+  init() {
+    ['pointerdown', 'keydown', 'wheel'].forEach(ev => document.addEventListener(ev, () => this.restartTimer(), { passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && State.user) this.restartTimer(); });
+  },
+};
+
+/* ---------- Guest / Welcome screen (unauthenticated only) ---------- */
+const Welcome = {
+  built: false,
+  show() {
+    LockScreen.hide();
+    let w = document.querySelector('#welcome');
+    if (!w) {
+      w = document.createElement('div');
+      w.id = 'welcome';
+      document.body.appendChild(w);
+    }
+    w.innerHTML = `
+      <div class="wl-card">
+        <div class="wl-logo">${ic('monitor', 30)}</div>
+        <h1>Welcome to Cloud Desk</h1>
+        <p class="wl-sub">A Windows 11-style operating system that runs entirely in your browser — your files, your apps, your cloud.</p>
+        <div class="wl-actions">
+          <button class="btn primary wl-go" data-a="google">${ic('globe', 15)} Sign in with Google</button>
+          <button class="btn wl-go" data-a="email">${ic('mail', 15)} Sign in with email</button>
+          <button class="btn wl-go" data-a="signup">${ic('user', 15)} Create account</button>
+          <button class="btn sm wl-guest" data-a="guest">Continue as guest (this device only)</button>
+        </div>
+        <p class="wl-note">Guest access uses local storage only — private files, chat and cloud sync require signing in.</p>
+      </div>`;
+    w.classList.add('show');
+    document.querySelector('#desktop').classList.remove('show');
+    this.built = true;
+    w.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.a;
+      w.classList.remove('show');
+      if (a === 'guest') { Cloud.enter('guest'); return; }
+      Cloud.state(); // ensure Cloud init attempted
+      setTimeout(() => LockScreen.showAuth(a === 'signup' ? 'signup' : 'signin'), 80);
+    }));
+  },
+  hide() { const w = document.querySelector('#welcome'); if (w) w.classList.remove('show'); },
+};
+
+/* ================= settings page: Lock screen & security ================= */
+Power.renderSecurityPage = async function (pageEl, render, ic2, esc2) {
+  const c = await Power.cfg();
+  const pinSet = !!(c.pinEnabled && c.pinHash);
+  pageEl.innerHTML = `
+    <h2>Lock screen &amp; security</h2><p class="desc">Per-user lock screen configuration. PINs are salted and SHA-256 hashed — never stored in plain text; Google passwords are never used here.</p>
+    <div class="st-card"><h3>${ic2('lock', 14)} Unlock method</h3>
+      <div class="st-row"><span class="lab">Method</span>
+        <select data-a="method" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+          <option value="button"${c.unlockMethod === 'button' ? ' selected' : ''}>Unlock button (no credential)</option>
+          <option value="pin"${c.unlockMethod === 'pin' && pinSet ? ' selected' : ''}${!pinSet ? ' disabled' : ''}>PIN</option>
+          <option value="password"${c.unlockMethod === 'password' ? ' selected' : ''}>Password prompt (Firebase)</option>
+        </select></div>
+      <div class="st-row"><span class="lab">PIN protection</span><b>${pinSet ? 'Enabled' : 'Disabled'}</b></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn sm primary" data-a="pin">${pinSet ? 'Change PIN' : 'Set PIN'}</button>
+        ${pinSet ? '<button class="btn sm" data-a="pindisable">Disable PIN</button>' : ''}
+      </div>
+      <p style="font-size:11px;color:var(--text-3);margin-top:8px">The PIN is a Cloud Desk credential only — it never touches your Google or Firebase password. Sensitive changes below require confirming your current credential first.</p>
+    </div>
+    <div class="st-card"><h3>${ic2('image', 14)} Lock screen appearance</h3>
+      <div class="st-row"><span class="lab">Wallpaper</span>
+        <select data-a="lwall" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+          <option value="desktop"${c.wallpaper === 'desktop' ? ' selected' : ''}>Use current desktop wallpaper</option>
+          <option value="custom"${c.wallpaper === 'custom' && c.customLockWallpaper ? ' selected' : ''}>Custom image</option>
+          <option value="profile"${c.wallpaper === 'profile' ? ' selected' : ''}>Profile picture</option>
+        </select></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn sm" data-a="lupload">Upload lock image</button>
+        ${c.customLockWallpaper ? `<img src="${c.customLockWallpaper}" alt="lock wallpaper preview" style="height:44px;border-radius:8px;border:1px solid var(--stroke)">` : ''}
+      </div>
+      <label class="check"><input type="checkbox" data-a="showavatar" ${c.showAvatar ? 'checked' : ''}> Show profile picture</label>
+      <label class="check"><input type="checkbox" data-a="showname" ${c.showName ? 'checked' : ''}> Show user name</label>
+    </div>
+    <div class="st-card"><h3>${ic2('clock', 14)} Automatic lock</h3>
+      <div class="st-row"><span class="lab">Lock after inactivity</span>
+        <select data-a="autolock" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+          ${[0, 1, 5, 15, 30, 60].map(m2 => `<option value="${m2}"${c.autoLockMinutes === m2 ? ' selected' : ''}>${m2 === 0 ? 'Never' : m2 + ' minute' + (m2 > 1 ? 's' : '')}</option>`).join('')}
+        </select></div>
+      <button class="btn sm" data-a="locknow" style="margin-top:8px">${ic2('lock', 13)} Lock now</button>
+    </div>`;
+
+  pageEl.querySelectorAll('[data-a]').forEach(elm => {
+    if (elm.tagName === 'SELECT') elm.addEventListener('change', async () => {
+      const k = elm.dataset.a;
+      if (k === 'method') await Power.save({ unlockMethod: elm.value });
+      if (k === 'lwall') await Power.save({ wallpaper: elm.value });
+      if (k === 'autolock') { await Power.save({ autoLockMinutes: parseInt(elm.value) }); AutoLock.arm(); }
+      Notify.toast('Saved', 'Lock screen settings updated.', 'check');
+      render();
+    });
+    if (elm.type === 'checkbox') elm.addEventListener('change', async () => {
+      await Power.save(elm.dataset.a === 'showavatar' ? { showAvatar: elm.checked } : { showName: elm.checked });
+      render();
+    });
+  });
+  const up = pageEl.querySelector('[data-a=lupload]');
+  if (up) up.addEventListener('click', () => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = async () => {
+        let dataUrl = r.result;
+        try { dataUrl = await shrinkImage(dataUrl, 1600, 0.85); } catch (e2) { /* keep original */ }
+        await Power.save({ wallpaper: 'custom', customLockWallpaper: dataUrl });
+        Notify.toast('Saved', 'Custom lock screen image stored (compressed).', 'image');
+        render();
+      };
+      r.readAsDataURL(f);
+    };
+    inp.click();
+  });
+  const pinBtn = pageEl.querySelector('[data-a=pin]');
+  if (pinBtn) pinBtn.addEventListener('click', async () => {
+    // sensitive change: confirm current credential when a PIN exists
+    if (pinSet) {
+      const cur = await Modal.prompt('Confirm current PIN', 'Enter your current Cloud Desk PIN to continue.', '', 'Current PIN');
+      if (cur === null) return;
+      const h = await Auth.hash(cur, c.pinSalt);
+      if (h !== c.pinHash) { Notify.toast('Incorrect PIN', 'The current PIN did not match — nothing changed.', 'alert'); return; }
+    }
+    const p1 = await Modal.prompt(pinSet ? 'Change PIN' : 'Set PIN', 'Choose a 4–8 digit Cloud Desk PIN.', '', 'New PIN');
+    if (p1 === null) return;
+    if (!/^\d{4,8}$/.test(p1)) { Notify.toast('Invalid PIN', 'Use 4 to 8 digits.', 'alert'); return; }
+    const p2 = await Modal.prompt('Confirm PIN', 'Re-enter the PIN to confirm.', '', 'Confirm PIN');
+    if (p2 !== p1) { Notify.toast('Mismatch', 'The PINs do not match — nothing changed.', 'alert'); return; }
+    const salt = uid();
+    await Power.save({ pinEnabled: true, pinSalt: salt, pinHash: await Auth.hash(p1, salt), unlockMethod: 'pin' });
+    Notify.toast('PIN saved', 'Your Cloud Desk PIN is set (salted + hashed).', 'lock');
+    render();
+  });
+  const pd = pageEl.querySelector('[data-a=pindisable]');
+  if (pd) pd.addEventListener('click', async () => {
+    const cur = await Modal.prompt('Disable PIN', 'Enter your current PIN to disable PIN protection.', '', 'Current PIN');
+    if (cur === null) return;
+    const h = await Auth.hash(cur, c.pinSalt);
+    if (h !== c.pinHash) { Notify.toast('Incorrect PIN', 'Nothing changed.', 'alert'); return; }
+    await Power.save({ pinEnabled: false, pinHash: null, pinSalt: null, unlockMethod: 'button' });
+    Notify.toast('PIN disabled', 'PIN protection removed.', 'unlock');
+    render();
+  });
+  const ln = pageEl.querySelector('[data-a=locknow]');
+  if (ln) ln.addEventListener('click', () => Power.lock());
+};
+
+/* ---------- image compression helper (shared) ---------- */
+async function shrinkImage(dataUrl, maxW, q) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxW / img.width);
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      res(cv.toDataURL('image/jpeg', q));
+    };
+    img.onerror = rej;
+    img.src = dataUrl;
+  });
+}
+
+/* ================= lock screen upgrades ================= */
+function initPowerLock() {
+  // LockScreen stage for signed-in cloud users: profile + unlock per configured method
+  LockScreen.showLockStage = function () {
+    this.el.classList.add('stage2');
+    this.el.classList.remove('stage-auth');
+    $('#lk-users').style.display = 'none';
+    $('#lk-login').style.display = 'none';
+    $('#lk-auth').style.display = 'none';
+    const host = $('#lk-lockuser');
+    host.style.display = 'flex';
+    const u = State.user || {};
+    const av = u.photoURL ? `<div class="lk-avatar" style="background-image:url(${u.photoURL});background-size:cover"></div>` : `<div class="lk-avatar" style="background:linear-gradient(135deg, hsl(${(u.avatarHue || 210) % 360},70%,45%), hsl(${((u.avatarHue || 210) + 40) % 360},70%,55%))">${(u.displayName || 'U')[0].toUpperCase()}</div>`;
+    Power.cfg().then(c => {
+      host.innerHTML = `
+        <div class="lk-cloud-badge">${ic('lock', 13)} Locked</div>
+        ${c.showAvatar ? av : ''}
+        ${c.showName ? `<div class="lk-uname">${esc(u.displayName || u.username || 'User')}</div>` : ''}
+        <div class="lk-row" style="align-items:center">
+          <input id="lu-secret" type="password" class="input" placeholder="${c.unlockMethod === 'pin' ? 'PIN' : 'Password'}" style="display:${c.unlockMethod === 'button' ? 'none' : 'block'}">
+          <button id="lu-go" class="btn go">Unlock</button>
+        </div>
+        <div class="lk-err" id="lu-err"></div>
+        <div class="lk-links"><button id="lu-power">${ic('power', 12)} Power options</button></div>`;
+      const go = host.querySelector('#lu-go');
+      const secret = host.querySelector('#lu-secret');
+      const submit = async () => {
+        const err = host.querySelector('#lu-err');
+        err.textContent = '';
+        if (c.unlockMethod === 'pin') {
+          const h = await Auth.hash(secret.value || '', c.pinSalt);
+          if (h !== c.pinHash) { err.textContent = 'Incorrect PIN.'; secret.value = ''; return; }
+          Power.unlockSuccess();
+        } else if (c.unlockMethod === 'password') {
+          try {
+            if (!Cloud.fbUser || !Cloud.fbUser.email) throw new Error('no-session');
+            await Cloud.auth.signInWithEmailAndPassword(Cloud.fbUser.email, secret.value || '');
+            Power.unlockSuccess();
+          } catch (e) { err.textContent = 'Password did not match the signed-in account.'; secret.value = ''; }
+        } else {
+          Power.unlockSuccess();
+        }
+      };
+      go.addEventListener('click', submit);
+      secret && secret.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+      host.querySelector('#lu-power').addEventListener('click', e => {
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        Ctx.menu(r.left - 130, r.top - 110, [
+          { icon: 'lock', label: 'Lock (stay here)', onClick: () => {} },
+          { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
+          { icon: 'power', label: 'Shut down', onClick: () => Power.shutdown() },
+        ]);
+      });
+      if (secret && c.unlockMethod !== 'button') setTimeout(() => secret.focus(), 60);
+      // per-user lock wallpaper
+      this.applyLockWallpaper(c);
+    }).catch(e2 => { console.warn('lock stage render:', e2); window.__lockErr = e2 && e2.message; });
+  };
+
+  LockScreen.applyLockWallpaper = function (c) {
+    const el2 = this.el;
+    el2.querySelectorAll('.lw-custom').forEach(n => n.remove());
+    if (c.wallpaper === 'custom' && c.customLockWallpaper) {
+      const d = document.createElement('div');
+      d.className = 'lw-custom';
+      d.style.cssText = `position:absolute;inset:0;background-image:url(${c.customLockWallpaper});background-size:cover;background-position:center;z-index:-1`;
+      el2.prepend(d);
+    } else if (c.wallpaper === 'profile' && State.user && State.user.photoURL) {
+      const d = document.createElement('div');
+      d.className = 'lw-custom';
+      d.style.cssText = `position:absolute;inset:0;background:#111;background-image:url(${State.user.photoURL});background-size:cover;background-position:center;filter:blur(14px) brightness(.6);z-index:-1`;
+      el2.prepend(d);
+    }
+    // hide name/avatar per settings for the users list too
+    el2.style.setProperty('--lk-hide-name', c.showName ? '0' : '1');
+  };
+
+  LockScreen.visible = function () { return this.el.classList.contains('show'); };
+
+  // unlock success — restore the desktop WITHOUT recreating it (spec §2)
+  Power.unlockSuccess = function () {
+    try { sessionStorage.removeItem('cd:locked'); } catch (e) { /* ignore */ }
+    const host = $('#lk-lockuser');
+    host.style.display = 'none';
+    host.innerHTML = '';
+    LockScreen.el.classList.remove('stage2');
+    LockScreen.el.style.removeProperty('--lk-hide-name');
+    LockScreen.hide();
+    AutoLock.arm();
+  };
+
+  // boot behaviour: locked before refresh → restore Lock screen (spec §10)
+  // Uses BOTH the desktop-ready event and a short poll — the event can fire
+  // before these listeners exist on a fast boot.
+  let bootLockDone = false;
+  const maybeBootLock = () => {
+    if (bootLockDone || !State.user || document.querySelector('#desktop').className.indexOf('show') === -1) return;
+    let locked = '0', restart = '0';
+    try { locked = sessionStorage.getItem('cd:locked') || '0'; restart = sessionStorage.getItem('cd:restart') || '0'; } catch (e) { return; }
+    if (locked === '1' || restart === '1') {
+      bootLockDone = true;
+      try { sessionStorage.removeItem('cd:restart'); } catch (e) { /* ignore */ }
+      if (window.Cloud && Cloud.ok && Cloud.fbUser) LockScreen.showLockStage();
+      else if (Cloud.state() === 'available') { Welcome.show(); return; }
+      else { Power.lock(); return; }
+      LockScreen.show().then(() => { if (window.Cloud && Cloud.ok && Cloud.fbUser) LockScreen.showLockStage(); });
+    }
+  };
+  try {
+    document.addEventListener('cd-desktop-ready', maybeBootLock);
+    let polls = 0;
+    const pollT = setInterval(() => { maybeBootLock(); if (++polls > 20 || bootLockDone) clearInterval(pollT); }, 700);
+  } catch (e) { /* private mode */ }
+}
+
+/* patch the base LockScreen.show — locking must NOT close windows (spec §2) */
+function initPowerLockBase() {
+  const base = LockScreen.show.bind(LockScreen);
+  LockScreen.show = async function () {
+    WinMan._lockSuspend = true;
+    const res = await base();
+    WinMan._lockSuspend = false;
+    // desktop hidden behind the lock overlay — windows stay alive underneath
+    return res;
+  };
+}
+
+
+/* ---------- auto-init ---------- */
+(function () {
+  const ready = () => {
+    if (window.__powerInit) return;
+    window.__powerInit = true;
+    initPowerLockBase();
+    initPowerLock();
+    AutoLock.init();
+  };
+  document.addEventListener('cd-desktop-ready', ready);
+  if (document.readyState !== 'loading') ready();
+  else document.addEventListener('DOMContentLoaded', ready);
+})();
+/* ==================================================================
+   CloudDesk v3.4 — Window manager polish: Snap Layouts flyout (hover the
+   maximize button), Windows-style system menu, open animations.
+   Uses the existing WinMan snap engine (applySnap/snapWindow) and Ctx menu.
+   ================================================================== */
+
+const SnapFly = {
+  el: null,
+  layoutsFor(vw) {
+    const L = [];
+    const half = Math.round((vw - 8) / 2);
+    L.push({ name: 'half-l', label: 'Left half', rect: { x: 0, y: 0, w: half, h: innerHeight - 56 } });
+    L.push({ name: 'half-r', label: 'Right half', rect: { x: vw - half, y: 0, w: half, h: innerHeight - 56 } });
+    if (vw >= 1100) {
+      const third = Math.round((vw - 16) / 3);
+      L.push({ name: 'third-l', label: 'Left third', rect: { x: 0, y: 0, w: third, h: innerHeight - 56 } });
+      L.push({ name: 'third-r', label: 'Right third', rect: { x: vw - third, y: 0, w: third, h: innerHeight - 56 } });
+    }
+    if (vw >= 1000) {
+      const qw = Math.round((vw - 8) / 2), qh = Math.round((innerHeight - 56) / 2);
+      L.push({ name: 'q-nw', label: 'Top-left quarter', rect: { x: 0, y: 0, w: qw, h: qh } });
+      L.push({ name: 'q-ne', label: 'Top-right quarter', rect: { x: vw - qw, y: 0, w: qw, h: qh } });
+      L.push({ name: 'q-sw', label: 'Bottom-left quarter', rect: { x: 0, y: innerHeight - 56 - qh, w: qw, h: qh } });
+      L.push({ name: 'q-se', label: 'Bottom-right quarter', rect: { x: vw - qw, y: innerHeight - 56 - qh, w: qw, h: qh } });
+    }
+    return L;
+  },
+  show(btn, win) {
+    this.hide();
+    if (WinMan.isMobile()) return;
+    const r = btn.getBoundingClientRect();
+    const fly = el('div', 'snap-fly glass');
+    const L = this.layoutsFor(innerWidth);
+    fly.innerHTML = `
+      <div class="sf-row">
+        <button class="sf-z" data-z="half-l" title="${esc(L[0].label)}"><i></i></button>
+        <button class="sf-z" data-z="half-r" title="${esc(L[1].label)}"><i></i></button>
+      </div>
+      <div class="sf-row">
+        <button class="sf-z" data-z="q-nw" title="Top-left quarter"><i></i></button>
+        <button class="sf-z" data-z="q-ne" title="Top-right quarter"><i></i></button>
+      </div>
+      <div class="sf-row">
+        <button class="sf-z" data-z="q-sw" title="Bottom-left quarter"><i></i></button>
+        <button class="sf-z" data-z="q-se" title="Bottom-right quarter"><i></i></button>
+      </div>
+      ${innerWidth >= 1100 ? `<div class="sf-row"><button class="sf-z sf-tall" data-z="third-l" title="Left third"><i></i></button><button class="sf-z sf-tall" data-z="third-r" title="Right third"><i></i></button></div>` : ''}`;
+    fly.style.left = Math.max(8, r.left - 40) + 'px';
+    fly.style.top = (r.bottom + 6) + 'px';
+    document.body.appendChild(fly);
+    this.el = fly;
+    fly.addEventListener('pointerleave', () => setTimeout(() => this.hide(), 120));
+    fly.querySelectorAll('.sf-z').forEach(b => b.addEventListener('click', () => {
+      const lay = L.find(x => x.name === b.dataset.z);
+      if (lay && win.el.isConnected) WinMan.snapWindow(win, { z: 'custom', rect: lay.rect });
+      this.hide();
+    }));
+  },
+  hide() { if (this.el) { this.el.remove(); this.el = null; } },
+};
+
+const SysMenu = {
+  open(win, x, y) {
+    if (!win) return;
+    Ctx.menu(x, y, [
+      { icon: 'restore', label: 'Restore', disabled: !win.maximized, onClick: () => WinMan.toggleMax(win) },
+      { icon: 'arrows', label: 'Move', disabled: win.maximized || win.minimized, onClick: () => Notify.toast('Move', 'Drag the title bar to move the window.', 'arrows') },
+      { icon: 'expand', label: 'Size', disabled: win.maximized || win.minimized, onClick: () => Notify.toast('Size', 'Drag any window edge or corner to resize.', 'expand') },
+      { icon: 'minus', label: 'Minimize', disabled: win.minimized, onClick: () => WinMan.minimize(win) },
+      { icon: 'square', label: win.maximized ? 'Restore down' : 'Maximize', onClick: () => WinMan.toggleMax(win) },
+      { sep: true },
+      { icon: 'x', label: 'Close', key: 'Alt+F4', onClick: () => WinMan.close(win) },
+    ]);
+  },
+};
+
+(function initWMPlus() {
+  // hover the maximize button → Snap Layouts flyout (Windows 11 behaviour)
+  document.addEventListener('pointerenter', e => {
+    const btn = e.target && e.target.closest && e.target.closest('.b-max');
+    if (!btn) return;
+    const winEl = btn.closest('.win');
+    const win = (WinMan.allWins || []).find(w2 => w2.el === winEl);
+    if (win && !win.maximized) SnapFly.show(btn, win);
+  }, true);
+  document.addEventListener('pointerdown', e => { if (SnapFly.el && !e.target.closest('.snap-fly') && !e.target.closest('.b-max')) SnapFly.hide(); }, true);
+  document.addEventListener('scroll', () => SnapFly.hide(), true);
+
+  // right-click title bar → system menu; Alt+Space opens it for the active window
+  document.addEventListener('contextmenu', e => {
+    const t = e.target.closest && e.target.closest('.win-title');
+    if (!t || e.target.closest('.wbtn')) return;
+    e.preventDefault();
+    const winEl = t.closest('.win');
+    const win = (WinMan.allWins || []).find(w2 => w2.el === winEl);
+    SysMenu.open(win, e.clientX, e.clientY);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.altKey && e.key === ' ') {
+      const act = WinMan.active();
+      if (act) { e.preventDefault(); const r = act.el.getBoundingClientRect(); SysMenu.open(act, r.left + 20, r.top + 40); }
+    }
+  });
+})();
+/* ==================================================================
+   CloudDesk v3.4 — Responsive layout system
+   Device/orientation detection → three layout modes (desktop / tablet /
+   mobile-portrait) · orientation selection screen for phone portrait ·
+   safe-area + dynamic-viewport support · Display settings page ·
+   window relayout on rotation. No full-desktop scaling transforms.
+   ================================================================== */
+
+const Responsive = {
+  mode: 'desktop',        // effective mode: desktop | tablet | mobile
+  pref: 'auto',           // user preference (Display settings)
+  orient: 'landscape',
+  _orientAsked: false,
+
+  isTouch() { return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window; },
+  aspect() { return Math.round((innerWidth / Math.max(1, innerHeight)) * 100) / 100; },
+
+  /* detection — width + touch + orientation, never user-agent */
+  detect() {
+    const w = innerWidth, h = innerHeight;
+    this.orient = w >= h ? 'landscape' : 'portrait';
+    const touch = this.isTouch();
+    let m;
+    if (w < 520) m = 'mobile';                 // phones portrait & small landscape phones
+    else if (w < 1000 && touch) m = 'tablet';  // tablets / touch laptops small
+    else m = 'desktop';
+    // a manual preference may only widen the experience, never make a small screen unusable
+    if (this.pref !== 'auto') {
+      if (this.pref === 'desktop' && w >= 768) m = 'desktop';
+      else if (this.pref === 'tablet' && w >= 520) m = 'tablet';
+      else if (this.pref === 'mobile') m = w < 768 ? 'mobile' : m; // desktop-width screens keep their mode
+    }
+    this.mode = m;
+    return m;
+  },
+
+  apply() {
+    const m = this.detect();
+    const b = document.body;
+    b.dataset.mode = m;
+    b.dataset.orient = this.orient;
+    const ar = this.aspect();
+    b.dataset.ar = ar < 0.6 ? 'tall' : ar < 1 ? 'portraitish' : ar <= 1.25 ? 'square' : ar <= 1.9 ? 'wide' : 'ultrawide';
+    document.documentElement.style.setProperty('--sat', 'env(safe-area-inset-top, 0px)');
+    document.documentElement.style.setProperty('--sab', 'env(safe-area-inset-bottom, 0px)');
+    document.documentElement.style.setProperty('--sal', 'env(safe-area-inset-left, 0px)');
+    document.documentElement.style.setProperty('--sar', 'env(safe-area-inset-right, 0px)');
+    // avoid horizontal desktop overflow everywhere (spec §5)
+    b.classList.toggle('no-hscroll', true);
+    // relayout windows so nothing sits outside the viewport after rotation/resize
+    WinMan.relayoutAll();
+    document.dispatchEvent(new CustomEvent('cd-mode-changed', { detail: { mode: m, orient: this.orient } }));
+  },
+
+  async loadPref() { try { this.pref = (await KV.get('displayPref', 'auto')) || 'auto'; } catch (e) { this.pref = 'auto'; } },
+  async setPref(p2) { this.pref = p2; try { await KV.set('displayPref', p2); } catch (e) { /* private mode */ } this.apply(); },
+
+  /* ---------- orientation selection screen (mobile portrait, once per session) ---------- */
+  maybeOrientationScreen() {
+    if (this._orientAsked) return;
+    let seen = false;
+    try { seen = sessionStorage.getItem('cd:orientChoice') === '1'; } catch (e) { /* private mode */ }
+    if (seen) return;
+    if (this.mode !== 'mobile' || this.orient !== 'portrait') return;
+    this._orientAsked = true;
+    let host = document.querySelector('#orient');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'orient';
+      document.body.appendChild(host);
+    }
+    host.innerHTML = `
+      <div class="or-card">
+        <div class="or-phone"><i></i></div>
+        <h2>Welcome to Cloud Desk</h2>
+        <p>For the best Windows desktop experience, we recommend landscape mode.</p>
+        <div class="or-opts">
+          <button class="btn primary" data-a="rotate">${ic('refresh', 15)} Rotate device</button>
+          <button class="btn" data-a="continue">Continue in portrait</button>
+        </div>
+        <p class="or-note" data-a="note">Rotating gives you the full desktop with floating windows, taskbar and snap layouts. CloudDesk will try to hold landscape for you where the device allows it.</p>
+      </div>`;
+    host.classList.add('show');
+    host.querySelectorAll('[data-a]').forEach(b2 => b2.addEventListener('click', async () => {
+      try { sessionStorage.setItem('cd:orientChoice', '1'); } catch (e) { /* ignore */ }
+      if (b2.dataset.a === 'rotate') {
+        let locked = false;
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape');
+            locked = true;
+          }
+        } catch (e2) { /* denied or requires fullscreen — show the manual hint, never block */ }
+        if (!locked) {
+          const note = host.querySelector('[data-a=note]');
+          if (note) note.innerHTML = '<b>Rotation lock is unavailable here</b> — simply turn your phone sideways (auto-rotate on) and CloudDesk adapts instantly. You can also continue in portrait below.';
+          return; // stay on the selection screen with the instruction shown
+        }
+      }
+      host.classList.remove('show');
+      this.apply();
+    }));
+    // auto-dismiss if the user rotates while the screen is up
+    const onChange = () => { if (innerWidth > innerHeight) { host.classList.remove('show'); this.apply(); } };
+    matchMedia('(orientation: landscape)').addEventListener('change', onChange, { once: true });
+  },
+
+  /* ---------- Display & layout settings page ---------- */
+  async renderDisplayPage(pageEl, render, ic2) {
+    const s = await (async () => { try { return (await KV.get('displaySettings', {})) || {}; } catch (e) { return {}; } })();
+    const density = s.density || 'comfortable';
+    const touchCtl = s.touchControls !== false;
+    pageEl.innerHTML = `
+      <h2>Display &amp; layout</h2><p class="desc">CloudDesk adapts automatically to your device. Manual choices below always keep small screens usable — mobile layout is forced on phones regardless.</p>
+      <div class="st-card"><h3>${ic2('monitor', 14)} Layout mode</h3>
+        <div class="st-row"><span class="lab">Mode</span>
+          <select data-a="mode" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+            <option value="auto"${Responsive.pref === 'auto' ? ' selected' : ''}>Automatic (recommended)</option>
+            <option value="desktop"${Responsive.pref === 'desktop' ? ' selected' : ''}>Desktop mode</option>
+            <option value="tablet"${Responsive.pref === 'tablet' ? ' selected' : ''}>Tablet mode</option>
+            <option value="mobile"${Responsive.pref === 'mobile' ? ' selected' : ''}>Mobile mode</option>
+          </select></div>
+        <div class="st-row"><span class="lab">Detected now</span><b>${esc(Responsive.mode)} · ${esc(Responsive.orient)} · ${innerWidth}×${innerHeight} (${Responsive.aspect()}:1 ${esc(document.body.dataset.ar || '')})</b></div>
+        <div class="st-row"><span class="lab">Touchscreen</span><b>${Responsive.isTouch() ? 'Yes' : 'No'}</b></div>
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" data-a="rec">${ic2('refresh', 13)} Restore recommended layout</button></div>
+      </div>
+      <div class="st-card"><h3>${ic2('grid', 14)} Interface density</h3>
+        <div class="st-row"><span class="lab">Density</span>
+          <select data-a="density" style="border-radius:8px;border:1px solid var(--stroke);background:var(--hover);font-size:12.5px">
+            <option value="comfortable"${density === 'comfortable' ? ' selected' : ''}>Comfortable</option>
+            <option value="compact"${density === 'compact' ? ' selected' : ''}>Compact</option>
+          </select></div>
+        <label class="check"><input type="checkbox" data-a="touch" ${touchCtl ? 'checked' : ''}> Touch-friendly controls (larger hit targets)</label>
+      </div>
+      <div class="st-card"><h3>${ic2('globe', 14)} Floating keyboard &amp; mouse</h3>
+        <p style="font-size:12px;color:var(--text-2);line-height:1.7">On phones and tablets these are hidden by default — the native touch screen and keyboard cover everyday use. Open them anytime from the floating control cluster (bottom-left).</p>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="btn sm" data-a="kb">${ic2('grid', 13)} Toggle keyboard</button>
+          <button class="btn sm" data-a="mouse">${ic2('arrow', 13)} Toggle mouse</button>
+        </div>
+      </div>`;
+    pageEl.querySelectorAll('[data-a]').forEach(elm => {
+      if (elm.tagName === 'SELECT') elm.addEventListener('change', async () => {
+        if (elm.dataset.a === 'mode') { await Responsive.setPref(elm.value); Notify.toast('Layout', 'Layout mode updated — windows were re-fitted to the viewport.', 'check'); }
+        if (elm.dataset.a === 'density') { await KV.set('displaySettings', Object.assign({}, s, { density: elm.value })); document.body.classList.toggle('density-compact', elm.value === 'compact'); }
+        render();
+      });
+      if (elm.type === 'checkbox') elm.addEventListener('change', async () => { await KV.set('displaySettings', Object.assign({}, s, { touchControls: elm.checked })); document.body.classList.toggle('touch-ctl', elm.checked); });
+    });
+    const rec = pageEl.querySelector('[data-a=rec]');
+    if (rec) rec.addEventListener('click', async () => { await Responsive.setPref('auto'); await KV.set('displaySettings', { density: 'comfortable', touchControls: true }); document.body.classList.remove('density-compact'); document.body.classList.add('touch-ctl'); Notify.toast('Done', 'Recommended layout restored.', 'check'); render(); });
+    pageEl.querySelector('[data-a=kb]').addEventListener('click', () => { PERIPH.VK.toggle(); });
+    pageEl.querySelector('[data-a=mouse]').addEventListener('click', () => { PERIPH.VM.toggle(); });
+  },
+
+  /* ---------- floating control cluster for touch modes ---------- */
+  initFab() {
+    if (document.querySelector('#resp-fab')) return;
+    const fab = document.createElement('div');
+    fab.id = 'resp-fab';
+    fab.innerHTML = `
+      <button data-a="kb" title="Virtual keyboard">${ic('grid', 17)}</button>
+      <button data-a="mouse" title="Virtual mouse">${ic('arrow', 17)}</button>`;
+    document.body.appendChild(fab);
+    fab.querySelectorAll('button').forEach(b2 => b2.addEventListener('click', () => {
+      if (b2.dataset.a === 'kb') PERIPH.VK.toggle();
+      else PERIPH.VM.toggle();
+    }));
+    const sync = () => { const touch = Responsive.isTouch() && Responsive.mode !== 'desktop'; fab.style.display = touch ? 'flex' : 'none'; };
+    document.addEventListener('cd-mode-changed', sync);
+    sync();
+    try { if (!localStorage.getItem('cd:periphAutoHint')) { localStorage.setItem('cd:periphAutoHint', '1'); } } catch (e) { /* ignore */ }
+    // mobile: floating panels start hidden (native touch first) and stay inside safe bounds
+    if (this.isTouch() && this.mode !== 'desktop') { try { PERIPH.cfg().enabled.kb = false; } catch (e) { /* cfg not ready */ } }
+  },
+};
+
+/* init */
+(function () {
+  const start = async () => {
+    await Responsive.loadPref();
+    Responsive.apply();
+    Responsive.initFab();
+    Responsive.maybeOrientationScreen();
+    let rt = null;
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { Responsive.apply(); Responsive.maybeOrientationScreen(); }, 180); }, { passive: true });
+    if (screen.orientation) { try { screen.orientation.addEventListener('change', () => setTimeout(() => Responsive.apply(), 250)); } catch (e) { /* older engines */ } }
+    document.addEventListener('fullscreenchange', () => setTimeout(() => Responsive.apply(), 250));
+  };
+  if (document.readyState !== 'loading') start();
+  else document.addEventListener('DOMContentLoaded', start);
+})();
+/* ==================================================================
+   CloudDesk v3.4 — Drag & drop completion (Windows-style file management)
+   Extends the existing HTML5 DnD in File Explorer:
+   - desktop file/folder icons become real drag sources (→ Explorer, → desktop)
+   - Ctrl+drag = copy · Shift+drag = move (default move)
+   - destination folder auto-opens after 700 ms hover
+   - Escape cancels; custom drag preview (icon + name); drop-result toasts
+   - overwrite handling via FS uniqueName (safe, no silent loss)
+   - sidebar navigation folders accept drops
+   Cross-provider safety stays in StoreCore.sendTo (copy-then-verify).
+   ================================================================== */
+
+const DND = {
+  copyMode: false, // set on dragstart with Ctrl; read by explorer dropInto
+
+  /* drag data for one or many desktop items */
+  async payloadFor(ids) {
+    const items = [];
+    for (const id of ids) {
+      const f = await FS.get(id);
+      if (f) items.push({ id: f.id, name: f.name, size: f.size || 0, providerId: 'cloud', kind: f.kind, parentId: f.parentId, mime: f.mime || '', ext: f.ext || '', updatedAt: f.updatedAt || Date.now() });
+    }
+    return items;
+  },
+
+  preview(text, multi) {
+    document.querySelectorAll('.dnd-ghost').forEach(g => g.remove());
+    const g = el('div', 'dnd-ghost');
+    g.innerHTML = `${ic('file', 14)}<span>${esc(text)}</span>${multi ? `<b>+${multi - 1}</b>` : ''}`;
+    document.body.appendChild(g);
+    const move = ev => { g.style.left = (ev.clientX + 12) + 'px'; g.style.top = (ev.clientY + 10) + 'px'; };
+    document.addEventListener('dragover', move, true);
+    g._cleanup = () => document.removeEventListener('dragover', move, true);
+    return g;
+  },
+  clearPreview() { document.querySelectorAll('.dnd-ghost').forEach(g => { if (g._cleanup) g._cleanup(); g.remove(); }); },
+};
+
+(function initDnD() {
+  /* ---------- desktop icons → drag sources ---------- */
+  document.addEventListener('dragstart', e => {
+    const icon = e.target.closest && e.target.closest('.dicon[data-type=file]');
+    if (!icon) return;
+    const ids = [icon.dataset.id];
+    // support dragging the whole desktop selection
+    const sel = [...document.querySelectorAll('.dicon.sel[data-type=file]')].map(d2 => d2.dataset.id);
+    const finalIds = sel.length > 1 && sel.includes(icon.dataset.id) ? sel : ids;
+    e.dataTransfer.effectAllowed = 'copyMove';
+    e.dataTransfer.setData('text/cd-ids', JSON.stringify(finalIds));
+    DND.payloadFor(finalIds).then(items => {
+      e.dataTransfer.setData('text/cd-items', JSON.stringify(items));
+      DND.preview(items[0] ? items[0].name : 'file', items.length > 1 ? items.length : 0);
+    });
+    DND.copyMode = e.ctrlKey;
+    const clear = () => { DND.clearPreview(); DND.copyMode = false; document.removeEventListener('dragend', clear); };
+    document.addEventListener('dragend', clear);
+  }, true);
+
+  /* ---------- desktop accepts explorer drops (existing handler) + cd-items drop for folders on desktop ---------- */
+  const iconLayer = document.querySelector('#icon-layer');
+  if (iconLayer) {
+    iconLayer.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/cd-items')) e.preventDefault(); });
+    iconLayer.addEventListener('drop', async e => {
+      const raw = e.dataTransfer.getData('text/cd-items');
+      if (!raw) return; // OS file drops keep the existing handler
+      e.preventDefault();
+      e.stopPropagation();
+      let items = [];
+      try { items = JSON.parse(raw); } catch (er) { return; }
+      const roots = await FS.ensureRoots();
+      let n = 0;
+      for (const it of items) {
+        try { await FS.move(it.id, roots.Desktop); n++; } catch (er) { Notify.toast('Move failed', esc(er.message), 'alert'); }
+      }
+      if (n) { Notify.toast('Moved to desktop', `${n} item${n > 1 ? 's' : ''} now on the desktop.`, 'check'); DesktopUI.render(); }
+      DND.clearPreview();
+    });
+  }
+
+  /* ---------- explorer: hover-to-open folders + Ctrl/Shift semantics + escape ---------- */
+  let hoverT = null, lastHoverRow = null;
+  document.addEventListener('dragover', e => {
+    const row = e.target.closest && e.target.closest('.fitem[data-folder="1"], .lrow[data-folder="1"], .side-row[data-nav]');
+    if (row !== lastHoverRow) {
+      clearTimeout(hoverT);
+      lastHoverRow = row;
+      if (row && row.dataset.folder === '1') {
+        hoverT = setTimeout(() => {
+          row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        }, 700);
+      } else if (row && row.dataset.nav) {
+        hoverT = setTimeout(() => row.click(), 700);
+      }
+    }
+    // visual cue for copy vs move
+    if (e.dataTransfer && e.dataTransfer.types.includes('text/cd-items')) {
+      e.dataTransfer.dropEffect = DND.copyMode ? 'copy' : 'move';
+    }
+  }, true);
+  document.addEventListener('dragend', () => { clearTimeout(hoverT); lastHoverRow = null; }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && lastHoverRow) { clearTimeout(hoverT); lastHoverRow = null; DND.clearPreview(); } }, true);
+  document.addEventListener('dragstart', e => { DND.copyMode = e.ctrlKey; }, true);
+})();
+/* ==================================================================
+   CloudDesk v3.4 — Floating user-to-user chat (Firestore)
+   Floating FAB (bottom-right, unread badge, repositionable) · unique
+   lowercase usernames reserved atomically via Firestore transactions ·
+   username + email-hash search (emails never exposed) · deterministic
+   1:1 conversation IDs · real-time messages with server timestamps ·
+   unread counts, read receipts, typing indicator, block · Settings →
+   Chat section. Offline/local accounts: chat requires a cloud session.
+   ================================================================== */
+
+const Chat = {
+  fab: null, panelWin: null, unsub: [], _typingT: null, _lastSearch: 0, _notifPref: null,
+
+  ok() { return Cloud && Cloud.ok && State.user && State.user.cloud; },
+
+  /* ---------------- FAB ---------------- */
+  initFab() {
+    if (this.fab) return;
+    const f = el('div', 'chat-fab');
+    f.id = 'chat-fab';
+    f.innerHTML = `<button title="CloudDesk Chat">${ic('user', 20)}</button><span class="chat-badge" style="display:none">0</span>`;
+    document.body.appendChild(f);
+    this.fab = f;
+    f.querySelector('button').addEventListener('click', () => this.open());
+    // draggable FAB (kept clear of taskbar / keyboard-mouse controls)
+    const btn = f.querySelector('button');
+    let drag = null;
+    btn.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; });
+    document.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 8) {
+        drag.moved = true;
+        const r = f.getBoundingClientRect();
+        f.style.right = 'auto'; f.style.bottom = 'auto';
+        f.style.left = clamp(r.left + dx, 8, innerWidth - r.width - 8) + 'px';
+        f.style.top = clamp(r.top + dy, 8, innerHeight - r.height - 70) + 'px';
+        drag.x = e.clientX; drag.y = e.clientY;
+      }
+    });
+    document.addEventListener('pointerup', () => { drag = null; });
+    document.addEventListener('cd-mode-changed', () => {
+      const mobile = document.body.dataset.mode === 'mobile';
+      f.classList.toggle('mob', mobile);
+    });
+  },
+
+  async setBadge(n) {
+    if (!this.fab) return;
+    const b = this.fab.querySelector('.chat-badge');
+    b.style.display = n > 0 ? 'flex' : 'none';
+    b.textContent = n > 99 ? '99+' : n;
+    if (n > 0 && this._notifPref) { try { new Notification('CloudDesk Chat', { body: n + ' unread message' + (n > 1 ? 's' : '') }); } catch (e) { /* permission not granted */ } }
+  },
+
+  /* ---------------- username ---------------- */
+  myUsername: null,
+  usernameDoc() { return Cloud.db.collection('usernames').doc(this.myUsername ? this.myUsername.toLowerCase() : (State.user.usernameLowercase || State.user.username || '').toLowerCase()); },
+
+  async loadUsername() {
+    if (!this.ok()) return null;
+    // cached on the profile?
+    try {
+      const prof = await Cloud.db.collection('users').doc(State.user.id).get();
+      const u2 = prof.exists && prof.data().username;
+      if (u2) { this.myUsername = u2; return u2; }
+    } catch (e) { console.warn('profile read:', e && e.code); }
+    // local KV cache
+    try { const c = await KV.get('chatUsername', null); if (c) { this.myUsername = c; return c; } } catch (e) { /* ignore */ }
+    return null;
+  },
+
+  async checkAvailable(name) {
+    name = name.toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) return { ok: false, why: 'Use 3–20 lowercase letters, numbers or underscores.' };
+    if (['admin', 'administrator', 'system', 'clouddesk', 'support', 'moderator', 'root'].includes(name)) return { ok: false, why: 'That name is reserved for the system.' };
+    try {
+      const d = await Cloud.db.collection('usernames').doc(name).get();
+      if (d.exists) return { ok: false, why: 'That username is taken.' };
+      return { ok: true };
+    } catch (e) { return { ok: false, why: 'Could not check availability (' + (e.code || 'network') + '). Deploy the updated Firestore rules.' }; }
+  },
+
+  async reserveUsername(name) {
+    name = name.toLowerCase();
+    // atomic server-side reservation: Firestore transaction on the usernames doc
+    const ref = Cloud.db.collection('usernames').doc(name);
+    const uid2 = State.user.id;
+    await Cloud.db.runTransaction(async tx => {
+      const d = await tx.get(ref);
+      if (d.exists) throw new Error('That username was just taken — pick another.');
+      tx.set(ref, { uid: uid2, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+    });
+    await Cloud.db.collection('users').doc(uid2).set({
+      username: name, usernameLowercase: name, updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+    this.myUsername = name;
+    try { await KV.set('chatUsername', name); } catch (e) { /* ignore */ }
+    return name;
+  },
+
+  /* ---------------- search ---------------- */
+  async searchUsers(term) {
+    term = (term || '').trim().toLowerCase();
+    if (!term || !this.ok()) return [];
+    const now = Date.now();
+    if (now - this._lastSearch < 400) return []; // client-side rate limit
+    this._lastSearch = now;
+    const results = [];
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(term)) {
+      // email → SHA-256 hash → emails/{hash} exact-get only (rules deny list queries)
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(term));
+      const hash = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+      try {
+        const d = await Cloud.db.collection('emails').doc(hash).get();
+        if (d.exists && d.data().uid !== State.user.id) {
+          results.push({ uid: d.data().uid, username: d.data().username, displayName: d.data().displayName || d.data().username });
+        }
+      } catch (e) { console.warn('email lookup:', e && e.code); }
+      return results;
+    }
+    try {
+      const d = await Cloud.db.collection('usernames').doc(term).get();
+      if (d.exists && d.data().uid !== State.user.id) {
+        const pub = d.data();
+        results.push({ uid: pub.uid, username: term, displayName: pub.displayName || term });
+        if (!pub.displayName) {
+          try {
+            const prof = await Cloud.db.collection('users').doc(pub.uid).get();
+            if (prof.exists && prof.data().displayName) results[0].displayName = prof.data().displayName;
+          } catch (e2) { /* rules deny foreign profiles — fine, username is enough */ }
+        }
+      }
+    } catch (e) { console.warn('username lookup:', e && e.code); }
+    return results;
+  },
+
+  /* ---------------- conversations ---------------- */
+  convId(otherUid) { return [State.user.id, otherUid].sort().join('__'); },
+
+  async openWith(other) {
+    const id = this.convId(other.uid);
+    const ref = Cloud.db.collection('conversations').doc(id);
+    try {
+      const d = await ref.get();
+      if (!d.exists) {
+        await ref.set({
+          participantIds: [State.user.id, other.uid].sort(),
+          participantUsernames: { [State.user.id]: this.myUsername, [other.uid]: other.username },
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          lastMessage: '', lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) { Notify.toast('Chat unavailable', esc(e.message || 'Firestore rules for conversations need deploying.'), 'alert'); return; }
+    this.showConversation(id, other);
+  },
+
+  showConversation(convId, other) {
+    if (this._onConv) { this._onConv(convId, other); }
+    else this.pendingConv = { convId, other };
+  },
+
+  async markRead(convId) {
+    try {
+      await Cloud.db.collection('conversations').doc(convId).collection('meta').doc(State.user.id).set({ lastReadAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    } catch (e) { console.warn('read meta:', e && e.code); }
+  },
+
+  async sendMessage(convId, text, otherUid) {
+    text = (text || '').trim().slice(0, 2000);
+    if (!text) return;
+    const ref = Cloud.db.collection('conversations').doc(convId).collection('messages').doc();
+    await ref.set({
+      senderId: State.user.id,
+      text,
+      messageType: 'text',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      readBy: [State.user.id],
+    });
+    await Cloud.db.collection('conversations').doc(convId).set({
+      lastMessage: text.slice(0, 120), lastMessageFrom: State.user.id,
+      lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+  },
+
+  /* unread badge listener (lightweight: conversations where I am a participant) */
+  watchUnread() {
+    if (!this.ok() || this._unreadUnsub) return;
+    try {
+      this._unreadUnsub = Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
+        .onSnapshot(snap => {
+          let total = 0;
+          snap.forEach(d => {
+            const c = d.data();
+            if (c.lastMessageFrom && c.lastMessageFrom !== State.user.id) {
+              const lm = c.lastMessageAt && c.lastMessageAt.toMillis ? c.lastMessageAt.toMillis() : 0;
+              const lr = (c.lastRead && c.lastRead[State.user.id]) || 0;
+              if (lm > lr) total++;
+            }
+          });
+          this.setBadge(total);
+        }, err => console.warn('unread watch:', err.code));
+      this.unsub.push(this._unreadUnsub);
+    } catch (e) { console.warn('unread watch failed:', e); }
+  },
+
+  unsubscribeAll() { this.unsub.forEach(u => { try { u(); } catch (e) { /* ignore */ } }); this.unsub = []; this._unreadUnsub = null; },
+
+  /* ---------------- main panel (a real CloudDesk window) ---------------- */
+  open() {
+    if (!State.user) { LockScreen.showAuth('signin'); return; }
+    if (!this.ok()) { Notify.toast('Chat needs a cloud session', 'Sign in with email or Google to chat — guest/local accounts have no shared directory.', 'alert'); return; }
+    Apps.open('chat');
+  },
+
+  async setupGate() {
+    const uname = await this.loadUsername();
+    if (uname) return true;
+    return false;
+  },
+};
+
+/* ================= chat app window ================= */
+Apps.register({
+  id: 'chat', name: 'CloudDesk Chat', icon: 'user', color: 'linear-gradient(135deg,#22c55e,#15803d)',
+  cat: 'Communication', desc: 'Find CloudDesk users by username or email and message them in real time. Private one-to-one conversations on Firestore.', w: 860, h: 560, single: true, core: true,
+  factory(body, win) {
+    let convId = null, other = null, convUnsub = null;
+    body.innerHTML = `
+      <div class="app ch-body" style="padding:0">
+        <div class="ch-side" data-a="side"></div>
+        <div class="ch-main" data-a="main"><div class="ch-empty">${ic('user', 34)}<b>CloudDesk Chat</b><p>Find people by username or email and start a private conversation.</p></div></div>
+      </div>`;
+    const side = body.querySelector('[data-a=side]');
+    const main = body.querySelector('[data-a=main]');
+
+    async function boot() {
+      const uname = await Chat.loadUsername();
+      if (!uname) { drawUsernameSetup(); return; }
+      drawList();
+      if (Chat.pendingConv) { const pc = Chat.pendingConv; Chat.pendingConv = null; Chat.openWith(pc.other); }
+    }
+
+    /* ---------- username setup screen ---------- */
+    function drawUsernameSetup() {
+      side.innerHTML = `
+        <div class="ch-setup">
+          <h3>Create your Cloud Desk username</h3>
+          <p>Choose a unique username so your friends and other Cloud Desk users can find you and start conversations.</p>
+          <input class="input" data-a="un" placeholder="e.g. sky_walker" maxlength="20" autocomplete="off">
+          <div class="ch-avail" data-a="avail"></div>
+          <button class="btn primary" data-a="save" disabled>Save username</button>
+          <p class="ch-note">Lowercase letters, numbers and underscores · 3–20 characters · reserved atomically so nobody can take it twice · never used as a login credential.</p>
+        </div>`;
+      const inp = side.querySelector('[data-a=un]'), avail = side.querySelector('[data-a=avail]'), save = side.querySelector('[data-a=save]');
+      let valid = null, t = null;
+      inp.addEventListener('input', () => {
+        clearTimeout(t);
+        const v = inp.value.trim().toLowerCase();
+        valid = null; save.disabled = true;
+        if (!v) { avail.textContent = ''; return; }
+        avail.textContent = 'Checking…';
+        t = setTimeout(async () => {
+          const r = await Chat.checkAvailable(v);
+          valid = r.ok ? v : null;
+          avail.innerHTML = r.ok ? '<span style="color:var(--ok,#16a34a)">✓ Available</span>' : `<span style="color:var(--err,#dc2626)">✗ ${esc(r.why)}</span>`;
+          save.disabled = !r.ok;
+        }, 350);
+      });
+      save.addEventListener('click', async () => {
+        if (!valid) return;
+        save.disabled = true; save.textContent = 'Reserving…';
+        try {
+          await Chat.reserveUsername(valid);
+          Notify.toast('Username created', `You are @${valid} on CloudDesk.`, 'check');
+          drawList();
+        } catch (e) {
+          save.disabled = false; save.textContent = 'Save username';
+          avail.innerHTML = `<span style="color:var(--err,#dc2626)">✗ ${esc(e.message)}</span>`;
+        }
+      });
+      setTimeout(() => inp.focus(), 50);
+    }
+
+    /* ---------- sidebar: search + conversations ---------- */
+    async function drawList() {
+      side.innerHTML = `
+        <div class="ch-head">
+          <div class="ch-me">${ic('user', 15)}<span>@${esc(Chat.myUsername || '')}</span></div>
+          <div class="ch-search"><input data-a="q" placeholder="Search by username or email"></div>
+          <div class="ch-results" data-a="results" style="display:none"></div>
+          <b class="ch-sec">Recent conversations</b>
+        </div>
+        <div class="ch-convs" data-a="convs"></div>
+        <div class="ch-foot"><button class="btn sm" data-a="blocklist">Blocked users</button></div>`;
+      const convsEl = side.querySelector('[data-a=convs]');
+      const q = side.querySelector('[data-a=q]');
+      const resEl = side.querySelector('[data-a=results]');
+      q.addEventListener('input', async () => {
+        const term = q.value.trim();
+        if (!term) { resEl.style.display = 'none'; return; }
+        const r = await Chat.searchUsers(term);
+        resEl.style.display = '';
+        resEl.innerHTML = r.length ? r.map(u2 => `<div class="ctx-item" data-uid="${esc(u2.uid)}" data-un="${esc(u2.username)}" data-dn="${esc(u2.displayName || u2.username)}">
+            <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:26px;height:26px;border-radius:50%;font-size:11px">${esc((u2.username || 'u')[0].toUpperCase())}</span>
+            <span style="flex:1;margin-left:8px;min-width:0"><b style="font-size:12.5px">@${esc(u2.username)}</b><br><small style="color:var(--text-3)">${esc(u2.displayName || '')}</small></span>
+            <button class="btn sm primary" data-msg>Message</button></div>`).join('')
+          : '<div class="ctx-item" style="color:var(--text-3)">No CloudDesk user found for that username/email.</div>';
+        resEl.querySelectorAll('[data-uid]').forEach(row => row.querySelector('[data-msg]').addEventListener('click', () => {
+          resEl.style.display = 'none'; q.value = '';
+          Chat.openWith({ uid: row.dataset.uid, username: row.dataset.un, displayName: row.dataset.dn });
+        }));
+      });
+      // conversation list — real-time
+      if (Chat._convUnsub) { try { Chat._convUnsub(); } catch (e) { /* ignore */ } }
+      Chat._convUnsub = Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
+        .onSnapshot(snap => {
+          const rows = [];
+          snap.forEach(d => {
+            const c = d.data();
+            const otherId = (c.participantIds || []).find(p => p !== State.user.id);
+            if (!otherId) return;
+            rows.push({ id: d.id, otherId, usernames: c.participantUsernames || {}, lastMessage: c.lastMessage || '', at: c.lastMessageAt && c.lastMessageAt.toMillis ? c.lastMessageAt.toMillis() : 0 });
+          });
+          rows.sort((a, b) => b.at - a.at);
+          convsEl.innerHTML = rows.length ? rows.map(r2 => `<div class="ctx-item ch-conv ${r2.id === convId ? 'on' : ''}" data-c="${r2.id}" data-o="${esc(r2.otherId)}" data-un="${esc(r2.usernames[r2.otherId] || 'user')}">
+              <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((r2.usernames[r2.otherId] || 'u')[0].toUpperCase())}</span>
+              <span style="flex:1;margin-left:8px;min-width:0"><b style="font-size:12.5px">@${esc(r2.usernames[r2.otherId] || 'user')}</b><br><small style="color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:190px">${esc(r2.lastMessage || 'Say hello 👋')}</small></span></div>`).join('')
+            : '<div class="ch-emptylist">No conversations yet.<br>Search a username above to start one.</div>';
+          convsEl.querySelectorAll('[data-c]').forEach(row => row.addEventListener('click', () => {
+            Chat.openWith({ uid: row.dataset.o, username: row.dataset.un, displayName: row.dataset.un });
+          }));
+        }, err => {
+          convsEl.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Firestore rules needed for conversations — deploy the updated rules file (README §Chat).</div>`;
+        });
+      side.querySelector('[data-a=blocklist]').addEventListener('click', openBlocklist);
+    }
+
+    async function isBlocked(otherUid) {
+      try {
+        const d = await Cloud.db.collection('users').doc(State.user.id).collection('blocks').doc(otherUid).get();
+        return d.exists;
+      } catch (e) { return false; }
+    }
+
+    /* ---------- conversation view ---------- */
+    Chat._onConv = async (id, o) => {
+      convId = id; other = o;
+      if (await isBlocked(o.uid)) { main.innerHTML = `<div class="ch-empty">${ic('alert', 30)}<b>You blocked this user</b><p>Unblock them in Settings → Chat to exchange messages.</p></div>`; return; }
+      main.innerHTML = `
+        <div class="ch-c-head">
+          <button class="ibtn ch-back" data-a="back">${ic('arrow-left', 15)}</button>
+          <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((o.username || 'u')[0].toUpperCase())}</span>
+          <div style="flex:1;min-width:0"><b style="font-size:13px">@${esc(o.username)}</b><br><small class="ch-presence" style="color:var(--text-3)">Firestore has no reliable free presence — status hidden by design, never faked.</small></div>
+          <button class="ibtn" data-a="block" title="Block user">${ic('alert', 14)}</button>
+          <button class="ibtn" data-a="report" title="Report abuse">${ic('flag', 14)}</button>
+        </div>
+        <div class="ch-msgs" data-a="msgs"></div>
+        <div class="ch-typing" data-a="typing" style="display:none;height:16px;font-size:11px;color:var(--text-3);padding:0 14px"></div>
+        <div class="ch-input">
+          <input class="input" data-a="text" placeholder="Message @${esc(o.username)}" maxlength="2000">
+          <button class="btn primary" data-a="send">${ic('send', 14)} Send</button>
+        </div>`;
+    main.querySelector('[data-a=back]').addEventListener('click', () => { convId = null; main.innerHTML = `<div class="ch-empty">${ic('user', 34)}<b>CloudDesk Chat</b><p>Select or start a conversation.</p></div>`; });
+      main.querySelector('[data-a=block]').addEventListener('click', async () => {
+        if (await Modal.confirm('Block @' + o.username + '?', 'They will not be able to message you and you will not see their messages. You can unblock anytime in Settings → Chat.', true)) {
+          await Cloud.db.collection('users').doc(State.user.id).collection('blocks').doc(o.uid).set({ username: o.username, at: Date.now() });
+          Notify.toast('Blocked', '@' + o.username + ' is blocked.', 'lock');
+          Chat._onConv(convId, o);
+        }
+      });
+      main.querySelector('[data-a=report]').addEventListener('click', async () => {
+        const why = await Modal.prompt('Report abuse', 'Briefly describe the problem (stored privately for review).');
+        if (!why) return;
+        try {
+          await Cloud.db.collection('abuseReports').add({ reporter: State.user.id, reported: o.uid, conversation: convId, why, at: firebase.firestore.FieldValue.serverTimestamp() });
+          Notify.toast('Reported', 'Thank you — the report was recorded privately.', 'check');
+        } catch (e) { Notify.toast('Report failed', esc(e.message), 'alert'); }
+      });
+      const msgs = main.querySelector('[data-a=msgs]');
+      const text = main.querySelector('[data-a=text]');
+      const typingEl = main.querySelector('[data-a=typing]');
+      const send = async () => {
+        const v = text.value.trim();
+        if (!v || !convId) return;
+        text.value = '';
+        try { await Chat.sendMessage(convId, v, other.uid); } catch (e) { Notify.toast('Send failed', esc(e.message), 'alert'); text.value = v; }
+      };
+      main.querySelector('[data-a=send]').addEventListener('click', send);
+      text.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+      // typing indicator (conversation doc field, self-clearing)
+      text.addEventListener('input', () => {
+        clearTimeout(Chat._typingT);
+        Cloud.db.collection('conversations').doc(convId).set({ typing: { [State.user.id]: true } }, { merge: true }).catch(() => {});
+        Chat._typingT = setTimeout(() => { Cloud.db.collection('conversations').doc(convId).set({ typing: { [State.user.id]: false } }, { merge: true }).catch(() => {}); }, 2500);
+      });
+      // real-time messages (recent first page of 50, ordered)
+      if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } }
+      convUnsub = Cloud.db.collection('conversations').doc(convId).collection('messages').orderBy('createdAt', 'desc').limit(50)
+        .onSnapshot(snap => {
+          const rows = [];
+          snap.forEach(d => { const m2 = d.data(); rows.push({ id: d.id, ...m2 }); });
+          rows.reverse();
+          msgs.innerHTML = rows.length ? rows.map(m2 => {
+            const mine = m2.senderId === State.user.id;
+            const ts = m2.createdAt && m2.createdAt.toMillis ? new Date(m2.createdAt.toMillis()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            const read = mine && (m2.readBy || []).length > 1;
+            return `<div class="ch-msg ${mine ? 'me' : 'them'}"><div class="ch-bub">${esc(m2.text)}</div><small>${ts}${mine ? (read ? ' ✓✓' : ' ✓') : ''}</small></div>`;
+          }).join('') : `<div class="ch-emptylist">This is the beginning of your conversation with @${esc(o.username)}.</div>`;
+          msgs.scrollTop = msgs.scrollHeight;
+          Chat.markRead(convId);
+        }, err => {
+          msgs.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Cannot load messages — deploy the conversation Firestore rules (README §Chat).</div>`;
+        });
+      Chat.unsub.push(convUnsub);
+      // typing indicator listener
+      Cloud.db.collection('conversations').doc(convId).onSnapshot(d => {
+        const t2 = d.data() && d.data().typing || {};
+        const they = Object.keys(t2).find(u2 => u2 !== State.user.id && t2[u2]);
+        typingEl.style.display = they ? '' : 'none';
+        if (they) typingEl.textContent = '@' + (other.username) + ' is typing…';
+      }, () => {});
+    };
+
+    /* ---------- blocklist manager ---------- */
+    function openBlocklist() {
+      Modal.open({ title: 'Blocked users', body: `<div data-a="list"><p style="font-size:12px;color:var(--text-3)">Loading…</p></div>`,
+        buttons: [{ label: 'Close' }],
+        onOpen: async (m, close) => {
+          const list = m.querySelector('[data-a=list]');
+          try {
+            const snap = await Cloud.db.collection('users').doc(State.user.id).collection('blocks').get();
+            list.innerHTML = snap.empty ? '<p style="font-size:12.5px">You have not blocked anyone.</p>' :
+              snap.docs.map(d2 => `<div class="ctx-item" style="border:1px solid var(--stroke);border-radius:8px;padding:6px 10px"><span style="flex:1">@${esc(d2.data().username || 'user')}</span><button class="btn sm" data-un="${d2.id}" data-uname="${esc(d2.data().username)}">Unblock</button></div>`).join('');
+            list.querySelectorAll('[data-un]').forEach(b2 => b2.addEventListener('click', async () => {
+              await Cloud.db.collection('users').doc(State.user.id).collection('blocks').doc(b2.dataset.un).delete();
+              Notify.toast('Unblocked', '@' + b2.dataset.uname + ' can message you again.', 'check');
+              b2.closest('.ctx-item').remove();
+            }));
+          } catch (e) { list.innerHTML = '<p style="font-size:12.5px;color:var(--err,#dc2626)">Firestore rules required for the blocks collection.</p>'; }
+        } });
+    }
+
+    boot();
+    win.beforeClose = () => { if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } convUnsub = null; } return true; };
+  },
+});
+
+/* init FAB + unread watch on desktop entry */
+document.addEventListener('cd-desktop-ready', () => { Chat.initFab(); if (Chat.ok()) { Chat.loadUsername().then(() => Chat.watchUnread()); } });
+document.addEventListener('cd-boot-signed-in', () => { setTimeout(() => { if (Chat.ok()) { Chat.loadUsername().then(() => Chat.watchUnread()); } }, 800); });
+
+/* expose modules for tooling and the shell registry (after all consts exist) */
+Object.assign(window.CloudDesk, { Power, Welcome, Chat, Responsive, SnapFly, AutoLock });
 </script>
 </body>
 </html>

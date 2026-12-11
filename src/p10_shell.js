@@ -537,15 +537,15 @@ const StartMenu = {
     });
     $('#st-allbtn').addEventListener('click', () => { this._all = !this._all; this.render(); });
     $('#st-user').addEventListener('click', () => { this.close(); Apps.open('settings', { page: 'accounts' }); });
-    $('#st-lock').addEventListener('click', () => Auth.lock());
+    $('#st-lock').addEventListener('click', () => Power.lock());
     $('#st-power').addEventListener('click', e => {
       e.stopPropagation();
       const r = e.currentTarget.getBoundingClientRect();
-      Ctx.menu(r.left - 60, r.top - 130, [
-        { icon: 'lock', label: 'Lock', onClick: () => Auth.lock() },
-        { icon: 'log-out', label: 'Sign out', onClick: () => Auth.signOut() },
-        { icon: 'refresh', label: 'Restart', onClick: () => location.reload() },
-        { icon: 'power', label: 'Shut down', onClick: () => { WinMan.closeAll(); $('#shutdown').classList.add('show'); } },
+      // Final power menu (spec): exactly Lock / Shut Down / Restart — no Sleep, no separate sign-out
+      Ctx.menu(r.left - 60, r.top - 110, [
+        { icon: 'lock', label: 'Lock', onClick: () => Power.lock() },
+        { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
+        { icon: 'power', label: 'Shut down', onClick: () => Power.shutdown() },
       ]);
     });
   }

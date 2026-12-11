@@ -597,15 +597,21 @@ function ExplorerFactory(body, win, args) {
     const raw = e.dataTransfer.getData('text/cd-items');
     if (!raw) return false;
     const items = JSON.parse(raw);
+    // Ctrl+drag = copy · Shift+drag = move · default = move (Windows behaviour)
+    const wantCopy = !!(DND && DND.copyMode) && !e.shiftKey;
+    let moved = 0, copied = 0;
     for (const item of items) {
-      if (item.providerId === 'cloud' && targetProvider === 'cloud' && folderItem) {
-        try { await FS.move(item.id, folderItem.id); acted = true; } catch (er) { Notify.toast('Move failed', esc(er.message), 'alert'); }
+      if (item.providerId === 'cloud' && targetProvider === 'cloud' && (folderItem || targetDirId)) {
+        const dest = folderItem ? folderItem.id : targetDirId;
+        if (item.id === dest) continue;
+        try { await (wantCopy ? FS.copy(item.id, dest) : FS.move(item.id, dest)); acted = true; if (wantCopy) copied++; else moved++; } catch (er) { Notify.toast(wantCopy ? 'Copy failed' : 'Move failed', esc(er.message), 'alert'); }
       } else if (item.providerId !== targetProvider || (folderItem && item.parentId !== folderItem.id)) {
         if (item.providerId === targetProvider && folderItem && item.parentId === folderItem.id) continue;
         StoreCore.sendTo(item, item.providerId, targetProvider, targetDirId, (StoreCore.providers[targetProvider] || {}).name);
         acted = true;
       }
     }
+    if (acted && (moved || copied)) Notify.toast(wantCopy ? 'Copied' : 'Moved', `${copied || moved} item${(copied || moved) > 1 ? 's' : ''} ${wantCopy ? 'copied' : 'moved'} — actual storage + metadata updated.`, 'check');
     return acted;
   }
 

@@ -264,13 +264,33 @@ const WinMan = (() => {
     cycle._t = setTimeout(() => { ov.classList.remove('show'); focus(wins[altIdx]); altIdx = 0; }, 700);
   }
 
+  function relayoutAll() {
+    const { w: vw, h: vh } = bounds();
+    // mobile: every open window becomes a full-screen sheet (no floating overlap)
+    if (isMobile()) {
+      for (const w of State.win) {
+        if (!w.maximized) { w.preMax = w.preMax || { x: w.x, y: w.y, w: w.w, h: w.h }; w.maximized = true; w.el.classList.add('max'); }
+        applyGeom(w);
+        if (w.onResize) w.onResize();
+      }
+      return;
+    }
+    for (const w of State.win) {
+      if (w.maximized) continue;
+      w.w = Math.min(w.w, Math.max(280, vw - 16)); w.h = Math.min(w.h, Math.max(200, vh - 16));
+      w.x = clamp(w.x, 8 - w.w + 60, Math.max(8, vw - 60)); w.x = Math.max(8, Math.min(w.x, Math.max(8, vw - w.w - 8)));
+      w.y = Math.max(8, Math.min(w.y, Math.max(8, vh - w.h - 8)));
+      applyGeom(w);
+      if (w.onResize) w.onResize();
+    }
+  }
   function snapWindow(win, zone) {
     if (!win) return;
     if (win.minimized) restore(win);
     focus(win);
     applySnap(win, zone);
   }
-  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile, snapWindow,
+  return { open, close, closeAll, closeByApp, focus, minimize, restore, toggleMax, active, setTitle, cycle, isMobile, snapWindow, relayoutAll,
     get wins() { return State.win; },
     get allWins() { return State.winAll || State.win; } };
 })();

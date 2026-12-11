@@ -49,6 +49,43 @@ The File Explorer is now one window into three storage providers. Home shows eve
 
 **One-time Google Drive setup (free):** Google Cloud Console → enable *Google Drive API* → OAuth consent screen (add the `drive.file` scope and yourself as test user) → create an OAuth *Web* Client ID with your JavaScript origins (`http://localhost:4173` for local testing, your deployed domain later) → paste the Client ID into the setup dialog (or into `GOOGLE_CLIENT_ID` in `src/p08c_drive.js`). The Client ID is a public identifier — it is not a secret.
 
+### 0.2 v3.4 — Responsive OS · power & lock system · internal browser · Win11 WM · drag-drop · chat
+
+**Responsive layout system (Prompt: responsive across all devices)**
+- Detection (never user-agent): viewport, orientation, aspect ratio, touch capability, safe areas — CSS media queries + matchMedia + Screen Orientation API + debounced resize + fullscreenchange; body carries `data-mode / data-orient / data-ar`.
+- **Orientation selection screen** on phone portrait ("Welcome to Cloud Desk"): rotating-phone illustration, *Rotate device* (Screen Orientation API lock attempt; manual-rotate instruction when denied — never blocks access), *Continue in portrait*, choice remembered per session.
+- Three modes: **Desktop** (unchanged experience), **Tablet** (touch targets, larger icons/controls), **Mobile portrait** (dedicated layout: windows become full-screen sheets with no floating overlap, taskbar compacts, Start becomes a bottom sheet, widgets hidden, floating keyboard/mouse hidden behind a bottom-left FAB cluster and sized to 96 vw inside safe areas).
+- Aspect-ratio tiers (tall → ultrawide) + `100dvh` + `env(safe-area-inset-*)` + no horizontal page scroll; **Display & layout** settings page (auto default — manual modes can never make small screens unusable; density, touch controls, restore recommended). Windows re-fit on rotation without losing open apps.
+
+**Power, lock & guest system (Prompt: final auth/lock/power spec)**
+- Power menu is exactly **Lock / Shut Down / Restart** — no Sleep anywhere.
+- **Lock** keeps the Firebase session AND every open window (nothing closes); per-user lock stage shows profile/name per settings; unlock restores the desktop without reloading.
+- **Lock screen & security settings** (per user, `users/{uid}/settings/lockScreen` + local): lock wallpaper (desktop/custom upload/profile), show avatar/name, unlock method (button / **PIN** / Firebase password), PIN set/change/disable — salted SHA-256 hash only, never plain text, current PIN required for changes — and inactivity auto-lock (1–60 min).
+- **Shut Down**: confirm → save session snapshot → Firebase signOut → **Guest/Welcome screen** (branding, Google/email/signup/guest). Data, installed apps and the browser Google account are never touched.
+- **Restart**: confirm → save state → reload → Firebase session preserved → **Lock Screen** (never desktop, never guest) → unlock restores the previous desktop. Browser refresh honours the locked state.
+- Google spinner fix: 30 s watchdog with retry/continue-locally recovery — no infinite spinner.
+
+**CloudDesk Browser (Prompt: Chrome-like internal browser)**
+- Full tab manager (create/close/switch/drag-reorder/duplicate/**reopen closed**/private tabs with eye badge), per-tab history and titles.
+- Address bar: URL validation + HTTPS + domain detection; search terms go to a search page with **Google/Bing/DuckDuckGo** choice (engines refuse embedding, so results open in a real tab — stated honestly, no proxy tricks).
+- **Blocked-site screen**: "This website does not allow embedded browsing." + *Try again / Open in external browser / Return to new tab* — triggered by Chromium refusal probe and a load-timeout fallback; never a blank page or infinite spinner.
+- **New tab page**: search field, editable shortcuts (add/remove), frequently visited, recent.
+- **Bookmarks** (bar + folders, edit/remove, open in new tab, Ctrl+click), **history** (search, per-item delete, clear-all with confirm; private tabs never recorded), **private tabs** (no history/bookmarks; limitations explained in-app), **downloads** panel (honest about cross-origin limits), **browser settings** (engine, startup, font size, history toggle) — all per-user via user-scoped storage.
+
+**Window management polish (Prompt: Win11 window system)**
+- **Snap Layouts flyout** on maximize-button hover (halves, quarters, thirds on wide screens) using the existing snap engine; **window system menu** (Restore/Move/Size/Minimize/Maximize/Close) on title-bar right-click and **Alt+Space**; open/close animations with `prefers-reduced-motion` respect; edge/corner resizing verified incl. minimum dimensions; taskbar right-click menus; mobile full-screen behaviour.
+
+**Drag & drop file management (Prompt part 1)**
+- Desktop file icons are real drag sources; explorer rows drag with multi-select; folder-row drops **move** (Ctrl+drag **copies**, Shift forces move) with destination highlight, custom drag ghost (icon + name + count), **hover-to-open** after 700 ms, Escape cancels; cross-provider moves stay in StoreCore (copy-then-verify); overwrite safety via unique-name; actual storage + metadata updated (verified against IndexedDB).
+
+**Floating chat (Prompt part 2)**
+- Floating FAB (bottom-right, unread badge, draggable, mobile-aware) → chat window (real WM window: drag/resize/minimize).
+- **Username setup** on first open: unique lowercase `a-z0-9_` 3–20, reserved **atomically** via Firestore transaction on `usernames/{name}` (server-side uniqueness, immutable once claimed), live availability, reserved system names blocked; stored on the profile + `usernames/`.
+- **Search** by exact username or **email hash** (`emails/{sha256(email)}` get-only, list denied — emails never exposed or enumerable); 400 ms client rate limit.
+- **Conversations**: deterministic participant-pair id (no duplicates), real-time messages (serverTimestamp, orderBy desc, 50-page), sent/received bubbles with timestamps and ✓/✓✓ read receipts, typing indicator, unread badge, block list + abuse reports, per-user read state.
+- Settings → **Chat** section: username, display-name change, notification opt-in (permission asked only on enable), blocked users. Offline/guest accounts: chat requires a cloud session (honest message).
+- Live behaviour without deployed rules: every surface shows a clear "deploy the updated Firestore rules" message instead of fake success (verified).
+
 ### 0.3 v3.3 — Firebase auth hardening · complete PC keyboard · Drive connection · Cloud Desk Store ecosystem
 
 **Authentication (audited + fixed, all flows tested live)**

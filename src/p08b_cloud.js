@@ -34,6 +34,15 @@ const Cloud = {
   ok() { return this.state() === 'signed-in' && !!(State.user && State.user.cloud); },
 
   splash(text) { const s = $('#boot .bdots'); if (s) s.textContent = text; },
+  hideSplash() { const b = $('#boot'); if (b) b.style.display = 'none'; },
+  /* 'local' / 'guest' entry for recovery paths — delegates to the local account system */
+  async enter(mode) {
+    if (mode === 'local' || mode === 'guest') {
+      const last = localStorage.getItem('cd:lastUser');
+      this.hideSplash();
+      await Auth.enter(mode === 'guest' || !last ? 'guest' : last);
+    }
+  },
 
   async init() {
     if (typeof firebase === 'undefined') { this.mode = 'unavailable'; return; }
@@ -166,6 +175,18 @@ const Cloud = {
     State.settings.volume = State.settings.volume ?? 0.8;
     applySettings();
     this.splash('SYNCING YOUR CLOUD FILES…');
+    // never an infinite spinner (spec §6): hard 30s watchdog with recovery UI
+    clearTimeout(this._splashWatch);
+    this._splashWatch = setTimeout(() => {
+      const b = $('#boot');
+      if (!b || b.style.display === 'none') return;
+      this.hideSplash();
+      Modal.open({ title: 'Still loading…', body: `<p style="font-size:13px;line-height:1.7">CloudDesk is taking unusually long to load your profile. Your sign-in succeeded — this is usually a slow network or a Firestore rules step that still needs deploying.</p>`,
+        buttons: [
+          { label: 'Continue locally', onClick: close => { close(); Cloud.enter('local'); } },
+          { label: 'Reload CloudDesk', primary: true, onClick: close => { close(); location.reload(); } },
+        ] });
+    }, 30000);
     try {
       const meta = await this.db.collection('users').doc(State.user.id).get();
       this._firstLoginAt = (meta.exists && meta.data().createdAt) || Date.now();
@@ -204,7 +225,9 @@ const Cloud = {
     document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t && window.PERIPH) PERIPH.Shell2 && PERIPH.Shell2.recordCopy(t); } catch (e3) { /* ignore */ } });
     Apps.ensureInstalledDefaults();
     Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
+    clearTimeout(this._splashWatch);
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
+    document.dispatchEvent(new CustomEvent('cd-desktop-ready'));
     if (window.__purgeOldTrash) window.__purgeOldTrash().catch(() => {});
   },
 
@@ -467,7 +490,15 @@ const Cloud = {
     this.el.removeEventListener('click', this.wakeHandler);
     this.el.removeEventListener('keydown', this.keyHandler);
     this.el.classList.remove('stage-auth');
-    const wake = () => { if (Cloud.state() === 'available') this.showAuth(); else this.renderUsers(); };
+    const wake = () => {
+      if (Cloud.state() === 'available') {
+        // authenticated user → per-user lock stage (unlock per configured method)
+        if (Cloud.auth.currentUser && Power) { this.showLockStage(); return; }
+        // signed out → Guest / Welcome screen (spec §5)
+        if (Welcome) { Welcome.show(); return; }
+        this.showAuth();
+      } else this.renderUsers();
+    };
     this.wakeHandler = wake; this.keyHandler = wake;
     this.el.addEventListener('click', wake, { once: true });
     this.el.addEventListener('keydown', wake, { once: true });
@@ -542,7 +573,7 @@ const Cloud = {
         await Cloud.signInGoogle(); // popup or redirect
       } catch (e) { err.textContent = Cloud.friendlyError(e); }
     });
-    host.querySelector('#au-offline').addEventListener('click', () => this.enter('guest'));
+    host.querySelector('#au-offline').addEventListener('click', () => { LockScreen.hide(); Cloud.enter('guest'); });
     const fg = host.querySelector('#au-forgot');
     if (fg) fg.addEventListener('click', async () => {
       const email = emailIn.value.trim();
