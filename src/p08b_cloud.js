@@ -161,6 +161,39 @@ const Cloud = {
   },
 
   /* ---------------- Session plumbing ---------------- */
+  // placeholder/identifier names that must NEVER be shown as a welcome name
+  _badNames: ['forgotten channel', 'unknown', 'undefined', 'null', 'none', 'n/a', 'placeholder',
+              'test user', 'unnamed', 'default user', 'new user', 'user', 'admin', 'administrator',
+              'system', 'channel', 'general'],
+  niceName() {
+    const cands = [];
+    try { if (State.user && State.user.displayName) cands.push(State.user.displayName); } catch (e) { /* ignore */ }
+    try { if (typeof Chat !== 'undefined' && Chat.myUsername) cands.push('@' + Chat.myUsername); } catch (e) { /* ignore */ }
+    try { if (State.user && State.user.username) cands.push(String(State.user.username).split('@')[0]); } catch (e) { /* ignore */ }
+    for (const c of cands) {
+      const v = String(c || '').trim();
+      if (!v) continue;
+      if (this._badNames.includes(v.toLowerCase())) continue;                      // placeholder junk
+      if (/^(db\.|firestore|users\/|usernames\/|collection|doc\b|undefined|null)/i.test(v)) continue; // internal identifiers
+      if (v.length > 40) continue;                                                  // not a human name
+      return v;
+    }
+    return '';
+  },
+
+  /* accurate cloud-sync status: connected | syncing | synced | offline | denied | error */
+  sync: { state: 'offline', detail: '', at: 0 },
+  _setSync(state, detail) {
+    this.sync = { state, detail: detail || '', at: Date.now() };
+    document.dispatchEvent(new CustomEvent('cd-sync-changed'));
+  },
+  syncLabel() {
+    const s = this.sync.state;
+    return { connected: 'Cloud sync connected', syncing: 'Syncing files…', synced: 'Files synced to Firebase',
+             offline: 'Offline — local only', denied: 'Sync blocked — permission denied by Firestore rules',
+             error: 'Cloud sync error' + (this.sync.detail ? ' (' + this.sync.detail + ')' : '') }[s] || 'Offline';
+  },
+
   hueFrom(str) {
     let h = 0;
     for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
@@ -234,9 +267,15 @@ const Cloud = {
     Notify.init();
     PERIPH.init().catch(e => console.warn('[WebOS] peripherals init failed:', e));
     EXTAPPS.loadOverrides().then(() => EXTAPPS.syncHidden()).catch(e2 => console.warn('[WebOS] store sync:', e2));
+    if (this.ok() && this.sync.state !== 'denied' && this.sync.state !== 'error') this._setSync('connected');
     document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t && window.PERIPH) PERIPH.Shell2 && PERIPH.Shell2.recordCopy(t); } catch (e3) { /* ignore */ } });
     Apps.ensureInstalledDefaults();
-    Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
+    const nm = this.niceName();
+    const denyBlocked = this.sync.state === 'denied' || this.sync.state === 'error';
+    Notify.toast(nm ? `Welcome, ${esc(nm)}` : 'Welcome to Cloud Desk',
+      !this.ok() ? 'CloudDesk is ready (offline mode).'
+        : denyBlocked ? 'CloudDesk is ready — cloud sync is BLOCKED (permission denied). See Quick settings.'
+        : 'CloudDesk is ready — your files sync to Firebase.', 'logo');
     clearTimeout(this._splashWatch);
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
     document.dispatchEvent(new CustomEvent('cd-desktop-ready'));
@@ -345,6 +384,7 @@ const Cloud = {
 
   async pushFile(rec, withBlob) {
     if (!this.ok() || !rec) return;
+    this._setSync('syncing');
     try {
       const meta = this.metaOf(rec);
       if (withBlob && rec.kind === 'file' && rec.data instanceof Blob) {
@@ -359,6 +399,7 @@ const Cloud = {
         if (meta.storagePath) lf.storagePath = meta.storagePath;
         await DB.put('files', lf);
       }
+      this._setSync('synced');
     } catch (e) { this._syncError(e); }
   },
 
@@ -417,6 +458,7 @@ const Cloud = {
     this._kvTimers[k] = setTimeout(() => {
       this.db.collection('users').doc(State.user.id).collection('kv').doc(k)
         .set({ val: JSON.stringify(val) })
+        .then(() => { if (this.sync.state !== 'denied' && this.sync.state !== 'error') this._setSync('synced'); })
         .catch(e => this._syncError(e, true));
     }, 900);
   },
@@ -445,6 +487,7 @@ const Cloud = {
   _syncError(e, quiet) {
     const c = (e && e.code) || '';
     if (c.includes('permission-denied')) {
+      this._setSync('denied', 'permission-denied');
       if (!this._rulesWarned) {
         this._rulesWarned = true;
         Notify.toast('Cloud sync blocked by security rules',
@@ -452,7 +495,8 @@ const Cloud = {
       }
       return;
     }
-    if (c.includes('unavailable') || c.includes('failed-precondition')) return; // transient/offline
+    if (c.includes('unavailable') || c.includes('failed-precondition')) { this._setSync('offline', 'unavailable'); return; } // transient/offline
+    this._setSync('error', c || 'unknown');
     if (!quiet) console.warn('Cloud sync error:', e);
   },
 };

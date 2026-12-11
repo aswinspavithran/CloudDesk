@@ -217,7 +217,8 @@ const LockScreen = {
     Widgets.render();
     Notify.init();
     Apps.ensureInstalledDefaults();
-    Notify.toast(`Welcome, ${State.user.displayName}`, 'CloudDesk is ready.', 'logo');
+    const _nm = (typeof Cloud !== 'undefined' && Cloud.niceName) ? Cloud.niceName() : State.user.displayName;
+    Notify.toast(_nm ? `Welcome, ${esc(_nm)}` : 'Welcome to Cloud Desk', 'CloudDesk is ready.', 'logo');
     if (window.__purgeOldTrash) window.__purgeOldTrash().catch(() => {});
   },
   async lock() { StartMenu.close(); Quick.close(); await this.show(); },

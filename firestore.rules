@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// CloudDesk — Firestore security rules (v3.4)
+// CloudDesk — Firestore security rules (v3.9)
 // Deploy: firebase deploy --only firestore:rules   (or paste in Firebase console → Firestore → Rules)
 //
 // Layout:
@@ -16,6 +16,10 @@ rules_version = '2';
 //   abuseReports/{id}          — user-submitted reports (create-only for users)
 //   files/{fileId}             — file/folder metadata (owner only, ownerId field enforced)
 //   files/{fileId}/versions/{vid} — version history metadata (owner only)
+//   shareSessions/{code}        — live view-only share (code-gated, owner-writable)
+//   storeApps/{id}              — admin-curated Store catalogue overrides
+//   auditLog/{id}               — admin-only audit trail (create by admins, append-only)
+//   adminInvites/{id}           — Main Owner invitations (immutable after create)
 service cloud.firestore {
   match /databases/{database} {
 
@@ -82,7 +86,8 @@ service cloud.firestore {
       allow list: if false;                       // cannot enumerate emails
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
-        && hash == hash.lower();
+        && hash == hash.lower()
+        && hash.matches('^[a-f0-9]{64}$');
       allow update, delete: if false;
     }
 
@@ -220,6 +225,55 @@ service cloud.firestore {
     match /announcements/{announcementId} {
       allow read: if signedIn();
       allow write: if platformAdmin();
+    }
+
+    // ---------------- live share sessions (view-only, gated by session code) ----------------
+    // The owner streams text; any signed-in user may READ a session it has the code for.
+    // Ownership can never move; text is capped (95 KB) to bound document size.
+    match /shareSessions/{sessionId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 95000
+        && request.resource.data.title is string;
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 95000;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ---------------- Store catalogue overrides (admin-curated) ----------------
+    match /storeApps/{appId} {
+      allow read: if signedIn();
+      allow write: if platformAdmin();
+    }
+
+    // ---------------- admin audit trail (append-only) ----------------
+    match /auditLog/{logId} {
+      allow create: if platformAdmin()
+        && request.resource.data.actor == request.auth.uid
+        && request.resource.data.action is string;
+      allow read: if platformAdmin();
+      allow update, delete: if false;
+    }
+
+    // ---------------- admin invitations (Main Owner creates; authorize/revoke only) ----------------
+    match /adminInvites/{inviteId} {
+      allow read: if platformAdmin();
+      allow create: if isMainOwner()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.role in ['admin', 'store_manager']
+        && request.resource.data.used == false;
+      // authorize/revoke may only flip used/revoked/usedBy/usedAt — creator, email, role immutable
+      allow update: if platformAdmin()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.used == true;
+      allow delete: if isMainOwner() && resource.data.used == false;
     }
 
     // deletion audit trail (self-service + admin)

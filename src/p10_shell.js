@@ -558,6 +558,10 @@ const Quick = {
   toggle() { const p = $('#quick'); const show = !p.classList.contains('show'); this.close(); StartMenu.close(); Notify.close(); p.classList.toggle('show', show); if (show) this.render(); },
   close() { $('#quick')?.classList.remove('show'); },
   render() {
+    if (!this._syncBound) {
+      this._syncBound = true;
+      document.addEventListener('cd-sync-changed', () => { const q = document.querySelector('#quick'); if (q && q.classList.contains('show')) this.render(); });
+    }
     const online = navigator.onLine;
     const s = State.settings;
     const tiles = [
@@ -574,6 +578,15 @@ const Quick = {
       const b = el('button', 'q-tile' + (t.on ? ' on' : ''), `${ic(t.icon, 17)}<span>${t.label}</span>`);
       b.addEventListener('click', t.act);
       $('#q-grid').appendChild(b);
+    }
+    // accurate cloud-sync status chip — only claims Firebase sync when it is really happening
+    const qsync = document.querySelector('#q-sync');
+    if (qsync && typeof Cloud !== 'undefined' && Cloud.sync) {
+      const col = { connected: 'var(--ok,#16a34a)', syncing: 'var(--accent,#2f6feb)', synced: 'var(--ok,#16a34a)',
+                    offline: 'var(--text-3,#8a8f98)', denied: 'var(--err,#dc2626)', error: 'var(--warn,#d97706)' }[Cloud.sync.state] || 'var(--text-3,#8a8f98)';
+      const icn = { connected: 'cloud', syncing: 'refresh', synced: 'check', offline: 'wifi-off', denied: 'alert', error: 'alert' }[Cloud.sync.state] || 'wifi-off';
+      qsync.style.display = 'flex';
+      qsync.innerHTML = `<span style="color:${col}">${ic(icn, 15)}</span><b style="font-size:12px;color:${Cloud.sync.state === 'denied' || Cloud.sync.state === 'error' ? col : 'inherit'}">${esc(Cloud.syncLabel ? Cloud.syncLabel() : 'Offline')}</b>`;
     }
     $('#q-vol').innerHTML = `${ic('volume', 17)}<input type="range" min="0" max="100" value="${Math.round((s.volume ?? 0.8) * 100)}">`;
     $('#q-vol input').addEventListener('input', async e => { s.volume = e.target.value / 100; State.volume = s.volume; $('#q-vol input').style.background = ''; });

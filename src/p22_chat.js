@@ -76,12 +76,12 @@ const Chat = {
     if (['admin', 'administrator', 'system', 'clouddesk', 'support', 'moderator', 'root', 'owner'].includes(name)) return { ok: false, why: 'That name is reserved for the system.' };
     try {
       const d = await Cloud.db.collection('usernames').doc(name).get();
-      if (d.exists) return { ok: false, why: 'That username is taken.' };
+      if (d.exists) return { ok: false, why: 'That username is taken.', code: 'taken' };
       return { ok: true };
     } catch (e) {
       const code = e.code || 'network';
       const friendly = {
-        'permission-denied': 'Cloud Desk could not verify the name (security rules not published yet). Publish the updated Firestore rules once — then it works everywhere.',
+        'permission-denied': 'Firestore denied the availability check (permission-denied). The v3.9 firestore.rules — which add the usernames section — must be published to the Firebase project (README §Firestore).',
         'unauthenticated': 'Sign in first, then check a username.',
         'unavailable': 'Cloud Desk could not reach the name service. Check your connection and try again.',
         'deadline-exceeded': 'The name service timed out. Try again.',
@@ -269,11 +269,13 @@ Apps.register({
         const v = inp.value.trim().toLowerCase();
         valid = null; save.disabled = true;
         if (!v) { avail.textContent = ''; return; }
-        avail.textContent = 'Checking…';
+        avail.textContent = 'Checking username…';
         t = setTimeout(async () => {
           const r = await Chat.checkAvailable(v);
           valid = r.ok ? v : null;
-          avail.innerHTML = r.ok ? '<span style="color:var(--ok,#16a34a)">✓ Available</span>' : `<span style="color:var(--err,#dc2626)">✗ ${esc(r.why)}</span>`;
+          avail.innerHTML = r.ok ? '<span style="color:var(--ok,#16a34a)">✓ Username available</span>'
+            : (r.code === 'taken' || /taken/i.test(r.why || '') ? '<span style="color:var(--err,#dc2626)">✗ Username already taken</span>'
+            : `<span style="color:var(--err,#dc2626)">✗ ${esc(r.why)}</span>`);
           save.disabled = !r.ok;
         }, 350);
       });

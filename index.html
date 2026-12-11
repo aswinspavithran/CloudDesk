@@ -581,6 +581,7 @@ body.is-fullscreen #taskbar{padding-bottom:env(safe-area-inset-bottom,0px)}
 .signout-ov{position:fixed;inset:0;z-index:99999;background:rgba(8,12,22,.62);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
 .signout-ov .so-card{background:var(--win-bg,#fff);border:1px solid var(--stroke,#e2e6ef);border-radius:14px;padding:22px 28px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 18px 50px rgba(0,0,0,.35);font-size:13px;color:var(--text,#111)}
 .signout-ov .so-card small{font-size:11px;color:var(--text-3,#777)}
+.q-sync{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:12px;border-top:1px solid var(--stroke,#e2e6ef);margin-top:6px}
 </style>
 <style>
 /* ============ Generic app chrome ============ */
@@ -1206,6 +1207,7 @@ body[data-mode=mobile] .vk-row{flex-wrap:nowrap}
   <!-- Quick settings -->
   <div id="quick" class="glass">
     <div class="q-grid" id="q-grid"></div>
+    <div class="q-sync" id="q-sync" style="display:none"></div>
     <div class="q-slider" id="q-vol"></div>
     <div class="q-slider" id="q-bri"></div>
     <div class="q-foot">
@@ -2229,7 +2231,8 @@ const LockScreen = {
     Widgets.render();
     Notify.init();
     Apps.ensureInstalledDefaults();
-    Notify.toast(`Welcome, ${State.user.displayName}`, 'CloudDesk is ready.', 'logo');
+    const _nm = (typeof Cloud !== 'undefined' && Cloud.niceName) ? Cloud.niceName() : State.user.displayName;
+    Notify.toast(_nm ? `Welcome, ${esc(_nm)}` : 'Welcome to Cloud Desk', 'CloudDesk is ready.', 'logo');
     if (window.__purgeOldTrash) window.__purgeOldTrash().catch(() => {});
   },
   async lock() { StartMenu.close(); Quick.close(); await this.show(); },
@@ -2428,6 +2431,39 @@ const Cloud = {
   },
 
   /* ---------------- Session plumbing ---------------- */
+  // placeholder/identifier names that must NEVER be shown as a welcome name
+  _badNames: ['forgotten channel', 'unknown', 'undefined', 'null', 'none', 'n/a', 'placeholder',
+              'test user', 'unnamed', 'default user', 'new user', 'user', 'admin', 'administrator',
+              'system', 'channel', 'general'],
+  niceName() {
+    const cands = [];
+    try { if (State.user && State.user.displayName) cands.push(State.user.displayName); } catch (e) { /* ignore */ }
+    try { if (typeof Chat !== 'undefined' && Chat.myUsername) cands.push('@' + Chat.myUsername); } catch (e) { /* ignore */ }
+    try { if (State.user && State.user.username) cands.push(String(State.user.username).split('@')[0]); } catch (e) { /* ignore */ }
+    for (const c of cands) {
+      const v = String(c || '').trim();
+      if (!v) continue;
+      if (this._badNames.includes(v.toLowerCase())) continue;                      // placeholder junk
+      if (/^(db\.|firestore|users\/|usernames\/|collection|doc\b|undefined|null)/i.test(v)) continue; // internal identifiers
+      if (v.length > 40) continue;                                                  // not a human name
+      return v;
+    }
+    return '';
+  },
+
+  /* accurate cloud-sync status: connected | syncing | synced | offline | denied | error */
+  sync: { state: 'offline', detail: '', at: 0 },
+  _setSync(state, detail) {
+    this.sync = { state, detail: detail || '', at: Date.now() };
+    document.dispatchEvent(new CustomEvent('cd-sync-changed'));
+  },
+  syncLabel() {
+    const s = this.sync.state;
+    return { connected: 'Cloud sync connected', syncing: 'Syncing files…', synced: 'Files synced to Firebase',
+             offline: 'Offline — local only', denied: 'Sync blocked — permission denied by Firestore rules',
+             error: 'Cloud sync error' + (this.sync.detail ? ' (' + this.sync.detail + ')' : '') }[s] || 'Offline';
+  },
+
   hueFrom(str) {
     let h = 0;
     for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
@@ -2501,9 +2537,15 @@ const Cloud = {
     Notify.init();
     PERIPH.init().catch(e => console.warn('[WebOS] peripherals init failed:', e));
     EXTAPPS.loadOverrides().then(() => EXTAPPS.syncHidden()).catch(e2 => console.warn('[WebOS] store sync:', e2));
+    if (this.ok() && this.sync.state !== 'denied' && this.sync.state !== 'error') this._setSync('connected');
     document.addEventListener('copy', e => { try { const t = document.getSelection().toString(); if (t && window.PERIPH) PERIPH.Shell2 && PERIPH.Shell2.recordCopy(t); } catch (e3) { /* ignore */ } });
     Apps.ensureInstalledDefaults();
-    Notify.toast(`Welcome, ${State.user.displayName}`, this.ok() ? 'CloudDesk is ready — your files sync to Firebase.' : 'CloudDesk is ready (offline mode).', 'logo');
+    const nm = this.niceName();
+    const denyBlocked = this.sync.state === 'denied' || this.sync.state === 'error';
+    Notify.toast(nm ? `Welcome, ${esc(nm)}` : 'Welcome to Cloud Desk',
+      !this.ok() ? 'CloudDesk is ready (offline mode).'
+        : denyBlocked ? 'CloudDesk is ready — cloud sync is BLOCKED (permission denied). See Quick settings.'
+        : 'CloudDesk is ready — your files sync to Firebase.', 'logo');
     clearTimeout(this._splashWatch);
     document.dispatchEvent(new CustomEvent('cd-fs-changed'));
     document.dispatchEvent(new CustomEvent('cd-desktop-ready'));
@@ -2612,6 +2654,7 @@ const Cloud = {
 
   async pushFile(rec, withBlob) {
     if (!this.ok() || !rec) return;
+    this._setSync('syncing');
     try {
       const meta = this.metaOf(rec);
       if (withBlob && rec.kind === 'file' && rec.data instanceof Blob) {
@@ -2626,6 +2669,7 @@ const Cloud = {
         if (meta.storagePath) lf.storagePath = meta.storagePath;
         await DB.put('files', lf);
       }
+      this._setSync('synced');
     } catch (e) { this._syncError(e); }
   },
 
@@ -2684,6 +2728,7 @@ const Cloud = {
     this._kvTimers[k] = setTimeout(() => {
       this.db.collection('users').doc(State.user.id).collection('kv').doc(k)
         .set({ val: JSON.stringify(val) })
+        .then(() => { if (this.sync.state !== 'denied' && this.sync.state !== 'error') this._setSync('synced'); })
         .catch(e => this._syncError(e, true));
     }, 900);
   },
@@ -2712,6 +2757,7 @@ const Cloud = {
   _syncError(e, quiet) {
     const c = (e && e.code) || '';
     if (c.includes('permission-denied')) {
+      this._setSync('denied', 'permission-denied');
       if (!this._rulesWarned) {
         this._rulesWarned = true;
         Notify.toast('Cloud sync blocked by security rules',
@@ -2719,7 +2765,8 @@ const Cloud = {
       }
       return;
     }
-    if (c.includes('unavailable') || c.includes('failed-precondition')) return; // transient/offline
+    if (c.includes('unavailable') || c.includes('failed-precondition')) { this._setSync('offline', 'unavailable'); return; } // transient/offline
+    this._setSync('error', c || 'unknown');
     if (!quiet) console.warn('Cloud sync error:', e);
   },
 };
@@ -4259,6 +4306,10 @@ const Quick = {
   toggle() { const p = $('#quick'); const show = !p.classList.contains('show'); this.close(); StartMenu.close(); Notify.close(); p.classList.toggle('show', show); if (show) this.render(); },
   close() { $('#quick')?.classList.remove('show'); },
   render() {
+    if (!this._syncBound) {
+      this._syncBound = true;
+      document.addEventListener('cd-sync-changed', () => { const q = document.querySelector('#quick'); if (q && q.classList.contains('show')) this.render(); });
+    }
     const online = navigator.onLine;
     const s = State.settings;
     const tiles = [
@@ -4275,6 +4326,15 @@ const Quick = {
       const b = el('button', 'q-tile' + (t.on ? ' on' : ''), `${ic(t.icon, 17)}<span>${t.label}</span>`);
       b.addEventListener('click', t.act);
       $('#q-grid').appendChild(b);
+    }
+    // accurate cloud-sync status chip — only claims Firebase sync when it is really happening
+    const qsync = document.querySelector('#q-sync');
+    if (qsync && typeof Cloud !== 'undefined' && Cloud.sync) {
+      const col = { connected: 'var(--ok,#16a34a)', syncing: 'var(--accent,#2f6feb)', synced: 'var(--ok,#16a34a)',
+                    offline: 'var(--text-3,#8a8f98)', denied: 'var(--err,#dc2626)', error: 'var(--warn,#d97706)' }[Cloud.sync.state] || 'var(--text-3,#8a8f98)';
+      const icn = { connected: 'cloud', syncing: 'refresh', synced: 'check', offline: 'wifi-off', denied: 'alert', error: 'alert' }[Cloud.sync.state] || 'wifi-off';
+      qsync.style.display = 'flex';
+      qsync.innerHTML = `<span style="color:${col}">${ic(icn, 15)}</span><b style="font-size:12px;color:${Cloud.sync.state === 'denied' || Cloud.sync.state === 'error' ? col : 'inherit'}">${esc(Cloud.syncLabel ? Cloud.syncLabel() : 'Offline')}</b>`;
     }
     $('#q-vol').innerHTML = `${ic('volume', 17)}<input type="range" min="0" max="100" value="${Math.round((s.volume ?? 0.8) * 100)}">`;
     $('#q-vol input').addEventListener('input', async e => { s.volume = e.target.value / 100; State.volume = s.volume; $('#q-vol input').style.background = ''; });
@@ -12307,12 +12367,12 @@ const Chat = {
     if (['admin', 'administrator', 'system', 'clouddesk', 'support', 'moderator', 'root', 'owner'].includes(name)) return { ok: false, why: 'That name is reserved for the system.' };
     try {
       const d = await Cloud.db.collection('usernames').doc(name).get();
-      if (d.exists) return { ok: false, why: 'That username is taken.' };
+      if (d.exists) return { ok: false, why: 'That username is taken.', code: 'taken' };
       return { ok: true };
     } catch (e) {
       const code = e.code || 'network';
       const friendly = {
-        'permission-denied': 'Cloud Desk could not verify the name (security rules not published yet). Publish the updated Firestore rules once — then it works everywhere.',
+        'permission-denied': 'Firestore denied the availability check (permission-denied). The v3.9 firestore.rules — which add the usernames section — must be published to the Firebase project (README §Firestore).',
         'unauthenticated': 'Sign in first, then check a username.',
         'unavailable': 'Cloud Desk could not reach the name service. Check your connection and try again.',
         'deadline-exceeded': 'The name service timed out. Try again.',
@@ -12500,11 +12560,13 @@ Apps.register({
         const v = inp.value.trim().toLowerCase();
         valid = null; save.disabled = true;
         if (!v) { avail.textContent = ''; return; }
-        avail.textContent = 'Checking…';
+        avail.textContent = 'Checking username…';
         t = setTimeout(async () => {
           const r = await Chat.checkAvailable(v);
           valid = r.ok ? v : null;
-          avail.innerHTML = r.ok ? '<span style="color:var(--ok,#16a34a)">✓ Available</span>' : `<span style="color:var(--err,#dc2626)">✗ ${esc(r.why)}</span>`;
+          avail.innerHTML = r.ok ? '<span style="color:var(--ok,#16a34a)">✓ Username available</span>'
+            : (r.code === 'taken' || /taken/i.test(r.why || '') ? '<span style="color:var(--err,#dc2626)">✗ Username already taken</span>'
+            : `<span style="color:var(--err,#dc2626)">✗ ${esc(r.why)}</span>`);
           save.disabled = !r.ok;
         }, 350);
       });
