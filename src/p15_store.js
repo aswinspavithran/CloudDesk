@@ -696,6 +696,7 @@ Apps.register({
         pageEl.innerHTML = `
           <h2>Storage</h2><p class="desc">CloudDesk keeps your files in the browser's persistent IndexedDB store.</p>
           <div class="st-card"><h3>${ic('globe', 14)} Google Drive</h3>
+            <div style="display:flex;justify-content:flex-end;margin-bottom:4px"><button class="btn sm" data-a="d-cid" title="View, change or reset the OAuth Client ID stored in this browser">${ic('settings', 12)} Client ID</button></div>
             ${dSetup ? `
               <p style="font-size:12.5px;margin-bottom:8px">Connect your Google Drive to access your cloud files. The connection uses the official Drive API with the least-privilege <b>drive.file</b> scope.</p>
               <button class="btn primary" data-a="d-connect">${ic('globe', 14)} Sign in with Google Drive</button>
@@ -731,6 +732,7 @@ Apps.register({
         pageEl.querySelectorAll('[data-a=d-connect]').forEach(b => b.addEventListener('click', () => Drive.connect().then(() => render())));
         pageEl.querySelectorAll('[data-a=d-reconnect]').forEach(b => b.addEventListener('click', () => Drive.reconnect().then(() => render())));
         pageEl.querySelectorAll('[data-a=d-disconnect]').forEach(b => b.addEventListener('click', () => Drive.disconnect().then(() => render())));
+        pageEl.querySelectorAll('[data-a=d-cid]').forEach(b => b.addEventListener('click', () => Drive.setupModal()));
         pageEl.querySelector('[data-a=empty]').addEventListener('click', async () => { if (await Modal.confirm('Empty Recycle Bin', 'Permanently delete all items?', true)) { await FS.emptyTrash(); Notify.toast('Done', 'Recycle Bin emptied.', 'trash'); render(); DesktopUI.render(); } });
         pageEl.querySelector('[data-a=cache]').addEventListener('click', async () => { await KV.set('calcHistory', []); await KV.set('notifs', []); Notify.toast('Caches cleared', 'Calculator history and notifications were cleared.', 'check'); });
         pageEl.querySelector('[data-a=reset]').addEventListener('click', async () => {

@@ -578,6 +578,9 @@ body.is-fullscreen #taskbar{padding-bottom:env(safe-area-inset-bottom,0px)}
 .admin-login-ov .al-card .lk-err{color:#ff9c9c}
 .lk-spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:lkspin .7s linear infinite;vertical-align:-2px}
 @keyframes lkspin{to{transform:rotate(360deg)}}
+.signout-ov{position:fixed;inset:0;z-index:99999;background:rgba(8,12,22,.62);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.signout-ov .so-card{background:var(--win-bg,#fff);border:1px solid var(--stroke,#e2e6ef);border-radius:14px;padding:22px 28px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 18px 50px rgba(0,0,0,.35);font-size:13px;color:var(--text,#111)}
+.signout-ov .so-card small{font-size:11px;color:var(--text-3,#777)}
 </style>
 <style>
 /* ============ Generic app chrome ============ */
@@ -2412,6 +2415,18 @@ const Cloud = {
     localStorage.removeItem('cd:lastUser');
   },
 
+  /* Central user-session teardown — called by EVERY sign-out path before Firebase signOut.
+     Stops Firestore listeners, share/presence timers, drops in-memory tokens and the admin
+     session. Deletes NOTHING: no Firestore docs, no Storage, no Drive files, no roles. */
+  async teardownUserSessions() {
+    const step = (name, fn) => { try { fn(); } catch (e) { console.warn('teardown ' + name + ':', (e && e.message) || e); } };
+    step('chat', () => { if (typeof Chat !== 'undefined' && Chat.unsubscribeAll) Chat.unsubscribeAll(); if (typeof Chat !== 'undefined' && Chat._typingT) { clearTimeout(Chat._typingT); Chat._typingT = null; } });
+    step('chat-plus', () => { if (typeof ChatPlus !== 'undefined' && ChatPlus.unsubscribeAll) ChatPlus.unsubscribeAll(); });
+    step('share-sessions', () => { if (typeof ShareSessions !== 'undefined' && ShareSessions.stopAll) ShareSessions.stopAll(); });
+    step('drive-token', () => { if (typeof Drive !== 'undefined') { Drive.token = null; Drive.tokenClient = null; } }); // in-memory only — Drive stays connected, nothing revoked
+    step('admin-session', () => { if (typeof Admin !== 'undefined') { Admin.isAdmin = false; Admin.role = null; } });   // fresh auth required for the portal next time
+  },
+
   /* ---------------- Session plumbing ---------------- */
   hueFrom(str) {
     let h = 0;
@@ -2860,6 +2875,7 @@ const Cloud = {
 
   Auth.signOut = async function () {
     StartMenu.close(); Quick.close();
+    await Cloud.teardownUserSessions();
     if (Cloud.state() === 'signed-in') {
       if (State.user) LockScreen._lastEmail = State.user.username;
       WinMan.closeAll();
@@ -2999,10 +3015,17 @@ const Drive = {
 
   acquireToken(interactive) {
     if (this._authing) return this._authing;
+    // resolve the Client ID from the SINGLE source of truth (baked constant, else stored value)
+    const cid = this.clientId();
+    if (!cid) {
+      return Promise.reject(Object.assign(new Error('No OAuth Client ID configured — open Drive settings → Client ID and set your Web application Client ID.'), { code: 'no_client_id' }));
+    }
+    // diagnostics only: public Client ID prefix + exact origin Google checks. NEVER tokens or secrets.
+    try { console.info('[Drive] origin=' + location.origin + ' clientId=' + cid.slice(0, cid.indexOf('.') + 1) + '…' + cid.slice(-8) + (GOOGLE_CLIENT_ID ? ' (baked)' : ' (saved in browser)')); } catch (e) { /* noop */ }
     this._authing = new Promise((res, rej) => {
       try {
         this.tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_CLIENT_ID,
+          client_id: cid,
           scope: this.SCOPE,
           callback: resp => {
             this._authing = null;
@@ -3038,9 +3061,13 @@ const Drive = {
   },
 
   setupModal() {
+    let stored = '';
+    try { stored = localStorage.getItem('cd:gdriveClientId') || ''; } catch (e) { /* private mode */ }
+    const using = GOOGLE_CLIENT_ID ? 'baked into the build (GOOGLE_CLIENT_ID — takes precedence)' : (stored ? 'saved in this browser' : 'not set');
     Modal.open({
-      title: 'Connect Google Drive — one-time setup', wide: true, body: `
-      <p><b>Developer setup</b> — end users never see this screen. Bake your OAuth Client ID into <code>GOOGLE_CLIENT_ID</code> (top of <code>src/p08c_drive.js</code>) at build time. CloudDesk talks to Google Drive with the official <b>Drive API v3</b> and OAuth 2.0 using the least-privilege <b>drive.file</b> scope. No client secrets live in the app — only the public Client ID is needed:</p>
+      title: 'Connect Google Drive — OAuth Client ID', wide: true, body: `
+      <p><b>Client ID in use:</b> ${using}${stored ? ' — <code>' + esc(stored.slice(0, 16)) + '…' + esc(stored.slice(-10)) + '</code>' : ''}</p>
+      <p style="margin-top:6px">This page's origin is <code>${esc(location.origin)}</code> — add EXACTLY this string under <b>Authorized JavaScript origins</b> for your Web-application OAuth Client ID (no path, no trailing slash). CloudDesk uses the official <b>Drive API v3</b> with the least-privilege <b>drive.file</b> scope; no client secrets live in the app.</p>
       <ol style="font-size:12.5px;line-height:1.8;margin:8px 0 8px 18px">
         <li>Open <b>console.cloud.google.com</b> → create/select a project (free).</li>
         <li><b>APIs &amp; Services → Library</b> → enable <b>Google Drive API</b>.</li>
@@ -3054,6 +3081,12 @@ const Drive = {
       <p style="font-size:11.5px;color:var(--text-2)">Stored in your browser only (localStorage) and sent to Google's token endpoint as the public client identifier. This is the standard, secret-free way web apps use Drive.</p>`,
       buttons: [
         { label: 'Cancel' },
+        { label: 'Remove saved ID', onClick: close => {
+          try { localStorage.removeItem('cd:gdriveClientId'); } catch (e) { /* private mode */ }
+          Notify.toast('Client ID removed', 'The stored Client ID was cleared from this browser.', 'check');
+          document.dispatchEvent(new CustomEvent('cd-drive-changed'));
+          close();
+        } },
         { label: 'Save & connect', primary: true, onClick: async close => {
           const v = document.querySelector('#gdrive-cid').value.trim();
           if (!/\.apps\.googleusercontent\.com$/.test(v)) { Notify.toast('Invalid Client ID', 'It should end with .apps.googleusercontent.com', 'alert'); return; }
@@ -3072,13 +3105,18 @@ const Drive = {
   configured() { return !!GOOGLE_CLIENT_ID || !!this.clientId(); },
 
   friendlyError(e) {
-    const c = String(e && (e.code || e.message || ''));
-    if (c.includes('popup_closed') || c.includes('popup_failed')) return 'The Google popup was closed before finishing.';
-    if (c.includes('access_denied')) return 'Access denied — Google Drive connection was not granted.';
-    if (c.includes('origin_mismatch') || c.includes('client_id')) return 'The OAuth Client ID does not allow this domain. Add it under Authorized JavaScript origins.';
-    if (c.includes('Invalid API key') || c.includes('API not enabled')) return 'Enable the Google Drive API for your Google Cloud project first.';
-    if (c.includes('rate') || c.includes('Rate')) return 'Google Drive rate limit hit — wait a moment and retry.';
-    if (c.includes('network')) return 'Network error — check your connection.';
+    const c = String(e && (e.code || e.message || '')).toLowerCase();
+    const origin = (typeof location !== 'undefined' && location.origin) || 'this page';
+    if (c.includes('no_client_id')) return 'No OAuth Client ID is configured. Open Drive settings → Client ID, paste your Web-application Client ID once and connect.';
+    if (c.includes('popup_closed') || c.includes('popup_failed') || c.includes('popup_blocked')) return 'The Google popup was closed or blocked before finishing. Allow popups for this site and retry.';
+    if (c.includes('access_denied')) return 'Access denied at the Google consent screen — authorisation was not granted, or this account is not added as a test user for the OAuth project (testing mode).';
+    if (c.includes('origin_mismatch') || c.includes('redirect_uri_mismatch')) return `Google rejected this page's origin "${origin}". In Google Cloud → Credentials → your OAuth Client ID → Authorized JavaScript origins, add EXACTLY "${origin}" (no path, no trailing slash), save, and retry in ~5 minutes.`;
+    if (c.includes('invalid_client') || c.includes('client_id') || c.includes('idpiframe')) return 'The Client ID is missing/invalid or is not a Web-application OAuth client. Check it under Drive settings → Client ID (a Reset option is available there).';
+    if (c.includes('unauthorized_client')) return 'This Client ID is not authorized for the Drive scope. Enable the Google Drive API on its project and add the drive.file scope to the OAuth consent screen.';
+    if (c.includes('admin_policy_enforced')) return 'Your Google Workspace organisation blocks third-party Drive apps — ask the Workspace admin to allow it.';
+    if (c.includes('api') && (c.includes('not enabled') || c.includes('notenabled') || c.includes('notbeenenabled') || c.includes('hasnotbeenused') || c.includes('disabled'))) return 'The Google Drive API is not enabled for this Client ID\u2019s Google Cloud project — enable it under APIs & Services → Library.';
+    if (c.includes('rate')) return 'Google Drive rate limit hit — wait a moment and retry.';
+    if (c.includes('network') || c.includes('failed to fetch')) return 'Network error — check your connection.';
     return (e && e.message) || 'Google Drive error.';
   },
 
@@ -9959,6 +9997,7 @@ Apps.register({
         pageEl.innerHTML = `
           <h2>Storage</h2><p class="desc">CloudDesk keeps your files in the browser's persistent IndexedDB store.</p>
           <div class="st-card"><h3>${ic('globe', 14)} Google Drive</h3>
+            <div style="display:flex;justify-content:flex-end;margin-bottom:4px"><button class="btn sm" data-a="d-cid" title="View, change or reset the OAuth Client ID stored in this browser">${ic('settings', 12)} Client ID</button></div>
             ${dSetup ? `
               <p style="font-size:12.5px;margin-bottom:8px">Connect your Google Drive to access your cloud files. The connection uses the official Drive API with the least-privilege <b>drive.file</b> scope.</p>
               <button class="btn primary" data-a="d-connect">${ic('globe', 14)} Sign in with Google Drive</button>
@@ -9994,6 +10033,7 @@ Apps.register({
         pageEl.querySelectorAll('[data-a=d-connect]').forEach(b => b.addEventListener('click', () => Drive.connect().then(() => render())));
         pageEl.querySelectorAll('[data-a=d-reconnect]').forEach(b => b.addEventListener('click', () => Drive.reconnect().then(() => render())));
         pageEl.querySelectorAll('[data-a=d-disconnect]').forEach(b => b.addEventListener('click', () => Drive.disconnect().then(() => render())));
+        pageEl.querySelectorAll('[data-a=d-cid]').forEach(b => b.addEventListener('click', () => Drive.setupModal()));
         pageEl.querySelector('[data-a=empty]').addEventListener('click', async () => { if (await Modal.confirm('Empty Recycle Bin', 'Permanently delete all items?', true)) { await FS.emptyTrash(); Notify.toast('Done', 'Recycle Bin emptied.', 'trash'); render(); DesktopUI.render(); } });
         pageEl.querySelector('[data-a=cache]').addEventListener('click', async () => { await KV.set('calcHistory', []); await KV.set('notifs', []); Notify.toast('Caches cleared', 'Calculator history and notifications were cleared.', 'check'); });
         pageEl.querySelector('[data-a=reset]').addEventListener('click', async () => {
@@ -11425,21 +11465,39 @@ const Power = {
   /* Sign out (replaces Shut down): saves state, signs out via Firebase, returns to
      Welcome. Deletes nothing; never revokes Google Drive authorization. */
   async signOut() {
-    const ok = await Modal.confirm('Sign out of Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account and Drive connection stay intact.', false, 'Sign out');
+    if (this._signingOut) return;               // execute exactly once
+    const ok = await Modal.confirm('Sign out?', 'Are you sure you want to sign out of Cloud Desk?', false, 'Sign Out');
     if (!ok) return;
-    Notify.toast('Signing out…', 'Closing your session and returning to the login page.', 'signout');
-    await this.saveSessionState();
-    try { sessionStorage.removeItem('cd:locked'); } catch (e) { /* ignore */ }
-    try { sessionStorage.removeItem('cd:guest'); } catch (e) { /* ignore */ }
-    StartMenu.close(); Quick.close();
-    WinMan.closeAll();
-    if (Cloud && Cloud.state() === 'signed-in') await Cloud.signOutCloud();
-    else { State.user = null; }
-    Cloud._cfg = null;
-    localStorage.removeItem('cd:lastUser');
-    Notify.close();
-    // Login gateway (Welcome) — NOT the authenticated lock screen (spec §5)
-    Welcome.show();
+    this._signingOut = true;
+    const ov = document.createElement('div');
+    ov.className = 'signout-ov';
+    ov.innerHTML = '<div class="so-card"><span class="lk-spin" style="border-color:rgba(47,111,235,.25);border-top-color:var(--accent,#2f6feb)"></span><b>Signing out…</b><small>Saving your desktop and closing your session safely.</small></div>';
+    document.body.appendChild(ov);
+    try {
+      await this.saveSessionState();            // preserve desktop layout for next sign-in
+      try { sessionStorage.removeItem('cd:locked'); sessionStorage.removeItem('cd:guest'); } catch (e) { /* private mode */ }
+      StartMenu.close(); Quick.close();
+      WinMan.closeAll();                        // window beforeClose hooks stop viewer share listeners
+      await Cloud.teardownUserSessions();       // Firestore listeners, share interval, tokens, admin session
+      if (Cloud && Cloud.state() === 'signed-in') {
+        await Cloud.signOutCloud();             // REAL Firebase Authentication signOut — throws on failure
+      } else {
+        State.user = null;
+        localStorage.removeItem('cd:lastUser');
+      }
+      Cloud._cfg = null;
+      Notify.close();
+      ov.remove();
+      // Login gateway (Welcome) — reached ONLY after a confirmed successful sign-out
+      Welcome.show();
+    } catch (e) {
+      // no false redirect: the user stays signed in and can retry
+      ov.remove();
+      Notify.toast('Sign out failed', esc((e && (e.code || e.message)) || 'Firebase sign-out error — try again.'), 'alert');
+      console.warn('[Power] signOut failed:', (e && e.code) || (e && e.message) || e);
+    } finally {
+      this._signingOut = false;
+    }
   },
 
   /* ---------- RESTART ---------- */
@@ -14431,6 +14489,13 @@ function initAdminManagement() {
    ================================================================== */
 
 const ChatPlus = {
+  unsubscribeAll() {
+    try { this._groupListUnsub && this._groupListUnsub(); } catch (e) { /* already gone */ }
+    try { this._groupMsgUnsub && this._groupMsgUnsub(); } catch (e) { /* already gone */ }
+    try { this._stripUnsub && this._stripUnsub(); } catch (e) { /* already gone */ }
+    this._groupListUnsub = this._groupMsgUnsub = this._stripUnsub = null;
+  },
+
   MAX_B64: 700000,
 
   async sendMessageExtra(convId, text, extra) {
@@ -14635,7 +14700,8 @@ const ChatPlus = {
     convsEl.parentNode.insertBefore(sec, convsEl);
     const listEl = sec.querySelector('.cp-grouplist');
     try {
-      Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
+      this._groupListUnsub && this._groupListUnsub();
+      this._groupListUnsub = Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
         .onSnapshot(snap => {
           const rows = [];
           snap.forEach(d2 => {
@@ -14677,8 +14743,9 @@ const ChatPlus = {
     main.querySelector('[data-a=gsend]').addEventListener('click', send);
     text.addEventListener('keydown', e2 => { if (e2.key === 'Enter') send(); });
     try {
+      this._groupMsgUnsub && this._groupMsgUnsub();
       const q1 = Cloud.db.collection('conversations').doc(gid).collection('messages').orderBy('createdAt', 'desc').limit(60);
-      q1.onSnapshot(snap => {
+      this._groupMsgUnsub = q1.onSnapshot(snap => {
         const rows = [];
         snap.forEach(d2 => rows.push({ id: d2.id, ...d2.data() }));
         rows.reverse();
@@ -14908,12 +14975,19 @@ const ShareSessions = {
     this._iv = setInterval(async () => {
       try { await Cloud.db.collection('shareSessions').doc(code).set({ text: String(getText() || '').slice(0, 90000), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (e) { /* offline */ }
     }, 5000);
+    this._code = code;
     return code;
   },
   stop(code) {
-    clearInterval(this._iv);
+    clearInterval(this._iv); this._iv = null;
+    if (!code && this._code) code = this._code;
+    this._code = null;
     if (code && Cloud && Cloud.ok) Cloud.db.collection('shareSessions').doc(code).set({ active: false, endedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
     Notify.toast('Sharing stopped', 'Viewers see the session has ended.', 'check');
+  },
+  stopAll() {
+    this.stop();
+    if (this._joinUnsub) { try { this._joinUnsub(); } catch (e) { /* already closed */ } this._joinUnsub = null; }
   },
   join(code) {
     if (!(Cloud && Cloud.ok)) throw new Error('Joining needs a cloud session.');
@@ -14932,7 +15006,8 @@ const ShareSessions = {
     }, err2 => {
       body.innerHTML = '<div class="app" style="padding:12px"><p style="font-size:12.5px;color:var(--err,#dc2626)">Could not open the session (' + esc(err2.code || '') + '). Deploy the updated Firestore rules for shareSessions.</p></div>';
     });
-    win.beforeClose = () => { try { unsub(); } catch (e) { /* already closed */ } return true; };
+    this._joinUnsub = unsub;
+    win.beforeClose = () => { try { unsub(); } catch (e) { /* already closed */ } if (this._joinUnsub === unsub) this._joinUnsub = null; return true; };
   },
 };
 

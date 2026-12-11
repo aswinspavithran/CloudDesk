@@ -152,12 +152,19 @@ const ShareSessions = {
     this._iv = setInterval(async () => {
       try { await Cloud.db.collection('shareSessions').doc(code).set({ text: String(getText() || '').slice(0, 90000), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (e) { /* offline */ }
     }, 5000);
+    this._code = code;
     return code;
   },
   stop(code) {
-    clearInterval(this._iv);
+    clearInterval(this._iv); this._iv = null;
+    if (!code && this._code) code = this._code;
+    this._code = null;
     if (code && Cloud && Cloud.ok) Cloud.db.collection('shareSessions').doc(code).set({ active: false, endedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
     Notify.toast('Sharing stopped', 'Viewers see the session has ended.', 'check');
+  },
+  stopAll() {
+    this.stop();
+    if (this._joinUnsub) { try { this._joinUnsub(); } catch (e) { /* already closed */ } this._joinUnsub = null; }
   },
   join(code) {
     if (!(Cloud && Cloud.ok)) throw new Error('Joining needs a cloud session.');
@@ -176,7 +183,8 @@ const ShareSessions = {
     }, err2 => {
       body.innerHTML = '<div class="app" style="padding:12px"><p style="font-size:12.5px;color:var(--err,#dc2626)">Could not open the session (' + esc(err2.code || '') + '). Deploy the updated Firestore rules for shareSessions.</p></div>';
     });
-    win.beforeClose = () => { try { unsub(); } catch (e) { /* already closed */ } return true; };
+    this._joinUnsub = unsub;
+    win.beforeClose = () => { try { unsub(); } catch (e) { /* already closed */ } if (this._joinUnsub === unsub) this._joinUnsub = null; return true; };
   },
 };
 

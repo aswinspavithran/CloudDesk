@@ -11,6 +11,13 @@
    ================================================================== */
 
 const ChatPlus = {
+  unsubscribeAll() {
+    try { this._groupListUnsub && this._groupListUnsub(); } catch (e) { /* already gone */ }
+    try { this._groupMsgUnsub && this._groupMsgUnsub(); } catch (e) { /* already gone */ }
+    try { this._stripUnsub && this._stripUnsub(); } catch (e) { /* already gone */ }
+    this._groupListUnsub = this._groupMsgUnsub = this._stripUnsub = null;
+  },
+
   MAX_B64: 700000,
 
   async sendMessageExtra(convId, text, extra) {
@@ -215,7 +222,8 @@ const ChatPlus = {
     convsEl.parentNode.insertBefore(sec, convsEl);
     const listEl = sec.querySelector('.cp-grouplist');
     try {
-      Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
+      this._groupListUnsub && this._groupListUnsub();
+      this._groupListUnsub = Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
         .onSnapshot(snap => {
           const rows = [];
           snap.forEach(d2 => {
@@ -257,8 +265,9 @@ const ChatPlus = {
     main.querySelector('[data-a=gsend]').addEventListener('click', send);
     text.addEventListener('keydown', e2 => { if (e2.key === 'Enter') send(); });
     try {
+      this._groupMsgUnsub && this._groupMsgUnsub();
       const q1 = Cloud.db.collection('conversations').doc(gid).collection('messages').orderBy('createdAt', 'desc').limit(60);
-      q1.onSnapshot(snap => {
+      this._groupMsgUnsub = q1.onSnapshot(snap => {
         const rows = [];
         snap.forEach(d2 => rows.push({ id: d2.id, ...d2.data() }));
         rows.reverse();

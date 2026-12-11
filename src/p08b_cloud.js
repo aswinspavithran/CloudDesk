@@ -148,6 +148,18 @@ const Cloud = {
     localStorage.removeItem('cd:lastUser');
   },
 
+  /* Central user-session teardown — called by EVERY sign-out path before Firebase signOut.
+     Stops Firestore listeners, share/presence timers, drops in-memory tokens and the admin
+     session. Deletes NOTHING: no Firestore docs, no Storage, no Drive files, no roles. */
+  async teardownUserSessions() {
+    const step = (name, fn) => { try { fn(); } catch (e) { console.warn('teardown ' + name + ':', (e && e.message) || e); } };
+    step('chat', () => { if (typeof Chat !== 'undefined' && Chat.unsubscribeAll) Chat.unsubscribeAll(); if (typeof Chat !== 'undefined' && Chat._typingT) { clearTimeout(Chat._typingT); Chat._typingT = null; } });
+    step('chat-plus', () => { if (typeof ChatPlus !== 'undefined' && ChatPlus.unsubscribeAll) ChatPlus.unsubscribeAll(); });
+    step('share-sessions', () => { if (typeof ShareSessions !== 'undefined' && ShareSessions.stopAll) ShareSessions.stopAll(); });
+    step('drive-token', () => { if (typeof Drive !== 'undefined') { Drive.token = null; Drive.tokenClient = null; } }); // in-memory only — Drive stays connected, nothing revoked
+    step('admin-session', () => { if (typeof Admin !== 'undefined') { Admin.isAdmin = false; Admin.role = null; } });   // fresh auth required for the portal next time
+  },
+
   /* ---------------- Session plumbing ---------------- */
   hueFrom(str) {
     let h = 0;
@@ -596,6 +608,7 @@ const Cloud = {
 
   Auth.signOut = async function () {
     StartMenu.close(); Quick.close();
+    await Cloud.teardownUserSessions();
     if (Cloud.state() === 'signed-in') {
       if (State.user) LockScreen._lastEmail = State.user.username;
       WinMan.closeAll();

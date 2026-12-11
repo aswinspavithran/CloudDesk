@@ -342,4 +342,7 @@ body.is-fullscreen #taskbar{padding-bottom:env(safe-area-inset-bottom,0px)}
 .admin-login-ov .al-card .lk-err{color:#ff9c9c}
 .lk-spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:lkspin .7s linear infinite;vertical-align:-2px}
 @keyframes lkspin{to{transform:rotate(360deg)}}
+.signout-ov{position:fixed;inset:0;z-index:99999;background:rgba(8,12,22,.62);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.signout-ov .so-card{background:var(--win-bg,#fff);border:1px solid var(--stroke,#e2e6ef);border-radius:14px;padding:22px 28px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 18px 50px rgba(0,0,0,.35);font-size:13px;color:var(--text,#111)}
+.signout-ov .so-card small{font-size:11px;color:var(--text-3,#777)}
 </style>

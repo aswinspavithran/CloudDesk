@@ -104,10 +104,17 @@ const Drive = {
 
   acquireToken(interactive) {
     if (this._authing) return this._authing;
+    // resolve the Client ID from the SINGLE source of truth (baked constant, else stored value)
+    const cid = this.clientId();
+    if (!cid) {
+      return Promise.reject(Object.assign(new Error('No OAuth Client ID configured — open Drive settings → Client ID and set your Web application Client ID.'), { code: 'no_client_id' }));
+    }
+    // diagnostics only: public Client ID prefix + exact origin Google checks. NEVER tokens or secrets.
+    try { console.info('[Drive] origin=' + location.origin + ' clientId=' + cid.slice(0, cid.indexOf('.') + 1) + '…' + cid.slice(-8) + (GOOGLE_CLIENT_ID ? ' (baked)' : ' (saved in browser)')); } catch (e) { /* noop */ }
     this._authing = new Promise((res, rej) => {
       try {
         this.tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_CLIENT_ID,
+          client_id: cid,
           scope: this.SCOPE,
           callback: resp => {
             this._authing = null;
@@ -143,9 +150,13 @@ const Drive = {
   },
 
   setupModal() {
+    let stored = '';
+    try { stored = localStorage.getItem('cd:gdriveClientId') || ''; } catch (e) { /* private mode */ }
+    const using = GOOGLE_CLIENT_ID ? 'baked into the build (GOOGLE_CLIENT_ID — takes precedence)' : (stored ? 'saved in this browser' : 'not set');
     Modal.open({
-      title: 'Connect Google Drive — one-time setup', wide: true, body: `
-      <p><b>Developer setup</b> — end users never see this screen. Bake your OAuth Client ID into <code>GOOGLE_CLIENT_ID</code> (top of <code>src/p08c_drive.js</code>) at build time. CloudDesk talks to Google Drive with the official <b>Drive API v3</b> and OAuth 2.0 using the least-privilege <b>drive.file</b> scope. No client secrets live in the app — only the public Client ID is needed:</p>
+      title: 'Connect Google Drive — OAuth Client ID', wide: true, body: `
+      <p><b>Client ID in use:</b> ${using}${stored ? ' — <code>' + esc(stored.slice(0, 16)) + '…' + esc(stored.slice(-10)) + '</code>' : ''}</p>
+      <p style="margin-top:6px">This page's origin is <code>${esc(location.origin)}</code> — add EXACTLY this string under <b>Authorized JavaScript origins</b> for your Web-application OAuth Client ID (no path, no trailing slash). CloudDesk uses the official <b>Drive API v3</b> with the least-privilege <b>drive.file</b> scope; no client secrets live in the app.</p>
       <ol style="font-size:12.5px;line-height:1.8;margin:8px 0 8px 18px">
         <li>Open <b>console.cloud.google.com</b> → create/select a project (free).</li>
         <li><b>APIs &amp; Services → Library</b> → enable <b>Google Drive API</b>.</li>
@@ -159,6 +170,12 @@ const Drive = {
       <p style="font-size:11.5px;color:var(--text-2)">Stored in your browser only (localStorage) and sent to Google's token endpoint as the public client identifier. This is the standard, secret-free way web apps use Drive.</p>`,
       buttons: [
         { label: 'Cancel' },
+        { label: 'Remove saved ID', onClick: close => {
+          try { localStorage.removeItem('cd:gdriveClientId'); } catch (e) { /* private mode */ }
+          Notify.toast('Client ID removed', 'The stored Client ID was cleared from this browser.', 'check');
+          document.dispatchEvent(new CustomEvent('cd-drive-changed'));
+          close();
+        } },
         { label: 'Save & connect', primary: true, onClick: async close => {
           const v = document.querySelector('#gdrive-cid').value.trim();
           if (!/\.apps\.googleusercontent\.com$/.test(v)) { Notify.toast('Invalid Client ID', 'It should end with .apps.googleusercontent.com', 'alert'); return; }
@@ -177,13 +194,18 @@ const Drive = {
   configured() { return !!GOOGLE_CLIENT_ID || !!this.clientId(); },
 
   friendlyError(e) {
-    const c = String(e && (e.code || e.message || ''));
-    if (c.includes('popup_closed') || c.includes('popup_failed')) return 'The Google popup was closed before finishing.';
-    if (c.includes('access_denied')) return 'Access denied — Google Drive connection was not granted.';
-    if (c.includes('origin_mismatch') || c.includes('client_id')) return 'The OAuth Client ID does not allow this domain. Add it under Authorized JavaScript origins.';
-    if (c.includes('Invalid API key') || c.includes('API not enabled')) return 'Enable the Google Drive API for your Google Cloud project first.';
-    if (c.includes('rate') || c.includes('Rate')) return 'Google Drive rate limit hit — wait a moment and retry.';
-    if (c.includes('network')) return 'Network error — check your connection.';
+    const c = String(e && (e.code || e.message || '')).toLowerCase();
+    const origin = (typeof location !== 'undefined' && location.origin) || 'this page';
+    if (c.includes('no_client_id')) return 'No OAuth Client ID is configured. Open Drive settings → Client ID, paste your Web-application Client ID once and connect.';
+    if (c.includes('popup_closed') || c.includes('popup_failed') || c.includes('popup_blocked')) return 'The Google popup was closed or blocked before finishing. Allow popups for this site and retry.';
+    if (c.includes('access_denied')) return 'Access denied at the Google consent screen — authorisation was not granted, or this account is not added as a test user for the OAuth project (testing mode).';
+    if (c.includes('origin_mismatch') || c.includes('redirect_uri_mismatch')) return `Google rejected this page's origin "${origin}". In Google Cloud → Credentials → your OAuth Client ID → Authorized JavaScript origins, add EXACTLY "${origin}" (no path, no trailing slash), save, and retry in ~5 minutes.`;
+    if (c.includes('invalid_client') || c.includes('client_id') || c.includes('idpiframe')) return 'The Client ID is missing/invalid or is not a Web-application OAuth client. Check it under Drive settings → Client ID (a Reset option is available there).';
+    if (c.includes('unauthorized_client')) return 'This Client ID is not authorized for the Drive scope. Enable the Google Drive API on its project and add the drive.file scope to the OAuth consent screen.';
+    if (c.includes('admin_policy_enforced')) return 'Your Google Workspace organisation blocks third-party Drive apps — ask the Workspace admin to allow it.';
+    if (c.includes('api') && (c.includes('not enabled') || c.includes('notenabled') || c.includes('notbeenenabled') || c.includes('hasnotbeenused') || c.includes('disabled'))) return 'The Google Drive API is not enabled for this Client ID\u2019s Google Cloud project — enable it under APIs & Services → Library.';
+    if (c.includes('rate')) return 'Google Drive rate limit hit — wait a moment and retry.';
+    if (c.includes('network') || c.includes('failed to fetch')) return 'Network error — check your connection.';
     return (e && e.message) || 'Google Drive error.';
   },
 

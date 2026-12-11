@@ -48,6 +48,32 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 
 **Not implemented yet (honest)** — window/remote-collaboration (WebRTC sessions, resource-permission backend), full chat file-upload UI, group chats, voice messages, virtual-desktop persistence, clipboard history, backup/restore, AI assistant, workflow automation. These need the Cloud Functions/WebRTC backend layer; foundation rules ship with this release.
 
+### 0.2b-c Google Drive OAuth — client ID handling and diagnostics (v3.8)
+
+The OAuth Client ID has **one source of truth**, resolved in this order:
+
+1. `GOOGLE_CLIENT_ID` baked into the bundle at build time: `CD_GOOGLE_CLIENT_ID=<your-id>.apps.googleusercontent.com bash build.sh` (public ID only — no secret ever goes into the frontend).
+2. Otherwise the value saved in the browser under `localStorage['cd:gdriveClientId']` (Drive settings → **Client ID** button → Save & connect). **Reset** it any time via the same dialog ("Remove saved ID").
+
+`Drive.acquireToken()` now passes the **resolved** Client ID to `initTokenClient` — previously it sent the raw (empty) build constant, so a saved Client ID was silently ignored and Google's token request failed, which the old error mapper reported as the generic "domain not allowed" message. If no Client ID is configured at all, the flow now fails fast with a specific `no_client_id` message instead of a misleading origin error.
+
+**Error diagnostics are distinct now:** `origin_mismatch` (shows your real `location.origin` to register), invalid/malformed Client ID, `unauthorized_client` (API/scope not enabled on the project), consent `access_denied` (incl. test-user hint), Workspace `admin_policy_enforced`, Drive API disabled, popup blocked, rate limits, network failures. The console logs `origin=… clientId=…` (masked, public value only — never tokens or secrets) on every connection attempt.
+
+**Deployment checklist for https://clouddesk-six.vercel.app:** enable the Google Drive API on the OAuth project; consent screen in testing → add the Google account as test user; Authorized JavaScript origins must contain EXACTLY `https://clouddesk-six.vercel.app` (no path, no trailing slash) for the SAME Client ID the app uses (check Drive settings → Client ID, or the baked build constant).
+
+### 0.2c-d Sign-out architecture (v3.8)
+
+Every sign-out path (Start menu, lock screen, quick panels, Store → Account) runs the same sequence:
+
+1. Confirm dialog ("Sign out?" / "Are you sure you want to sign out of Cloud Desk?" / Cancel + Sign Out) — executing exactly once via a `_signingOut` guard.
+2. Loading overlay while the async sign-out runs; removed on completion OR on failure.
+3. Desktop state saved (`KV 'lastSession'`) — layout is restored on the next sign-in.
+4. `Cloud.teardownUserSessions()` — central cleanup: Chat + ChatPlus Firestore `onSnapshot` listeners unsubscribed (group-list and group-message listeners were previously untracked leaks), the live ShareSessions 5-second write interval stopped and its session marked inactive, viewer share listeners stopped via window `beforeClose`, in-memory Drive token dropped (Drive access is NOT revoked — `driveConnected` is kept so re-sign-in restores the connection state), admin session cleared (role documents untouched), typing timers cleared.
+5. Real Firebase `signOut(auth)`; on failure an error toast is shown, **no redirect happens**, and the user can retry.
+6. Only after a confirmed successful sign-out: Welcome/login gateway. Refreshing after sign-out never restores the session (Firebase auth state is genuinely cleared; no session-restore flags are set).
+
+Signing out never deletes accounts, Firestore documents, Storage files, Drive files, installed apps, settings, chats, friends or admin roles.
+
 ### 0.2c Admin authorization architecture (v3.7 hardening)
 
 Admin login verifies in two layers — **never** by trusting frontend state alone:

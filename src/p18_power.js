@@ -65,21 +65,39 @@ const Power = {
   /* Sign out (replaces Shut down): saves state, signs out via Firebase, returns to
      Welcome. Deletes nothing; never revokes Google Drive authorization. */
   async signOut() {
-    const ok = await Modal.confirm('Sign out of Cloud Desk', 'Close your session and sign out? Open applications will close; your files, installed apps and account data are kept. Your Google account and Drive connection stay intact.', false, 'Sign out');
+    if (this._signingOut) return;               // execute exactly once
+    const ok = await Modal.confirm('Sign out?', 'Are you sure you want to sign out of Cloud Desk?', false, 'Sign Out');
     if (!ok) return;
-    Notify.toast('Signing out…', 'Closing your session and returning to the login page.', 'signout');
-    await this.saveSessionState();
-    try { sessionStorage.removeItem('cd:locked'); } catch (e) { /* ignore */ }
-    try { sessionStorage.removeItem('cd:guest'); } catch (e) { /* ignore */ }
-    StartMenu.close(); Quick.close();
-    WinMan.closeAll();
-    if (Cloud && Cloud.state() === 'signed-in') await Cloud.signOutCloud();
-    else { State.user = null; }
-    Cloud._cfg = null;
-    localStorage.removeItem('cd:lastUser');
-    Notify.close();
-    // Login gateway (Welcome) — NOT the authenticated lock screen (spec §5)
-    Welcome.show();
+    this._signingOut = true;
+    const ov = document.createElement('div');
+    ov.className = 'signout-ov';
+    ov.innerHTML = '<div class="so-card"><span class="lk-spin" style="border-color:rgba(47,111,235,.25);border-top-color:var(--accent,#2f6feb)"></span><b>Signing out…</b><small>Saving your desktop and closing your session safely.</small></div>';
+    document.body.appendChild(ov);
+    try {
+      await this.saveSessionState();            // preserve desktop layout for next sign-in
+      try { sessionStorage.removeItem('cd:locked'); sessionStorage.removeItem('cd:guest'); } catch (e) { /* private mode */ }
+      StartMenu.close(); Quick.close();
+      WinMan.closeAll();                        // window beforeClose hooks stop viewer share listeners
+      await Cloud.teardownUserSessions();       // Firestore listeners, share interval, tokens, admin session
+      if (Cloud && Cloud.state() === 'signed-in') {
+        await Cloud.signOutCloud();             // REAL Firebase Authentication signOut — throws on failure
+      } else {
+        State.user = null;
+        localStorage.removeItem('cd:lastUser');
+      }
+      Cloud._cfg = null;
+      Notify.close();
+      ov.remove();
+      // Login gateway (Welcome) — reached ONLY after a confirmed successful sign-out
+      Welcome.show();
+    } catch (e) {
+      // no false redirect: the user stays signed in and can retry
+      ov.remove();
+      Notify.toast('Sign out failed', esc((e && (e.code || e.message)) || 'Firebase sign-out error — try again.'), 'alert');
+      console.warn('[Power] signOut failed:', (e && e.code) || (e && e.message) || e);
+    } finally {
+      this._signingOut = false;
+    }
   },
 
   /* ---------- RESTART ---------- */
