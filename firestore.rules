@@ -156,15 +156,51 @@ service cloud.firestore {
     }
 
     // ---------------- platform administration ----------------
-    // admin records are created manually / via backend; users can read their own record
-    function platformAdmin() {
+    // Trusted authorization, in order:
+    //   1. custom claims set by the Firebase Admin SDK (Cloud Function — README §Admin);
+    //      claims are evaluated OUTSIDE rules (request.auth.token) when present.
+    //   2. the admin record at Admins/{uid} — collection name is CASE-SENSITIVE.
+    //      Legacy admins/{uid} records remain honoured for platformAdmin checks.
+    // A signed-in user may read ONLY their own admin record (for diagnostics);
+    // only the Main Owner manages admin records; NOBODY can create or modify a
+    // main_owner record through the client — that bootstrap stays console/backend-only.
+    function adminRec(uid) {
+      return get(/databases/$(database)/documents/Admins/$(uid)).data;
+    }
+    function adminRecValid(col) {
+      return exists(/databases/$(database)/documents/$(col)/$(request.auth.uid))
+        && get(/databases/$(database)/documents/$(col)/$(request.auth.uid)).data.active != false
+        && get(/databases/$(database)/documents/$(col)/$(request.auth.uid)).data.role in ['main_owner', 'admin', 'store_manager'];
+    }
+    function isMainOwner() {
       return signedIn()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+        && exists(/databases/$(database)/documents/Admins/$(request.auth.uid))
+        && adminRec(request.auth.uid).role == 'main_owner'
+        && adminRec(request.auth.uid).active != false;
+    }
+    function platformAdmin() {
+      return signedIn() && (adminRecValid('Admins') || adminRecValid('admins'));
+    }
+    match /Admins/{uid} {
+      // self-read only (login diagnostics); Main Owner may list and read all
+      allow get: if signedIn() && (uid == request.auth.uid || isMainOwner());
+      allow list: if isMainOwner();
+      // Main Owner creates/updates NON-owner admin records only
+      allow create: if isMainOwner()
+        && request.resource.data.role in ['admin', 'store_manager']
+        && (!('active' in request.resource.data) || request.resource.data.active is bool)
+        && (!('email' in request.resource.data) || request.resource.data.email is string);
+      // can never touch a main_owner record (no self-elevation, no owner demotion)
+      allow update, delete: if isMainOwner()
+        && resource.data.role != 'main_owner'
+        && (request.method == 'delete'
+            || (request.resource.data.role in ['admin', 'store_manager']
+                && (!('active' in request.resource.data) || request.resource.data.active is bool)
+                && (!('email' in request.resource.data) || request.resource.data.email is string)));
     }
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;                      // managed in console / backend only
+      allow write: if false;                      // legacy records: console / backend only
     }
 
     // feedback: users create + read their own; admins read all, reply, resolve

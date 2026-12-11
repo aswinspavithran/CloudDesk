@@ -93,7 +93,14 @@ const Admin = {
   async check() {
     if (!(Cloud && Cloud.ok && Cloud.fbUser)) { this.isAdmin = false; return false; }
     try {
-      const d = await Cloud.db.collection('admins').doc(Cloud.fbUser.uid).get();
+      if (window.AdminStore) {
+        // strict verification: custom claims or Admins/{uid} (case-sensitive) with role + active checks
+        const v = await AdminStore.verifyDetailed(Cloud.fbUser);
+        this.isAdmin = !!v.ok;
+        this.role = v.ok ? v.role : null;
+        return this.isAdmin;
+      }
+      const d = await Cloud.db.collection('Admins').doc(Cloud.fbUser.uid).get();
       this.isAdmin = d.exists && d.data().active !== false;
       this.role = this.isAdmin ? (d.data().role || 'admin') : null;
     } catch (e) { this.isAdmin = false; }
@@ -107,7 +114,7 @@ const Admin = {
         body: `<p style="font-size:12.5px;color:var(--text-2);margin:0 0 8px">Sign in first — the portal verifies the account against the platform's administrator records on Firestore.</p>
           <div class="st-row"><span class="lab">Email</span><input class="input" id="ad-em" type="email"></div>
           <div class="st-row"><span class="lab">Password</span><input class="input" id="ad-pw" type="password"></div>
-          <p style="font-size:11px;color:var(--text-3)">Admin authorization is enforced by Firestore rules (admins/{uid}); the frontend only gates the UI.</p>`,
+          <p style="font-size:11px;color:var(--text-3)">Admin authorization is enforced by Firestore rules (Admins/{uid}, case-sensitive) plus optional Admin-SDK custom claims; the frontend only gates the UI.</p>`,
         buttons: [
           { label: 'Cancel', onClick: c => c() },
           { label: 'Sign in', primary: true, onClick: async (c, m) => {

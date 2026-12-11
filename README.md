@@ -48,6 +48,63 @@ Firebase blocks sign-in from unknown domains. Add your deployment domain under *
 
 **Not implemented yet (honest)** — window/remote-collaboration (WebRTC sessions, resource-permission backend), full chat file-upload UI, group chats, voice messages, virtual-desktop persistence, clipboard history, backup/restore, AI assistant, workflow automation. These need the Cloud Functions/WebRTC backend layer; foundation rules ship with this release.
 
+### 0.2c Admin authorization architecture (v3.7 hardening)
+
+Admin login verifies in two layers — **never** by trusting frontend state alone:
+
+1. **Custom claims (most trusted, backend-set):** after sign-in the app calls
+   `getIdTokenResult()` and accepts `claims.role ∈ {main_owner, admin, store_manager}`
+   or `claims.admin === true`. These claims can ONLY be set by the Firebase Admin SDK
+   on the server — the client cannot forge them. Deploy this Cloud Function to keep
+   claims in sync with the `Admins` collection (requires the Firebase CLI; `firebase init functions`, then deploy):
+
+   ```js
+   const functions = require('firebase-functions');
+   const admin = require('firebase-admin');
+   admin.initializeApp();
+
+   exports.syncAdminClaims = functions.firestore
+     .document('Admins/{uid}')
+     .onWrite(async (event, context) => {
+       const uid = context.params.uid;
+       const snap = event.data;
+       if (!snap || !snap.exists) {
+         await admin.auth().setCustomUserClaims(uid, { admin: false, role: null });
+         return;
+       }
+       const d = snap.data();
+       const role = d.role;
+       if (['main_owner', 'admin', 'store_manager'].includes(role) && d.active !== false) {
+         await admin.auth().setCustomUserClaims(uid, { admin: true, role });
+       } else {
+         await admin.auth().setCustomUserClaims(uid, { admin: false, role: null });
+       }
+     });
+   ```
+
+2. **The `Admins` record (case-sensitive collection name):** document ID must be the
+   signed-in user's exact Firebase UID. Fields: `role` (`main_owner` / `admin` /
+   `store_manager`), `active` (`true`), and `email` (bound to the account — a mismatch
+   is rejected with a specific diagnostic). The legacy lowercase `admins/{uid}` path is
+   still honoured for backwards compatibility.
+
+**Firestore rules enforcement (no `allow read, write: if true` anywhere):**
+- every admin may `get` ONLY their own `Admins/{uid}` record (used for login diagnostics);
+- `list` is Main-Owner-only;
+- ONLY the Main Owner can create/update/delete admin records;
+- nobody — not even the Main Owner — can create or modify a `main_owner` record through
+  the client: the owner bootstrap stays a console/backend operation, so self-elevation is
+  impossible;
+- ordinary users can never write admin records; legacy `admins` writes are fully denied;
+- all privileged collections (feedback replies, support messages, announcements, audit
+  log, admin invites, store overrides) remain gated behind `platformAdmin()`, which now
+  validates `role ∈ {main_owner, admin, store_manager}` and `active ≠ false` server-side.
+
+**Diagnostics instead of generic errors:** wrong email/password, no admin record (the
+exact UID to create is shown), email mismatch, unauthorized role, deactivated account,
+and rules-not-published each get their own message. The submit spinner always stops —
+the button re-enables in a `finally` block.
+
 ### 0.2b v3.6 — the 6-prompt batch (lock redesign, username UX, Sign out, Store catalogue, context menus, admin portal)
 
 **Built & live-verified this release**

@@ -8,6 +8,78 @@
    rules (platformAdmin()).
    ================================================================== */
 
+/* ==================================================================
+   AdminStore — trusted authorization for the admin portal.
+   Layer 1 (most trusted): custom claims set by the Firebase Admin SDK
+     (Cloud Function snippet in README §Admin). If claims say admin,
+     that decision is final — no document is consulted.
+   Layer 2: the admin record on Firestore at Admins/{uid} — the
+     collection name is CASE-SENSITIVE ("Admins", per platform setup);
+     legacy "admins/{uid}" records are still honoured. The record must
+     bind the account email, carry an authorized role and be active.
+   Enforcement lives in firestore.rules: users read only their OWN
+   admin record; only the Main Owner can manage admin records; nobody
+   can create or modify a main_owner record through the client.
+   ================================================================== */
+const ADMIN_ROLES = ['main_owner', 'admin', 'store_manager'];
+
+const AdminStore = {
+  async claims(user) {
+    try {
+      const tok = await user.getIdTokenResult();
+      const c = tok.claims || {};
+      if (c.role && ADMIN_ROLES.includes(c.role)) return { role: c.role };
+      if (c.admin === true) return { role: 'admin' };
+      return null;
+    } catch (e) { return null; }
+  },
+
+  async readDoc(uid) {
+    // primary: Admins (case-sensitive, per platform setup) · fallback: admins (legacy)
+    let firstDenial = null;
+    for (const col of ['Admins', 'admins']) {
+      try {
+        const d = await Cloud.db.collection(col).doc(uid).get();
+        if (d.exists) return { path: col, data: d.data() };
+      } catch (e) {
+        if (e && e.code === 'permission-denied' && !firstDenial) firstDenial = e.code;
+      }
+    }
+    if (firstDenial) return { denied: true, code: firstDenial };
+    return null;
+  },
+
+  /* returns { ok:true, role, source } or { ok:false, reason, ...diagnostics } */
+  async verifyDetailed(user) {
+    const uid = user.uid;
+    const claims = await this.claims(user);
+    if (claims) return { ok: true, role: claims.role, source: 'custom-claims' };
+    const rec = await this.readDoc(uid);
+    if (rec && rec.denied) return { ok: false, reason: 'rules', code: rec.code };
+    if (!rec) return { ok: false, reason: 'missing', uid };
+    const d = rec.data;
+    if (d.email && user.email && String(d.email).toLowerCase() !== String(user.email).toLowerCase())
+      return { ok: false, reason: 'email', path: rec.path };
+    const role = d.role || 'admin';
+    if (!ADMIN_ROLES.includes(role)) return { ok: false, reason: 'role', role, path: rec.path };
+    if (d.active === false) return { ok: false, reason: 'inactive', path: rec.path };
+    return { ok: true, role, source: rec.path, path: rec.path, data: d };
+  },
+
+  /* human-readable diagnostics (shown on the admin login screen) */
+  diagnostic(v) {
+    return {
+      rules: 'Security rules deny reading your admin record. Publish the corrected firestore.rules once (Console → Firestore → Rules) — it lets each admin read only their own Admins/{uid} record — then retry.',
+      missing: `No admin record exists for your account yet. In Firestore, create the collection "Admins" with a document whose ID is EXACTLY your UID — ${v.uid || '(your UID)'} — and fields: role = "main_owner", active = true, email = your address.`,
+      email: 'The admin record is bound to a different email than the account that signed in. Correct the email field on your Admins document or sign in with the bound address.',
+      role: `Your admin record has role "${v.role}", which is not an authorized admin role (main_owner, admin, store_manager).`,
+      inactive: 'This admin account is deactivated (active = false). The Main Owner can reactivate it in Admin Management.',
+    }[v.reason] || 'Admin verification failed. Try again.';
+  },
+};
+
+window.AdminStore = AdminStore;
+
 const AdminLogin = {
   /* ---------- dedicated screen (#/admin/login) ---------- */
   showScreen() {
@@ -55,19 +127,20 @@ const AdminLogin = {
       try {
         if (!Cloud.fbUser) {
           const em = q('#al-em').value.trim(), pw = q('#al-pw').value;
-          if (!em || !pw) throw { code: 'fill', message: 'Enter email and password.' };
+          if (!em || !pw) throw { code: 'fill', message: 'Enter your admin email and password.' };
           await Cloud.auth.signInWithEmailAndPassword(em, pw);
         }
-        const d = await Cloud.db.collection('admins').doc(Cloud.fbUser.uid).get();
-        if (!d.exists || d.data().active === false) {
-          await Cloud.auth.signOut();
-          err.textContent = 'This account is not an authorized administrator.';
+        const v = await AdminStore.verifyDetailed(Cloud.fbUser);
+        if (!v.ok) {
+          await Cloud.auth.signOut().catch(() => {});
+          err.textContent = AdminStore.diagnostic(v);
           return;
         }
-        const role = d.data().role || 'admin';
+        Admin.isAdmin = true;
+        Admin.role = v.role;
         ov.remove();
         location.hash = '';
-        Notify.toast('Admin access granted', `Signed in as ${role === 'main_owner' ? 'Main Owner' : role}.`, 'shield');
+        Notify.toast('Admin access granted', `Signed in as ${v.role === 'main_owner' ? 'Main Owner' : v.role} (verified via ${v.source}).`, 'shield');
         Admin.openPortal();
       } catch (e) {
         err.textContent = e.code === 'fill' ? e.message : e.code === 'auth/wrong-password' ? 'Incorrect email or password.' : e.code === 'auth/user-not-found' ? 'No account with that email.' : e.code === 'auth/too-many-requests' ? 'Too many attempts — wait a moment and retry.' : 'Sign-in failed: ' + (e.code || 'network') + '. Try again.';
@@ -85,16 +158,19 @@ const AdminLogin = {
       try {
         const prov = new firebase.auth.GoogleAuthProvider();
         const res2 = await Cloud.auth.signInWithPopup(prov);
-        const d = await Cloud.db.collection('admins').doc(res2.user.uid).get();
-        if (!d.exists || d.data().active === false) {
-          await Cloud.auth.signOut();
-          err.textContent = 'This Google account is not an authorized administrator. Admin rights are never granted through Google login alone.';
+        const v = await AdminStore.verifyDetailed(res2.user);
+        if (!v.ok) {
+          await Cloud.auth.signOut().catch(() => {});
+          err.textContent = v.reason === 'missing'
+            ? 'This Google account has no admin record. Admin rights are never granted through Google login alone — the Main Owner must create Admins/' + res2.user.uid + ' or send an invitation.'
+            : AdminStore.diagnostic(v);
           return;
         }
-        const role = d.data().role || 'admin';
+        Admin.isAdmin = true;
+        Admin.role = v.role;
         ov.remove();
         location.hash = '';
-        Notify.toast('Admin access granted', `Signed in as ${role === 'main_owner' ? 'Main Owner' : role} via Google.`, 'shield');
+        Notify.toast('Admin access granted', `Signed in as ${v.role === 'main_owner' ? 'Main Owner' : v.role} via Google (verified via ${v.source}).`, 'shield');
         Admin.openPortal();
       } catch (e2) { err.textContent = 'Google sign-in failed: ' + (e2.code || e2.message || 'popup blocked'); }
     });
@@ -156,7 +232,7 @@ const AdminLogin = {
     const s = await Cloud.db.collection('users').limit(500).get();
     const doc = s.docs.find(d2 => (d2.data().email || '').toLowerCase() === invite.email);
     if (!doc) throw new Error('No Cloud Desk account found with the invited email yet — ask the invitee to create their account first.');
-    await Cloud.db.collection('admins').doc(doc.id).set({ role: invite.role || 'admin', active: true, invitedBy: invite.createdBy, invitedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    await Cloud.db.collection('Admins').doc(doc.id).set({ role: invite.role || 'admin', active: true, email: invite.email, invitedBy: invite.createdBy, invitedAt: firebase.firestore.FieldValue.serverTimestamp() });
     await Cloud.db.collection('adminInvites').doc(invite.id).set({ used: true, usedBy: doc.id, usedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
     try { await Cloud.db.collection('auditLog').add({ actor: State.user.id, action: 'admin.authorize', target: invite.email, role: invite.role, at: firebase.firestore.FieldValue.serverTimestamp() }); } catch (e) { /* optional */ }
   },
