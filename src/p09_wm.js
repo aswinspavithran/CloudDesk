@@ -325,6 +325,7 @@ const Taskbar = (() => {
         else { WinMan.restore(w); WinMan.focus(w); }
       });
       b.addEventListener('contextmenu', e => { e.preventDefault(); Ctx.appMenu(e.clientX, e.clientY, id); });
+      Ctx.replay(b);   // touch: long-press / two-finger tap on a taskbar app
       host.appendChild(b);
     }
     renderTray();
@@ -378,6 +379,7 @@ const Taskbar = (() => {
         { icon: 'sliders', label: 'Taskbar settings', onClick: () => Apps.open('settings', { page: 'personalization' }) },
       ]);
     });
+    Ctx.replay($('#taskbar'));   // touch: long-press / two-finger tap on empty taskbar
     window.addEventListener('online', renderTray);
     window.addEventListener('offline', renderTray);
   }

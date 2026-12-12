@@ -64,6 +64,7 @@ const StartUI = {
         const app = all.find(x => x.id === aEl.dataset.app);
         this.appMenu(app, e.clientX, e.clientY, () => this.upgrade(startEl));
       });
+      Ctx.replay(aEl);   // touch: long-press / two-finger tap → same Start-tile menu
     });
     host.querySelectorAll('[data-pg]').forEach(b => b.addEventListener('click', () => { this._page = Math.max(0, Math.min(pages - 1, this._page + parseInt(b.dataset.pg))); this.upgrade(startEl); }));
     host.querySelectorAll('.su-file').forEach(fEl => fEl.addEventListener('click', async () => {

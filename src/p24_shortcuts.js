@@ -40,6 +40,18 @@ const Keys = {
       /* ---------- browser-reserved: never claim these ---------- */
       if (k === 'F11' || k === 'F12' || (c && k === 't' && !field)) return; // browser fullscreen / devtools / new browser tab
 
+      /* ---------- Ctrl+Shift+L: sign out (v3.12) ---------- */
+      // CloudDesk-specific; never claimed inside text fields or editors, and
+      // confirmation is required before the centralized logout service runs.
+      if (c && s && (k === 'L' || k === 'l') && !field) {
+        e.preventDefault();
+        if (typeof Cloud !== 'undefined' && Cloud.logout && State.user) {
+          Modal.confirm('Sign out?', 'Keyboard shortcut Ctrl+Shift+L. Your desktop is saved and the session is closed safely.', true, 'Sign Out')
+            .then(ok => { if (ok) Cloud.logout('keyboard-shortcut'); });
+        }
+        return;
+      }
+
       /* ---------- app-context shortcuts ---------- */
       const appId = act && act.appId;
       if (appId === 'browser' && !field) {

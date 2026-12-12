@@ -556,6 +556,7 @@ function ExplorerFactory(body, win, args) {
         if (item.providerId === 'cloud') FS.get(id).then(f => f && fileMenu(e.clientX, e.clientY, f, () => { render(); }));
         else providerMenu(e.clientX, e.clientY, item, () => { render(); });
       });
+      Ctx.replay(row);   // touch: long-press / two-finger tap → same file/folder menu
       row.addEventListener('dragstart', e => {
         const ids = st.sel.has(id) ? [...st.sel] : [id];
         const items2 = ids.map(x => rowItem(x)).filter(Boolean);
@@ -803,6 +804,7 @@ function ExplorerFactory(body, win, args) {
     input.addEventListener('pointerdown', e => e.stopPropagation());
   }
   window.onRenameInline = (id, name) => { inlineRename(id, name); };
+  Ctx.replay(main);   // touch: long-press / two-finger tap on empty folder space → folder menu
 
   main.addEventListener('contextmenu', async e => {
     if (e.target.closest('[data-id]')) return;

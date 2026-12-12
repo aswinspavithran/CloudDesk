@@ -43,9 +43,28 @@ const Modal = {
 };
 
 const Ctx = {
-  _close() { $$('.ctx').forEach(c => c.remove()); },
+  _close() { $$('.ctx').forEach(c => c.remove()); this._openAt = null; },
+  _openAt: null,
+  _resizeWired: false,
+  _wireResize() {
+    if (this._resizeWired) return;
+    this._resizeWired = true;
+    let rt = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(rt);
+      rt = setTimeout(() => {
+        // keep the open menu fully inside the viewport after rotation/resize
+        const m = document.querySelector('.ctx:not(.sub)');
+        if (!m || !this._openAt) return;
+        const r = m.getBoundingClientRect();
+        m.style.left = clamp(this._openAt.x, 6, Math.max(6, innerWidth - r.width - 6)) + 'px';
+        m.style.top = clamp(this._openAt.y, 6, Math.max(6, innerHeight - r.height - 50)) + 'px';
+      }, 120);
+    }, { passive: true });
+  },
   menu(x, y, items) {
     this._close();
+    this._wireResize();
     const m = el('div', 'ctx glass');
     m.id = 'ctx-menu';
     for (const it of items) {
@@ -79,14 +98,100 @@ const Ctx = {
     // display:none element reports a 0x0 bounding rect and the clamping below would use 0.
     m.style.display = 'block';
     const r = m.getBoundingClientRect();
-    m.style.left = Math.min(x, innerWidth - r.width - 6) + 'px';
-    m.style.top = Math.min(y, innerHeight - r.height - 54) + 'px';
+    m.style.left = clamp(x, 6, Math.max(6, innerWidth - r.width - 6)) + 'px';
+    m.style.top = clamp(y, 6, Math.max(6, innerHeight - r.height - 50)) + 'px';
+    this._openAt = { x, y };
+    // v3.12 keyboard support: Escape closes, ArrowUp/Down move, Enter/Space activate
+    const items2 = [...m.querySelectorAll('.ctx-item:not(.dis)')];
+    let fi = 0;
+    const setF = () => items2.forEach((n2, i2) => n2.classList.toggle('kb-focus', i2 === fi));
+    m.tabIndex = -1; setF();
+    m.addEventListener('keydown', e2 => {
+      if (e2.key === 'Escape') { e2.preventDefault(); this._close(); }
+      else if (e2.key === 'ArrowDown') { e2.preventDefault(); fi = Math.min(items2.length - 1, fi + 1); setF(); }
+      else if (e2.key === 'ArrowUp') { e2.preventDefault(); fi = Math.max(0, fi - 1); setF(); }
+      else if ((e2.key === 'Enter' || e2.key === ' ') && items2[fi]) { e2.preventDefault(); items2[fi].click(); }
+      else if (e2.key === 'Home') { e2.preventDefault(); fi = 0; setF(); }
+      else if (e2.key === 'End') { e2.preventDefault(); fi = items2.length - 1; setF(); }
+    });
+    setTimeout(() => { try { m.focus(); } catch (e3) { /* not focusable yet */ } }, 10);
     setTimeout(() => {
       const off = e => { if (!e.target.closest('.ctx')) { this._close(); document.removeEventListener('pointerdown', off); } };
       document.addEventListener('pointerdown', off);
     }, 10);
     return m;
   },
+  /* v3.12 touch gestures — ONE system for long-press AND two-finger tap:
+     · long-press (≈520 ms, stationary) opens the same menu as right-click
+     · two-finger tap (both fingers down, quick release, no movement) opens
+       the menu at the midpoint between the fingers
+     · any movement > 14 px cancels (scroll / drag / pinch never opens menus)
+     · 3+ fingers always cancel (pinch-zoom guard)
+     · the browser's synthetic Android long-press contextmenu is absorbed
+       during the gesture so no duplicate menu appears
+     · stopPropagation keeps parent regions (desktop behind icons) silent */
+  press(el2, openFn) {
+    if (!el2 || el2.dataset.ctxPress === '1') return;
+    el2.dataset.ctxPress = '1';
+    let st = null, lpT = null, opened = false;
+    const open = (x, y) => {
+      if (opened) return;
+      opened = true;
+      el2.removeEventListener('contextmenu', suppress);   // never let the absorber swallow our own replay
+      try { openFn(Math.round(x), Math.round(y)); } catch (e3) { console.warn('ctx open:', e3); }
+    };
+    const cancel = () => { if (lpT) { clearTimeout(lpT); lpT = null; } st = null; opened = false; el2.removeEventListener('contextmenu', suppress); };
+    const suppress = ev2 => {
+      ev2.preventDefault(); ev2.stopPropagation();
+      if (st && !opened && Date.now() - st.t0 < 1400) open(st.x, st.y);   // browser fired before our timer — same menu
+      cancel();
+    };
+    el2.addEventListener('touchstart', e2 => {
+      e2.stopPropagation();
+      if (e2.touches.length > 2) { cancel(); return; }
+      const t0 = e2.touches[0];
+      if (e2.touches.length === 1) {
+        st = { x: t0.clientX, y: t0.clientY, t0: Date.now(), id: t0.identifier };
+        opened = false;
+        el2.addEventListener('contextmenu', suppress, { once: true });
+        lpT = setTimeout(() => { if (st && !opened) { open(st.x, st.y); cancel(); } }, 520);
+      } else {
+        if (lpT) { clearTimeout(lpT); lpT = null; }
+        st = st || { x: t0.clientX, y: t0.clientY, t0: Date.now(), id: t0.identifier };
+        st.second = true; st.t2 = Date.now();
+        st.mx = (e2.touches[0].clientX + e2.touches[1].clientX) / 2;
+        st.my = (e2.touches[0].clientY + e2.touches[1].clientY) / 2;
+      }
+    }, { passive: true });
+    el2.addEventListener('touchmove', e2 => {
+      if (!st) return;
+      e2.stopPropagation();
+      if (e2.touches.length > 2) { cancel(); return; }
+      const t0 = e2.touches.find(t3 => t3.identifier === st.id) || e2.touches[0];
+      if (t0 && Math.abs(t0.clientX - st.x) + Math.abs(t0.clientY - st.y) > 14) { cancel(); return; }
+      if (e2.touches.length === 2) {
+        const mx = (e2.touches[0].clientX + e2.touches[1].clientX) / 2, my = (e2.touches[0].clientY + e2.touches[1].clientY) / 2;
+        if (Math.abs(mx - st.mx) + Math.abs(my - st.my) > 14) { cancel(); return; }   // two-finger movement = scroll
+      }
+    }, { passive: true });
+    el2.addEventListener('touchend', e2 => {
+      if (!st) return;
+      e2.stopPropagation();
+      if (st.second && !opened) {
+        const dur = Date.now() - st.t2;
+        if (dur < 450 && e2.touches.length === 0) open(st.mx, st.my);   // clean two-finger tap
+        cancel();
+        return;
+      }
+      if (lpT) { clearTimeout(lpT); lpT = null; }
+      if (e2.touches.length === 0) cancel();
+    }, { passive: true });
+    el2.addEventListener('touchcancel', () => cancel(), { passive: true });
+  },
+  /* replay helper: for elements that already own a contextmenu handler, wire
+     long-press + two-finger tap by replaying a synthetic contextmenu event —
+     ONE menu system, zero duplicated menu builders */
+  replay(el2) { this.press(el2, (x, y) => el2.dispatchEvent(new MouseEvent('contextmenu', { bubbles: false, cancelable: true, clientX: x, clientY: y }))); },
   appMenu(x, y, appId) {
     const app = Apps.get(appId);
     const wins = State.win.filter(w => w.appId === appId);
@@ -253,26 +358,53 @@ const DesktopUI = (() => {
     const roots = await FS.ensureRoots();
     const desktopFiles = await FS.list(roots.Desktop);
     const defs = iconDefs().concat(desktopFiles.map(f => ({ key: 'file:' + f.id, type: 'file', id: f.id, name: f.name, icon: EXT_ICON[kindOfExt(f.ext)], color: null, file: f, folder: f.kind === 'folder' })));
-    // auto place
-    const used = new Set(Object.values(pos).map(p => `${p.x},${p.y}`));
-    let autoX = 0, autoY = 0;
+    /* v3.12 icon-grid refit — THE mobile-landscape overlap fix.
+       Saved positions come from whatever screen size was active when the user
+       dragged icons. On rotation or a smaller screen they can sit behind the
+       taskbar, outside the viewport, or on top of each other. Every render:
+       1) adaptive grid step (smaller on phones), 2) re-clamp every saved
+       position into the visible desktop, 3) resolve collisions by moving the
+       icon to the next free grid cell, 4) auto-place new icons in free cells.
+       Users' arrangements are preserved whenever they still fit. */
+    const mode = document.body.dataset.mode || 'desktop';
+    const gx = mode === 'mobile' ? 76 : 100, gy = mode === 'mobile' ? 82 : 100;
+    const hostW = host.clientWidth || innerWidth;
+    const hostH = Math.max(240, (host.clientHeight || (innerHeight - 58)));
+    const maxCols = Math.max(1, Math.floor((hostW - 10) / gx));
+    const maxRows = Math.max(1, Math.floor((hostH - 10) / gy));
+    const occupied = new Set();
+    const norm = {};
     for (const d of defs) {
-      if (!pos[d.key]) {
-        while (used.has(`${autoX},${autoY}`)) {
-          autoY += GRID_Y;
-          const maxRows = Math.floor((innerHeight - 130) / GRID_Y);
-          if (autoY >= maxRows * GRID_Y) { autoY = 0; autoX += GRID_X; }
+      const saved = pos[d.key];
+      if (saved && typeof saved.x === 'number' && typeof saved.y === 'number'
+        && saved.x >= 0 && saved.y >= 0 && saved.x <= hostW - 60 && saved.y <= hostH - 60) {
+        const p = { x: Math.min(Math.round(saved.x / gx) * gx, (maxCols - 1) * gx), y: Math.min(Math.round(saved.y / gy) * gy, (maxRows - 1) * gy) };
+        let guard = 0;
+        while (occupied.has(`${p.x},${p.y}`) && guard++ < maxCols * maxRows) {
+          p.y += gy;
+          if (p.y > (maxRows - 1) * gy) { p.y = 0; p.x += gx; if (p.x > (maxCols - 1) * gx) p.x = 0; }
         }
-        pos[d.key] = { x: autoX, y: autoY };
-        used.add(`${autoX},${autoY}`);
-        autoY += GRID_Y;
-        const maxRows = Math.floor((innerHeight - 130) / GRID_Y);
-        if (autoY >= maxRows * GRID_Y) { autoY = 0; autoX += GRID_X; }
+        occupied.add(`${p.x},${p.y}`);
+        norm[d.key] = p;
       }
     }
-    await KV.set('deskpos', pos);
+    // auto-place icons that have no (or an unusable) saved position
+    let ax = 0, ay = 0;
     for (const d of defs) {
-      const p = pos[d.key];
+      if (norm[d.key]) continue;
+      let guard2 = 0;
+      while (occupied.has(`${ax},${ay}`) && guard2++ < maxCols * maxRows + 4) {
+        ay += gy;
+        if (ay > (maxRows - 1) * gy) { ay = 0; ax += gx; if (ax > (maxCols - 1) * gx) ax = 0; }
+      }
+      occupied.add(`${ax},${ay}`);
+      norm[d.key] = { x: ax, y: ay };
+      ay += gy;
+      if (ay > (maxRows - 1) * gy) { ay = 0; ax += gx; if (ax > (maxCols - 1) * gx) ax = 0; }
+    }
+    await KV.set('deskpos', norm);
+    for (const d of defs) {
+      const p = norm[d.key];
       const div = el('div', 'dicon');
       div.dataset.key = d.key;
       div.dataset.type = d.type;
@@ -303,6 +435,7 @@ const DesktopUI = (() => {
       div.classList.add('sel');
       itemMenu(e.clientX, e.clientY, d);
     });
+    Ctx.replay(div);   // touch: long-press / two-finger tap → same icon menu
     // drag icon on desktop
     div.addEventListener('pointerdown', e => {
       if (e.button !== 0 || e.target.tagName === 'INPUT' || WinMan.isMobile()) return;
@@ -322,9 +455,12 @@ const DesktopUI = (() => {
         if (!moved) return;
         div.classList.remove('dragging');
         const pos = await KV.get('deskpos', {});
-        const gx = Math.round(parseFloat(div.style.left) / GRID_X) * GRID_X;
-        const gy = Math.round(parseFloat(div.style.top) / GRID_Y) * GRID_Y;
-        pos[d.key] = { x: clamp(gx, 0, hostRect.width - 96), y: clamp(gy, 0, hostRect.height - 100) };
+        // snap to the ADAPTIVE grid (76×82 on phones, 100×100 elsewhere)
+        const gm = document.body.dataset.mode || 'desktop';
+        const sgx = gm === 'mobile' ? 76 : 100, sgy = gm === 'mobile' ? 82 : 100;
+        const gxp = Math.round(parseFloat(div.style.left) / sgx) * sgx;
+        const gyp = Math.round(parseFloat(div.style.top) / sgy) * sgy;
+        pos[d.key] = { x: clamp(gxp, 0, hostRect.width - 96), y: clamp(gyp, 0, hostRect.height - 100) };
         await KV.set('deskpos', pos);
         div.style.left = pos[d.key].x + 'px'; div.style.top = pos[d.key].y + 'px';
       };
@@ -381,9 +517,13 @@ const DesktopUI = (() => {
     const defs = iconDefs();
     const roots = await FS.ensureRoots();
     const files = await FS.list(roots.Desktop);
-    const maxRows = Math.max(2, Math.floor((innerHeight - 130) / GRID_Y));
+    // adaptive grid so auto-arrange also fits phones / small landscape screens
+    const gm = document.body.dataset.mode || 'desktop';
+    const sgx = gm === 'mobile' ? 76 : 100, sgy = gm === 'mobile' ? 82 : 100;
+    const hostH = Math.max(240, innerHeight - 58);
+    const maxRows = Math.max(2, Math.floor((hostH - 10) / sgy));
     let all = defs.concat(files.map(f => ({ key: 'file:' + f.id })));
-    all.forEach((d, i) => { pos[d.key] = { x: Math.floor(i / maxRows) * GRID_X, y: (i % maxRows) * GRID_Y }; });
+    all.forEach((d, i) => { pos[d.key] = { x: Math.floor(i / maxRows) * sgx, y: (i % maxRows) * sgy }; });
     await KV.set('deskpos', pos);
     render();
   }
@@ -441,6 +581,7 @@ const DesktopUI = (() => {
       document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
     });
     host.addEventListener('contextmenu', e => { if (e.target === host) { e.preventDefault(); bgMenu(e.clientX, e.clientY); } });
+    Ctx.replay(host);   // touch: long-press / two-finger tap on empty desktop → desktop menu
     // drop files from explorer / OS onto desktop
     host.addEventListener('dragover', e => e.preventDefault());
     host.addEventListener('drop', async e => {

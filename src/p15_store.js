@@ -562,11 +562,22 @@ Apps.register({
               <button class="btn" data-a="signout">${ic('log-out', 13)} Sign out</button>
               <button class="btn" data-a="restart">${ic('refresh', 13)} Restart CloudDesk</button>
             </div>
+            <div class="st-card" style="margin-top:12px;border-color:rgba(220,38,38,.35)"><h3 style="color:var(--err,#dc2626)">${ic('alert', 14)} Emergency sign out</h3>
+              <p style="font-size:12px;color:var(--text-2)">Works even if the Start menu, power menu or a frozen window blocks the normal controls.</p>
+              <button class="btn" data-a="emergout" style="background:var(--err,#dc2626);color:#fff">${ic('log-out', 13)} Emergency sign out</button>
+            </div>
           </div>`;
         pageEl.querySelector('[data-a=bri]').addEventListener('input', e => { State.brightness = e.target.value / 100; applyBrightness(); });
         pageEl.querySelector('[data-a=lock]').addEventListener('click', () => Auth.lock());
         pageEl.querySelector('[data-a=signout]').addEventListener('click', () => Auth.signOut());
         pageEl.querySelector('[data-a=restart]').addEventListener('click', () => location.reload());
+        // v3.12 emergency sign-out: runs the centralized logout service directly,
+        // independent of the window manager / Start menu / power menu state
+        const emerg = pageEl.querySelector('[data-a=emergout]');
+        if (emerg) emerg.addEventListener('click', async () => {
+          if (!(await Modal.confirm('Emergency sign out', 'Closes the session immediately through the centralized logout service — even if windows, the Start menu or the power menu are unresponsive. Your files and account are NOT deleted.', true, 'Sign out now'))) return;
+          await Cloud.logout('emergency-settings');
+        });
       }
       else if (page === 'accounts') {
         const u = State.user;

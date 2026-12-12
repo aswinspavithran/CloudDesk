@@ -57,7 +57,26 @@ const Cloud = {
         let done = false;
         const to = setTimeout(() => { if (!done) { done = true; res(); } }, 8000);
         this.auth.onAuthStateChanged(u => {
+          const was = this.fbUser;
           this.fbUser = u;
+          // multi-tab + missed-signout guard (v3.12): Firebase reports signed-out
+          // while a desktop session is still on screen → another tab signed out
+          // (or the session died). Tear down and show the login gateway — never
+          // leave a signed-out desktop reachable.
+          if (!u && was && State.user && State.user.cloud && !this._loggingOut) {
+            console.info('[auth] remote sign-out detected — closing desktop session');
+            State.user = null;
+            try { localStorage.removeItem('cd:lastUser'); } catch (e) { /* ignore */ }
+            try { if (typeof WinMan !== 'undefined' && WinMan.closeAll) WinMan.closeAll(); } catch (e) { /* ignore */ }
+            try { this.teardownUserSessions(); } catch (e) { /* ignore */ }
+            Promise.resolve().then(() => {
+              try {
+                if (typeof Welcome !== 'undefined' && Welcome.show) Welcome.show();
+                else if (typeof LockScreen !== 'undefined') LockScreen.show();
+                history.pushState({ cd: 'signed-out' }, '', '#signed-out');
+              } catch (e2) { /* gateway failure — reload is the safe fallback */ location.reload(); }
+            });
+          }
           if (!done) { done = true; clearTimeout(to); res(); }
         });
       });
@@ -142,10 +161,96 @@ const Cloud = {
   async sendReset(email) { await this.auth.sendPasswordResetEmail(email.trim()); },
 
   async signOutCloud() {
-    try { await this.auth.signOut(); } catch (e) { console.warn(e); }
+    // REAL Firebase Authentication signOut — errors propagate (no swallowing).
+    // The caller decides how to surface failures; a false logout is worse than
+    // a visible error because the session would stay alive server-side.
+    await this.auth.signOut();
+    // Verify the SDK actually dropped the session (network hiccups can stall it)
+    const deadline = Date.now() + 3000;
+    while (this.auth.currentUser && Date.now() < deadline) {
+      await new Promise(r2 => setTimeout(r2, 100));
+    }
+    if (this.auth.currentUser) throw new Error('Firebase session did not clear after signOut()');
     this.fbUser = null;
     State.user = null;
     localStorage.removeItem('cd:lastUser');
+    try { sessionStorage.removeItem('cd:lastUser'); } catch (e) { /* private mode */ }
+    return true;
+  },
+
+  /* ============ CENTRALIZED LOGOUT SERVICE (v3.12) ============
+     ONE function; EVERY sign-out entry point delegates here:
+     Power menu · Start menu · Settings → Account (+ emergency button) ·
+     Lock screen · Auth API · Ctrl+Shift+L · remote sign-out (other tab).
+     Contract: cleanup failures NEVER prevent the security-critical signOut;
+     signOut failures NEVER produce a false logout. Deletes no account data,
+     no Firestore docs, no Drive/OneDrive connections. */
+  _loggingOut: false,
+  async logout(source) {
+    if (this._loggingOut) return false;                 // exactly one at a time
+    this._loggingOut = true;
+    const ov = document.createElement('div');
+    ov.className = 'signout-ov';
+    ov.innerHTML = '<div class="so-card"><span class="lk-spin" style="border-color:rgba(47,111,235,.25);border-top-color:var(--accent,#2f6feb)"></span><b>Signing out…</b><small>Saving your desktop and closing your session safely.</small></div>';
+    document.body.appendChild(ov);
+    const warn = [];
+    try {
+      // 1) best-effort state save — a failure here is a warning, not a blocker
+      try { if (typeof Power !== 'undefined' && Power.saveSessionState) await Power.saveSessionState(); } catch (e) { warn.push('state save: ' + (e.message || e)); }
+      try { sessionStorage.removeItem('cd:locked'); sessionStorage.removeItem('cd:guest'); } catch (e) { /* private mode */ }
+      // offline / legacy local accounts: no Firebase session exists to clear —
+      // clear the app session and return to the gateway the same way
+      if (this.mode !== 'available' || !this.auth) {
+        ov.remove();
+        State.user = null;
+        localStorage.removeItem('cd:lastUser');
+        const stepL = (name, fn) => { try { fn(); } catch (e) { warn.push(name + ': ' + (e.message || e)); } };
+        stepL('start-menu', () => { if (typeof StartMenu !== 'undefined') StartMenu.close(); if (typeof Quick !== 'undefined') Quick.close(); });
+        stepL('windows', () => { if (typeof WinMan !== 'undefined' && WinMan.closeAll) WinMan.closeAll(); });
+        stepL('sessions', () => this.teardownUserSessions());
+        try { if (typeof Welcome !== 'undefined' && Welcome.show) Welcome.show(); else if (typeof LockScreen !== 'undefined') { await LockScreen.show(); LockScreen.renderUsers(); } } catch (e) { /* gateway */ }
+        return true;
+      }
+      // 2) clear the app-level user FIRST so the auth-state listener cannot
+      //    mistake this local sign-out for a remote one
+      State.user = null;
+      localStorage.removeItem('cd:lastUser');
+      // 3) UI teardown — each step isolated; failures logged, never fatal
+      const step = (name, fn) => { try { fn(); } catch (e) { warn.push(name + ': ' + (e.message || e)); } };
+      step('start-menu', () => { if (typeof StartMenu !== 'undefined') StartMenu.close(); if (typeof Quick !== 'undefined') Quick.close(); });
+      step('windows', () => { if (typeof WinMan !== 'undefined' && WinMan.closeAll) WinMan.closeAll(); });   // window beforeClose hooks stop share viewers
+      step('sessions', () => this.teardownUserSessions());   // Firestore listeners, share timers, Drive tokens, admin session
+      step('notify', () => { if (typeof Notify !== 'undefined' && Notify.close) Notify.close(); });
+      step('admin-cache', () => { this._cfg = null; });
+      // 4) THE security-critical operation — errors abort the logout visibly
+      await this.signOutCloud();
+      ov.remove();
+      if (warn.length) console.warn('[logout] non-fatal warnings:', warn.join(' | '));
+      // 5) login gateway + back-navigation guard: Browser Back can never
+      //    resurrect the signed-out desktop
+      try { if (typeof Welcome !== 'undefined' && Welcome.show) Welcome.show(); else if (typeof LockScreen !== 'undefined') { await LockScreen.show(); LockScreen.showAuth('signin'); } } catch (e2) { console.warn('gateway:', e2); }
+      try {
+        history.pushState({ cd: 'signed-out' }, '', '#signed-out');
+        if (!this._popGuard) {
+          this._popGuard = true;
+          window.addEventListener('popstate', () => {
+            if (!State.user && typeof Welcome !== 'undefined' && Welcome.show) Welcome.show();
+          });
+        }
+      } catch (e3) { /* history unavailable */ }
+      return true;
+    } catch (e) {
+      // signOut itself failed → NO false logout: desktop stays, retry offered
+      ov.remove();
+      State.user = null;
+      Notify.toast('Sign out failed', (e && (e.code || e.message) || 'Firebase sign-out error') + ' — CloudDesk could not confirm the sign-out. Use Retry; your session is still active.', 'alert');
+      // even on failure the login gateway must be reachable: show it so a
+      // shared device is never left on someone's private desktop
+      try { if (typeof LockScreen !== 'undefined') { await LockScreen.show(); LockScreen.showAuth('signin'); } } catch (e2) { /* ignore */ }
+      return false;
+    } finally {
+      this._loggingOut = false;
+    }
   },
 
   /* Central user-session teardown — called by EVERY sign-out path before Firebase signOut.
@@ -654,22 +759,9 @@ const Cloud = {
   };
 
   Auth.signOut = async function () {
-    StartMenu.close(); Quick.close();
-    await Cloud.teardownUserSessions();
-    if (Cloud.state() === 'signed-in') {
-      if (State.user) LockScreen._lastEmail = State.user.username;
-      WinMan.closeAll();
-      await Cloud.signOutCloud();
-      await LockScreen.show();
-      LockScreen.showAuth('signin');
-      const em = $('#au-email'); if (em && LockScreen._lastEmail) em.value = LockScreen._lastEmail;
-      return;
-    }
-    // offline / legacy local accounts
-    localStorage.removeItem('cd:lastUser');
-    State.user = null;
-    await LockScreen.show();
-    LockScreen.renderUsers();
+    // v3.12: delegate to the ONE centralized logout service — the old second
+    // implementation could drift from Power.signOut and swallowed signOut errors.
+    return Cloud.logout('auth-api');
   };
 
   // remember the email typed at the auth screen for faster re-auth / lock

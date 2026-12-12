@@ -62,39 +62,17 @@ const Power = {
   },
 
   /* ---------- SHUT DOWN ---------- */
-  /* Sign out (replaces Shut down): saves state, signs out via Firebase, returns to
-     Welcome. Deletes nothing; never revokes Google Drive authorization. */
+  /* Sign out (replaces Shut down): v3.12 — thin confirm wrapper around the
+     ONE centralized logout service (Cloud.logout). All entry points share it;
+     real Firebase signOut + verification; cleanup failures never block it;
+     signOut failures never produce a false logout. Deletes nothing. */
   async signOut() {
     if (this._signingOut) return;               // execute exactly once
     const ok = await Modal.confirm('Sign out?', 'Are you sure you want to sign out of Cloud Desk?', false, 'Sign Out');
     if (!ok) return;
     this._signingOut = true;
-    const ov = document.createElement('div');
-    ov.className = 'signout-ov';
-    ov.innerHTML = '<div class="so-card"><span class="lk-spin" style="border-color:rgba(47,111,235,.25);border-top-color:var(--accent,#2f6feb)"></span><b>Signing out…</b><small>Saving your desktop and closing your session safely.</small></div>';
-    document.body.appendChild(ov);
     try {
-      await this.saveSessionState();            // preserve desktop layout for next sign-in
-      try { sessionStorage.removeItem('cd:locked'); sessionStorage.removeItem('cd:guest'); } catch (e) { /* private mode */ }
-      StartMenu.close(); Quick.close();
-      WinMan.closeAll();                        // window beforeClose hooks stop viewer share listeners
-      await Cloud.teardownUserSessions();       // Firestore listeners, share interval, tokens, admin session
-      if (Cloud && Cloud.state() === 'signed-in') {
-        await Cloud.signOutCloud();             // REAL Firebase Authentication signOut — throws on failure
-      } else {
-        State.user = null;
-        localStorage.removeItem('cd:lastUser');
-      }
-      Cloud._cfg = null;
-      Notify.close();
-      ov.remove();
-      // Login gateway (Welcome) — reached ONLY after a confirmed successful sign-out
-      Welcome.show();
-    } catch (e) {
-      // no false redirect: the user stays signed in and can retry
-      ov.remove();
-      Notify.toast('Sign out failed', esc((e && (e.code || e.message)) || 'Firebase sign-out error — try again.'), 'alert');
-      console.warn('[Power] signOut failed:', (e && e.code) || (e && e.message) || e);
+      await Cloud.logout('power-menu');         // overlay, save, teardown, signOut, gateway — all centralized
     } finally {
       this._signingOut = false;
     }

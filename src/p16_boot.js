@@ -23,6 +23,7 @@ function boot() {
 
   // desktop context menu on empty wallpaper area (covers wallpaper layer too)
   $('#wallpaper').addEventListener('contextmenu', e => { e.preventDefault(); DesktopUI.bgMenu(e.clientX, e.clientY); });
+  Ctx.replay($('#wallpaper'));   // touch: long-press / two-finger tap on wallpaper
 
   // global shortcuts
   document.addEventListener('keydown', e => {
