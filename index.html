@@ -470,39 +470,109 @@ body[data-ar=ultrawide] #st-panel{max-width:560px}
 .chat-fab button:hover{transform:scale(1.05)}
 .chat-fab .chat-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:99px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
 .chat-fab.mob button{width:42px;height:42px}
+/* ---- CloudChat v3.11 (WhatsApp-style) ---- */
 .ch-body{display:flex;gap:0;height:100%}
-.ch-side{width:280px;border-right:1px solid var(--stroke);display:flex;flex-direction:column;background:var(--hover)}
-.ch-main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--win-bg)}
+.ch-side{width:310px;border-right:1px solid var(--stroke);display:flex;flex-direction:column;background:var(--win-bg)}
+.ch-main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--win-bg);position:relative}
+.ch-side-head{display:flex;align-items:center;gap:9px;padding:10px 12px;background:linear-gradient(135deg,#128c7e,#075e54);color:#fff}
+.ch-side-head .ibtn{color:#eafff6}
+.ch-side-me{flex:1;min-width:0;line-height:1.25}
+.ch-side-me b{font-size:13px;display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-side-me small{font-size:10px;opacity:.85}
+.ch-ava{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex:none}
+.ch-ava.sm{width:26px;height:26px;font-size:11px}
+.ch-search{display:flex;align-items:center;gap:8px;margin:8px 10px;padding:0 12px;background:var(--hover);border-radius:99px;border:1px solid var(--stroke)}
+.ch-search svg{width:14px;height:14px;color:var(--text-3);flex:none}
+.ch-search input{flex:1;height:34px;border:0;background:none;outline:none;font-size:12.5px;color:var(--text)}
+.ch-results{margin:0 10px 8px;border:1px solid var(--stroke);border-radius:12px;max-height:190px;overflow:auto;background:var(--win-bg);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.ch-convs{flex:1;overflow:auto;padding:4px 6px 8px}
+.ch-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;cursor:pointer}
+.ch-item:hover{background:var(--hover)}
+.ch-item.on{background:var(--accent-weak,#25d36622)}
+.ch-item-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ch-item-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.ch-item-top b{font-size:13px;font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-item-top small{font-size:10px;color:var(--text-3);flex:none}
+.ch-item-top small.hot{color:#25d366;font-weight:700}
+.ch-item-bot{display:flex;align-items:center;gap:6px}
+.ch-item-bot small{font-size:11.5px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-item-bot .you{font-style:normal;color:var(--text-2);font-weight:600}
+.ch-unread{min-width:18px;height:18px;border-radius:99px;background:#25d366;color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;flex:none}
+.ch-foot{padding:8px 12px;border-top:1px solid var(--stroke);font-size:10.5px;color:var(--text-3);background:var(--hover)}
+.ch-emptylist{padding:22px 16px;font-size:12.5px;color:var(--text-3);text-align:center;line-height:1.8}
 .ch-setup{padding:18px}
 .ch-setup h3{font-size:15px;margin:0 0 6px}
 .ch-setup p{font-size:12px;color:var(--text-2);line-height:1.6}
 .ch-avail{min-height:18px;font-size:12px;margin:6px 0}
 .ch-note{font-size:10.5px;color:var(--text-3);margin-top:10px;line-height:1.6}
-.ch-head{padding:12px 12px 8px}
-.ch-me{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);margin-bottom:8px}
-.ch-search .input{width:100%;height:32px;font-size:12.5px}
-.ch-results{margin-top:8px;border:1px solid var(--stroke);border-radius:10px;max-height:180px;overflow:auto;background:var(--win-bg)}
-.ch-sec{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);margin:10px 0 4px}
-.ch-convs{flex:1;overflow:auto;padding:4px 8px 8px}
-.ch-conv.on{background:var(--accent-weak,#2f6feb22)}
-.ch-foot{padding:8px 12px;border-top:1px solid var(--stroke)}
-.ch-emptylist{padding:20px 14px;font-size:12px;color:var(--text-3);text-align:center;line-height:1.7}
-.ch-c-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--stroke)}
+.ch-c-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(135deg,#128c7e,#075e54);color:#fff;flex:none}
+.ch-c-head .ibtn{color:#eafff6}
+.ch-c-head b{font-size:13.5px;display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-c-head small{font-size:10.5px}
 .ch-back{display:none}
-.ch-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
-.ch-msg{max-width:74%;display:flex;flex-direction:column;gap:2px}
-.ch-msg small{font-size:10px;color:var(--text-3);padding:0 6px}
+.ch-expiry{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;font-size:10.5px;color:#085150;background:#e7fce3;border-bottom:1px solid var(--stroke);padding:4px 10px;text-align:center}
+.ch-msgs{flex:1;overflow-y:auto;padding:18px 5% 12px;display:flex;flex-direction:column;gap:9px;background:
+  radial-gradient(circle at 20% 30%, rgba(37,211,102,.05) 0 12%, transparent 13%),
+  radial-gradient(circle at 70% 60%, rgba(7,94,84,.05) 0 14%, transparent 15%),
+  repeating-linear-gradient(45deg, var(--hover) 0 14px, var(--win-bg) 14px 28px)}
+.ch-daysep{align-self:center;background:var(--panel);border:1px solid var(--stroke);color:var(--text-3);font-size:10.5px;font-weight:600;letter-spacing:.6px;padding:4px 12px;border-radius:99px;margin:6px 0;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.ch-msg{max-width:76%;display:flex;flex-direction:column;position:relative;animation:chPop .16s ease-out}
+@keyframes chPop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .ch-msg.me{align-self:flex-end;align-items:flex-end}
 .ch-msg.them{align-self:flex-start;align-items:flex-start}
-.ch-bub{padding:8px 12px;border-radius:14px;font-size:13px;line-height:1.5;word-break:break-word}
-.ch-msg.me .ch-bub{background:linear-gradient(135deg,#2f6feb,#2563eb);color:#fff;border-bottom-right-radius:4px}
-.ch-msg.them .ch-bub{background:var(--hover);border:1px solid var(--stroke);border-bottom-left-radius:4px}
-.ch-input{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--stroke)}
-.ch-input .input{flex:1;height:38px}
+.ch-sender{font-size:10.5px;font-weight:700;margin-bottom:1px}
+.ch-bub{position:relative;padding:7px 11px;border-radius:12px;font-size:13px;line-height:1.45;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.ch-msg.me .ch-bub{background:var(--wa-me,#d9fdd3);color:#111;border-bottom-right-radius:3px}
+.ch-msg.them .ch-bub{background:var(--wa-them,#fff);color:#111;border:1px solid var(--stroke);border-bottom-left-radius:3px}
+.ch-meta{margin-left:10px;font-size:9.5px;color:rgba(0,0,0,.45);display:inline-flex;gap:3px;align-items:baseline;white-space:nowrap;float:right;margin-top:2px}
+.ch-msg.me .ch-meta{color:rgba(20,80,40,.55)}
+.ch-edited{font-style:italic;opacity:.7}
+.ch-ticks{font-size:10px;letter-spacing:-2px}
+.ch-ticks .rd{color:#53bdeb;font-style:normal}
+.ch-quote{border-left:3px solid #25d366;background:rgba(37,211,102,.12);border-radius:6px;padding:4px 8px;margin-bottom:5px;font-size:11px;display:flex;flex-direction:column;max-width:100%}
+.ch-quote b{color:#128c7e;font-size:10.5px}
+.ch-quote span{color:var(--text-2,#555);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-img{max-width:210px;max-height:190px;border-radius:9px;display:block}
+.ch-file{display:flex;align-items:center;gap:9px;background:var(--hover);border:1px solid var(--stroke);border-radius:9px;padding:7px 10px;text-decoration:none;color:var(--text);min-width:150px}
+.ch-file b{font-size:12px;display:block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-file small{font-size:9.5px;color:var(--text-3)}
+.ch-audio{height:34px;max-width:220px;display:block}
+.ch-more{position:absolute;top:-9px;right:-7px;width:21px;height:21px;border-radius:50%;border:1px solid var(--stroke);background:var(--panel);color:var(--text-2);font-size:10px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.2);z-index:2}
+.ch-msg:hover .ch-more{display:inline-flex}
+@media (pointer:coarse){.ch-more{display:inline-flex}}
+.ch-ctxmenu{position:fixed;z-index:9700;background:var(--win-bg);border:1px solid var(--stroke);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:6px;min-width:180px}
+.ch-ctxmenu>button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;font-size:12.5px;border-radius:8px;cursor:pointer;color:var(--text)}
+.ch-ctxmenu>button:hover{background:var(--hover)}
+.ch-ctxmenu>button:disabled{opacity:.45;cursor:default}
+.ch-ctxmenu>button.danger{color:var(--err,#dc2626)}
+.ch-quickreact{display:flex;gap:2px;padding:4px 6px 8px;border-bottom:1px solid var(--stroke);margin-bottom:4px}
+.ch-quickreact button{font-size:19px;background:none;border:0;border-radius:8px;padding:3px 5px;cursor:pointer}
+.ch-quickreact button:hover{background:var(--hover);transform:scale(1.15)}
+.ch-react{display:flex;gap:4px;margin-top:-12px;margin-left:8px;z-index:1;position:relative}
+.ch-msg.me .ch-react{margin-left:auto;margin-right:8px}
+.ch-react-b{background:var(--panel);border:1px solid var(--stroke);border-radius:99px;font-size:11px;padding:2px 7px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.ch-typing{display:flex;align-items:center;gap:6px;padding:0 5% 4px;flex:none}
+.ch-tdots{display:inline-flex;gap:3px}
+.ch-tdots i{width:6px;height:6px;border-radius:50%;background:var(--text-3);animation:chBlink 1.2s infinite}
+.ch-tdots i:nth-child(2){animation-delay:.15s}
+.ch-tdots i:nth-child(3){animation-delay:.3s}
+@keyframes chBlink{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.ch-replychip{display:flex;align-items:center;gap:8px;margin:0 5% 6px;padding:6px 10px;background:var(--panel);border-left:3px solid #25d366;border-radius:8px;font-size:11.5px;color:var(--text-2);flex:none}
+.ch-input{display:flex;align-items:flex-end;gap:6px;padding:8px 12px 10px;border-top:1px solid var(--stroke);background:var(--win-bg);flex:none}
+.ch-ta{flex:1;resize:none;border:1px solid var(--stroke);background:var(--hover);color:var(--text);border-radius:16px;padding:9px 14px;font-size:13px;font-family:inherit;line-height:1.4;outline:none;max-height:110px;min-height:38px}
+.ch-ta:focus{border-color:#25d366}
+.ch-sendbtn{width:38px;height:38px;border-radius:50%;border:0;background:linear-gradient(135deg,#25d366,#128c7e);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.ch-sendbtn:hover{filter:brightness(1.08)}
+.ch-emoji{bottom:64px;left:44px;right:auto;display:none;position:absolute}
+.ch-older{margin:6px auto;display:block;font-size:11px;flex:none}
 body[data-mode=mobile] .ch-side{width:100%;border-right:0}
+body[data-mode=mobile] .ch-main{display:none}
+body[data-mode=mobile] .ch-body.chat-open .ch-side{display:none}
+body[data-mode=mobile] .ch-body.chat-open .ch-main{display:flex}
 body[data-mode=mobile] .ch-back{display:inline-flex}
-body[data-mode=mobile] .ch-c-head{cursor:pointer}
-@media (max-width:640px){.ch-side{width:230px}}
+body[data-mode=mobile] .ch-msgs{padding:14px 4% 10px}
+body[data-mode=mobile] .ch-msg{max-width:88%}
+@media (max-width:640px){.ch-side{width:280px}.ch-msgs{padding:14px 4%}}
 
 
 /* ============ v3.5 UI: fullscreen row, PIN keypad, task view, start grid, admin, emoji, deletion ============ */
@@ -8425,6 +8495,20 @@ Apps.register({
     const START = 'clouddesk://start';
     const ENGINES = { google: q => 'https://www.google.com/search?q=' + encodeURIComponent(q), bing: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q), ddg: q => 'https://duckduckgo.com/?q=' + encodeURIComponent(q) };
     const engine = () => BR.cfg.searchEngine;
+    // Hosts that verifiably send X-Frame-Options/CSP frame-ancestors "deny":
+    // embedding is impossible from ANY web page (this is not a CloudDesk
+    // limitation — even plain HTML cannot iframe them). They go straight to
+    // the honest fallback instead of showing a silent blank frame.
+    const KNOWN_BLOCKED = /(^|\.)(google\.[a-z.]+|youtube\.com|facebook\.com|instagram\.com|x\.com|twitter\.com|whatsapp\.com|amazon\.[a-z.]+|netflix\.com|reddit\.com|chatgpt\.com|openai\.com|linkedin\.com|tiktok\.com|pinterest\.[a-z.]+|github\.com|discord\.com|slack\.com|zoom\.us|microsoft\.com|office\.com|live\.com|notion\.so|trello\.com|asana\.com|clickup\.com|miro\.com|monday\.com|figma\.com|canva\.com|replit\.com|bandlab\.com|soundtrap\.com|capcut\.com|adobe\.com|dochub\.com|todoist\.com)$/i;
+    // NOTE: wikipedia.org, openstreetmap.org, example.com, photopea.com,
+    // excalidraw.com, app.diagrams.net, vscode.dev, codepen.io, jsfiddle.net
+    // and stackblitz.com DO allow embedding — they are NOT on this list.
+    const isBlockedHost = u => { try { return KNOWN_BLOCKED.test(new URL(u).hostname); } catch (e) { return false; } };
+    // Reader mode: fetch the page's readable text through r.jina.ai (public
+    // CORS-enabled reader endpoint) and render it in-app. This works for
+    // sites that refuse embedding — it is a text extraction, not a proxy of
+    // their app UI, and it is labelled as such in the UI.
+    const readerUrl = u => 'https://r.jina.ai/' + u;
     const BR = { cfg: { searchEngine: 'google', homepage: START, startup: 'newtab', theme: 'system', fontSize: 100, recordHistory: true }, bookmarks: [], history: [], shortcuts: [] };
     body.innerHTML = `
       <div class="app" style="background:var(--win-bg)">
@@ -8502,6 +8586,7 @@ Apps.register({
       input = (input || '').trim();
       if (!input) return START;
       if (input.startsWith('clouddesk://')) return input;
+      if (input.startsWith('READER:') || input.startsWith('BLOCKED:')) return input;
       if (/^https?:\/\//i.test(input)) return input;
       if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input)) return 'https://' + input;
       return 'SEARCH:' + input;
@@ -8541,60 +8626,51 @@ Apps.register({
         const q = t.url.startsWith('SEARCH:') ? decodeURIComponent(t.url.slice(7)) : decodeURIComponent(t.url.split('?')[1] || '');
         t.title = 'Search: ' + q;
         view.innerHTML = `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Search: ${esc(q)}</b>
-          <p style="max-width:420px">Search engines block embedding for security. CloudDesk opens the results in a real browser tab — honest by design, no proxy tricks.</p>
-          <div style="display:flex;gap:8px;margin-top:8px">
+          <p style="max-width:460px">Search engines refuse embedding, so results open in a real browser tab — or read them right here with Reader mode (text extraction via r.jina.ai).</p>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center">
             <button class="btn primary" data-s="cur">${ic('external', 12)} Search with ${esc(engine())}</button>
+            <button class="btn" data-s="rd">${ic('file-text', 12)} Read results here (Reader)</button>
             <button class="btn" data-s="copy">Copy search URL</button>
           </div></div>`;
         view.querySelector('[data-s=cur]').addEventListener('click', () => { window.open(ENGINES[engine()](q), '_blank', 'noopener'); say('Search results opened in a real browser tab.'); });
+        view.querySelector('[data-s=rd]').addEventListener('click', () => { t.url = 'READER:https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q); t.title = 'Reader: ' + q; renderView(); });
         view.querySelector('[data-s=copy]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(ENGINES[engine()](q)); Notify.toast('Copied', 'Search URL copied to the clipboard.', 'copy'); } catch (e) { /* ignore */ } });
+      } else if (t.url.startsWith('READER:')) {
+        renderReader(t);
       } else if (t.url.startsWith('BLOCKED:')) {
         const u = t.url.slice(8);
         t.title = 'Blocked — ' + u.replace(/^https?:\/\//, '');
         view.innerHTML = `<div class="empty" style="width:100%;padding:30px 16px">${ic('alert', 40)}<b>This website does not allow embedded browsing.</b>
-          <p style="max-width:430px">${esc(u.replace(/^https?:\/\//, ''))} sends security headers (X-Frame-Options / CSP frame-ancestors) that forbid being displayed inside another app. CloudDesk respects that — it will never bypass or proxy site security.</p>
+          <p style="max-width:440px">${esc(u.replace(/^https?:\/\//, ''))} sends security headers (X-Frame-Options / CSP frame-ancestors) that forbid being displayed inside another app. No web page can embed it — CloudDesk will not bypass site security.</p>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center">
-            <button class="btn primary" data-b="retry">${ic('refresh', 13)} Try again</button>
-            <button class="btn" data-b="ext">${ic('external', 13)} Open in external browser</button>
+            <button class="btn primary" data-b="ext">${ic('external', 13)} Open in real browser tab</button>
+            <button class="btn" data-b="rd">${ic('file-text', 13)} Reader view (text)</button>
+            <button class="btn" data-b="retry">${ic('refresh', 13)} Try embedding anyway</button>
             <button class="btn" data-b="nt">Return to new tab</button>
           </div></div>`;
-        view.querySelector('[data-b=retry]').addEventListener('click', () => { t.url = u; renderView(); });
         view.querySelector('[data-b=ext]').addEventListener('click', () => window.open(u, '_blank', 'noopener'));
+        view.querySelector('[data-b=rd]').addEventListener('click', () => { t.url = 'READER:' + u; renderView(); });
+        view.querySelector('[data-b=retry]').addEventListener('click', () => { t.url = u; renderView(); });
         view.querySelector('[data-b=nt]').addEventListener('click', () => { t.url = START; t.hist = [START]; t.idx = 0; render(); });
       } else {
+        if (isBlockedHost(t.url)) {
+          t.url = 'BLOCKED:' + t.url;
+          renderView();
+          return;
+        }
         view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin" src="${esc(t.url)}" title="page"></iframe>
-          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Connecting…</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button></div>`;
+          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Connecting…</div>
+            <button class="btn sm" data-rd>${ic('file-text', 12)} Reader</button>
+            <button class="btn sm" data-ext>${ic('external', 12)} Open externally</button></div>`;
         view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank', 'noopener'));
+        view.querySelector('[data-rd]').addEventListener('click', () => { t.url = 'READER:' + t.url; t.title = 'Reader — ' + (t.title || '').slice(0, 30); renderView(); });
         const frame = view.querySelector('iframe');
         const noteT = view.querySelector('[data-note-t]');
         frame.addEventListener('load', () => {
-          // Chromium: an X-Frame-Options/CSP refusal yields a frame whose contentDocument is null
-          let refused = false;
-          try { refused = fr.contentDocument === null; } catch (e) { refused = false; }
-          if (refused) {
-            clearTimeout(t._to);
-            if (!t.url.startsWith('BLOCKED:')) {
-              view.innerHTML = '';
-              t.url = 'BLOCKED:' + t.url;
-              renderView();
-              say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
-            }
-            return;
-          }
           t.loaded = true;
-          try { t.title = frame.contentDocument && frame.contentDocument.title ? frame.contentDocument.title : t.url.replace(/^https?:\/\//, ''); } catch (e) { t.title = t.url.replace(/^https?:\/\//, '').slice(0, 40); }
-          noteT.innerHTML = `${ic('check', 13)} Loaded inside CloudDesk. If this page looks wrong, the site may restrict embedding — use "Open externally".`;
+          t.title = t.url.replace(/^https?:\/\//, '').slice(0, 40);
+          noteT.innerHTML = `${ic('check', 13)} Loaded inside CloudDesk. Blank frame? The site refuses embedding — use Reader or Open externally.`;
           setTimeout(() => { const n2 = view.querySelector('[data-note]'); if (n2 && t.loaded) n2.style.opacity = '.0'; setTimeout(() => { const n3 = view.querySelector('[data-note]'); if (n3 && t.loaded) n3.remove(); }, 300); }, 2600);
-          // refusal state settles AFTER load in Chromium — re-probe once
-          setTimeout(() => {
-            try {
-              if (fr.contentDocument === null && tabs[active] === t && !t.url.startsWith('BLOCKED:')) {
-                t.url = 'BLOCKED:' + t.url;
-                renderView();
-                say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
-              }
-            } catch (e) { /* cross-origin success — embedded fine */ }
-          }, 1500);
           renderTabs();
         });
         t._to = setTimeout(() => {
@@ -8607,8 +8683,46 @@ Apps.register({
         }, 6500);
         recordHistory(t);
       }
-      urlEl.value = t.url === START || t.url.startsWith('clouddesk://') ? '' : t.url.replace(/^BLOCKED:/, '');
+      urlEl.value = t.url === START || t.url.startsWith('clouddesk://') ? '' : t.url.replace(/^(BLOCKED|READER):/, '');
       renderTabs();
+    }
+    /* Reader mode: fetch the page's readable text through r.jina.ai and render
+       it in-app. Works for sites that refuse embedding; a reading aid, not the
+       site's app UI, and labelled as such. */
+    async function renderReader(t) {
+      const u = t.url.slice(7);
+      t.title = 'Reader — ' + u.replace(/^https?:\/\//, '').slice(0, 34);
+      view.innerHTML = `<div style="flex:1;overflow:auto;padding:26px 20px">
+        <div style="max-width:740px;margin:0 auto">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+            <span class="badge" style="background:rgba(47,111,235,.12);color:#2f6feb;border:1px solid rgba(47,111,235,.3)">Reader mode</span>
+            <span style="font-size:12px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u)}</span>
+            <button class="btn sm" data-rd-ext>${ic('external', 12)} Open externally</button>
+            <button class="btn sm" data-rd-try>${ic('refresh', 12)} Try embedding</button>
+          </div>
+          <div data-rd-body style="font-size:14px;line-height:1.75;color:var(--text)"><p style="color:var(--text-3)">Fetching readable text…</p></div>
+          <p style="font-size:10.5px;color:var(--text-3);margin-top:18px">Reader extracts the page's text via r.jina.ai — a reading aid, not the site's real app interface; site scripts do not run here.</p>
+        </div></div>`;
+      view.querySelector('[data-rd-ext]').addEventListener('click', () => window.open(u, '_blank', 'noopener'));
+      view.querySelector('[data-rd-try]').addEventListener('click', () => { t.url = u; renderView(); });
+      const body = view.querySelector('[data-rd-body]');
+      try {
+        const res = await fetch(readerUrl(u));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.text();
+        const lines = raw.split('\n').map(l2 => {
+          const e = esc(l2);
+          if (!e.trim()) return '';
+          if (/^#{1,6}\s/.test(l2)) return `<h3 style="font-size:16px;margin:16px 0 6px">${e.replace(/^#{1,6}\s/, '')}</h3>`;
+          return `<p style="margin:0 0 9px">${e.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, (m2, txt, href) => `<a href="${href}" target="_blank" rel="noopener" style="color:#2f6feb">${txt || href}</a>`)}</p>`;
+        }).join('');
+        body.innerHTML = lines || '<p style="color:var(--text-3)">No readable text found for this page.</p>';
+        const h = body.querySelector('h3');
+        if (h) { t.title = 'Reader — ' + h.textContent.slice(0, 32); renderTabs(); }
+      } catch (e2) {
+        body.innerHTML = `<div class="empty" style="padding:24px 10px">${ic('alert', 30)}<b>Reader could not fetch this page</b>
+          <p style="max-width:420px">${esc(String(e2.message || e2))}. The reader service may be rate-limited or the site may block it. Use "Open externally" for the full experience.</p></div>`;
+      }
     }
     function wireStart() {
       const f = view.querySelector('iframe');
@@ -9673,7 +9787,18 @@ Apps.register({
     const FEAT_ID = 'vscode';
     body.querySelector('[data-a=sort]').addEventListener('change', e => { sort = e.target.value; render(); });
     body.querySelector('[data-a=mine]').addEventListener('click', () => { view = view === 'library' ? 'grid' : 'library'; render(); });
+    // resilient wrapper: a catalogue/storage hiccup must show an error card,
+    // never a silently empty grid ("no apps in store")
     async function render() {
+      try { await renderUnsafe(); }
+      catch (e) {
+        console.error('store render:', e);
+        grid.innerHTML = `<div class="empty" style="width:100%;padding:30px 16px">${ic('alert', 40)}<b>The Store could not load its catalogue</b><p style="max-width:440px">${esc(String((e && e.message) || e))}. Try reopening the Store. Your installed apps and the built-in catalogue are unaffected.</p><button class="btn primary" data-rtry>Retry</button></div>`;
+        const rb = grid.querySelector('[data-rtry]');
+        if (rb) rb.addEventListener('click', () => render());
+      }
+    }
+    async function renderUnsafe() {
       const lib = await Store.library();
       const installed = await Apps.installedIds();
       const exts = EXTAPPS.catalog().map(a => ({ id: a.id, app: Apps.get(a.id) || null, ext: a }));
@@ -12353,27 +12478,68 @@ const DND = {
   document.addEventListener('dragstart', e => { DND.copyMode = e.ctrlKey; }, true);
 })();
 /* ==================================================================
-   CloudDesk v3.4 — Floating user-to-user chat (Firestore)
-   Floating FAB (bottom-right, unread badge, repositionable) · unique
-   lowercase usernames reserved atomically via Firestore transactions ·
-   username + email-hash search (emails never exposed) · deterministic
-   1:1 conversation IDs · real-time messages with server timestamps ·
-   unread counts, read receipts, typing indicator, block · Settings →
-   Chat section. Offline/local accounts: chat requires a cloud session.
+   CloudDesk v3.11 — CloudChat, redesigned WhatsApp-style
+   · Unified conversation list (1:1 + groups): avatars, last-message
+     preview with "You:" prefix, timestamps, unread pills, online dots
+   · Chat view: wallpapered thread, tailed bubbles, ticks (✓ sent,
+     ✓✓ read), reply quotes, reactions, context menu, emoji palette
+   · Storage saver: every message carries expiresAt = next local
+     midnight; any participant's client sweeps expired/overnight
+     messages (batched deletes) — no Cloud Functions needed. A banner
+     tells both sides: "Messages auto-delete every night at 12:00 AM".
+   · Read receipts write-back: opening a chat marks visible messages
+     read (readBy arrayUnion) so the peer sees ✓✓.
+   · Presence (meta.lastActive heartbeat), typing indicator, WebRTC
+     calls, block, report, notifications — all preserved from v3.10.
    ================================================================== */
 
 const Chat = {
   _seenLast: {},
   fab: null, panelWin: null, unsub: [], _typingT: null, _lastSearch: 0, _notifPref: null,
+  _sweepT: null,
 
   ok() { return Cloud && Cloud.ok && State.user && State.user.cloud; },
+
+  /* ---------------- midnight expiry (storage saver) ---------------- */
+  // Next local midnight as a Firestore Timestamp.
+  nextMidnight() {
+    const d = new Date();
+    d.setHours(24, 0, 0, 0);
+    return firebase.firestore.Timestamp.fromDate(d);
+  },
+
+  // Delete messages whose retention has lapsed: expiresAt <= now (v3.11
+  // docs) or created before today 00:00 (covers pre-v3.11 docs without
+  // the field). Batched, honest, participants-only — rules authorize it.
+  async sweepExpired(convId) {
+    if (!this.ok()) return 0;
+    const coll = Cloud.db.collection('conversations').doc(convId).collection('messages');
+    const now = firebase.firestore.Timestamp.now();
+    const today0 = firebase.firestore.Timestamp.fromDate(new Date(new Date().setHours(0, 0, 0, 0)));
+    const refs = new Map();
+    const grabs = [
+      coll.where('expiresAt', '<=', now).limit(300).get().catch(() => null),
+      coll.where('createdAt', '<', today0).limit(300).get().catch(() => null),
+    ];
+    const snaps = await Promise.all(grabs);
+    snaps.forEach(s => { if (s) s.forEach(d => refs.set(d.id, d.ref)); });
+    if (!refs.size) return 0;
+    let deleted = 0;
+    const arr = [...refs.values()];
+    for (let i = 0; i < arr.length; i += 400) {
+      const batch = Cloud.db.batch();
+      arr.slice(i, i + 400).forEach(r => batch.delete(r));
+      try { await batch.commit(); deleted += Math.min(400, arr.length - i); } catch (e) { break; }
+    }
+    return deleted;
+  },
 
   /* ---------------- FAB ---------------- */
   initFab() {
     if (this.fab) return;
     const f = el('div', 'chat-fab');
     f.id = 'chat-fab';
-    f.innerHTML = `<button title="CloudDesk Chat">${ic('user', 20)}</button><span class="chat-badge" style="display:none">0</span>`;
+    f.innerHTML = `<button title="CloudChat">${ic('user', 20)}</button><span class="chat-badge" style="display:none">0</span>`;
     document.body.appendChild(f);
     this.fab = f;
     f.querySelector('button').addEventListener('click', () => this.open());
@@ -12405,7 +12571,7 @@ const Chat = {
     const b = this.fab.querySelector('.chat-badge');
     b.style.display = n > 0 ? 'flex' : 'none';
     b.textContent = n > 99 ? '99+' : n;
-    if (n > 0 && this._notifPref) { try { new Notification('CloudDesk Chat', { body: n + ' unread message' + (n > 1 ? 's' : '') }); } catch (e) { /* permission not granted */ } }
+    if (n > 0 && this._notifPref) { try { new Notification('CloudChat', { body: n + ' unread message' + (n > 1 ? 's' : '') }); } catch (e) { /* permission not granted */ } }
   },
 
   /* ---------------- username ---------------- */
@@ -12436,9 +12602,9 @@ const Chat = {
     } catch (e) {
       const code = e.code || 'network';
       const friendly = {
-        'permission-denied': 'Firestore denied the availability check (permission-denied). The v3.9 firestore.rules — which add the usernames section — must be published to the Firebase project (README §Firestore).',
+        'permission-denied': 'Firestore denied the check (permission-denied). Publish the v3.11 rules: Firebase Console → Firestore Database → Rules → paste → Publish.',
         'unauthenticated': 'Sign in first, then check a username.',
-        'unavailable': 'Cloud Desk could not reach the name service. Check your connection and try again.',
+        'unavailable': 'CloudDesk could not reach the name service. Check your connection and try again.',
         'deadline-exceeded': 'The name service timed out. Try again.',
         'invalid-argument': 'Invalid name request — use 3–20 lowercase letters, numbers or underscores.'
       }[code];
@@ -12503,6 +12669,13 @@ const Chat = {
   /* ---------------- conversations ---------------- */
   convId(otherUid) { return [State.user.id, otherUid].sort().join('__'); },
 
+  avatarStyle(nameOrUid) {
+    const hues = ['#25d366', '#34b7f1', '#a78bfa', '#f59e0b', '#ef6c6c', '#2dd4bf', '#7c9cf5', '#e879f9'];
+    let h = 0; const s2 = String(nameOrUid || 'u');
+    for (let i = 0; i < s2.length; i++) h = (h * 31 + s2.charCodeAt(i)) >>> 0;
+    return hues[h % hues.length];
+  },
+
   async openWith(other) {
     const id = this.convId(other.uid);
     const ref = Cloud.db.collection('conversations').doc(id);
@@ -12513,10 +12686,15 @@ const Chat = {
           participantIds: [State.user.id, other.uid].sort(),
           participantUsernames: { [State.user.id]: this.myUsername, [other.uid]: other.username },
           createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-          lastMessage: '', lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
+          lastMessage: '', lastMessageFrom: '', lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
         });
       }
-    } catch (e) { Notify.toast('Chat unavailable', esc(e.message || 'Firestore rules for conversations need deploying.'), 'alert'); return; }
+    } catch (e) {
+      Notify.toast('Chat unavailable', (e.code === 'permission-denied'
+        ? 'Firestore denied this (permission-denied). Publish the v3.11 rules: Firebase Console → Firestore Database → Rules → paste → Publish.'
+        : esc(e.message || 'Firestore error')), 'alert');
+      return;
+    }
     this.showConversation(id, other);
   },
 
@@ -12528,6 +12706,8 @@ const Chat = {
   async markRead(convId) {
     try {
       await Cloud.db.collection('conversations').doc(convId).collection('meta').doc(State.user.id).set({ lastReadAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      // feed the unread badge: lastRead map on the conversation doc itself
+      await Cloud.db.collection('conversations').doc(convId).set({ ['lastRead.' + State.user.id]: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
     } catch (e) { console.warn('read meta:', e && e.code); }
   },
 
@@ -12541,6 +12721,7 @@ const Chat = {
       messageType: 'text',
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       readBy: [State.user.id],
+      expiresAt: this.nextMidnight(),
     });
     await Cloud.db.collection('conversations').doc(convId).set({
       lastMessage: text.slice(0, 120), lastMessageFrom: State.user.id,
@@ -12559,7 +12740,8 @@ const Chat = {
             const c = d.data();
             if (c.lastMessageFrom && c.lastMessageFrom !== State.user.id) {
               const lm = c.lastMessageAt && c.lastMessageAt.toMillis ? c.lastMessageAt.toMillis() : 0;
-              const lr = (c.lastRead && c.lastRead[State.user.id]) || 0;
+              const lrRaw = c.lastRead && c.lastRead[State.user.id];
+              const lr = lrRaw && lrRaw.toMillis ? lrRaw.toMillis() : (typeof lrRaw === 'number' ? lrRaw : 0);
               if (lm > lr) total++;
             }
           });
@@ -12569,7 +12751,12 @@ const Chat = {
     } catch (e) { console.warn('unread watch failed:', e); }
   },
 
-  unsubscribeAll() { this.unsub.forEach(u => { try { u(); } catch (e) { /* ignore */ } }); this.unsub = []; this._unreadUnsub = null; },
+  unsubscribeAll() {
+    this.unsub.forEach(u => { try { u(); } catch (e) { /* ignore */ } });
+    this.unsub = []; this._unreadUnsub = null;
+    if (this._sweepT) { clearInterval(this._sweepT); this._sweepT = null; }
+    if (typeof ChatPlus !== 'undefined' && ChatPlus.unsubscribeAll) ChatPlus.unsubscribeAll();
+  },
 
   /* ---------------- main panel (a real CloudDesk window) ---------------- */
   open() {
@@ -12585,19 +12772,20 @@ const Chat = {
   },
 };
 
-/* ================= chat app window ================= */
+/* ================= chat app window (WhatsApp-style) ================= */
 Apps.register({
-  id: 'chat', name: 'CloudDesk Chat', icon: 'user', color: 'linear-gradient(135deg,#22c55e,#15803d)',
-  cat: 'Communication', desc: 'Find CloudDesk users by username or email and message them in real time. Private one-to-one conversations on Firestore.', w: 860, h: 560, single: true, core: true,
+  id: 'chat', name: 'CloudChat', icon: 'user', color: 'linear-gradient(135deg,#25d366,#128c7e)',
+  cat: 'Communication', desc: 'WhatsApp-style chat for CloudDesk users: real-time messages, voice notes, files, groups, calls. Messages auto-delete nightly at 12:00 AM to save storage.', w: 900, h: 600, single: true, core: true,
   factory(body, win) {
-    let convId = null, other = null, convUnsub = null;
+    let convId = null, other = null, convUnsub = null, convDocUnsub = null;
     body.innerHTML = `
       <div class="app ch-body" style="padding:0">
         <div class="ch-side" data-a="side"></div>
-        <div class="ch-main" data-a="main"><div class="ch-empty">${ic('user', 34)}<b>CloudDesk Chat</b><p>Find people by username or email and start a private conversation.</p></div></div>
+        <div class="ch-main" data-a="main"><div class="ch-empty">${ic('user', 34)}<b>CloudChat</b><p>Select a chat, or search for a person by username or email to start talking.</p></div></div>
       </div>`;
     const side = body.querySelector('[data-a=side]');
     const main = body.querySelector('[data-a=main]');
+    const isMobile = () => document.body.dataset.mode === 'mobile';
 
     async function boot() {
       const uname = await Chat.loadUsername();
@@ -12610,8 +12798,8 @@ Apps.register({
     function drawUsernameSetup() {
       side.innerHTML = `
         <div class="ch-setup">
-          <h3>Create your Cloud Desk username</h3>
-          <p>Choose a unique username so your friends and other Cloud Desk users can find you and start conversations.</p>
+          <h3>Welcome to CloudChat</h3>
+          <p>Pick a unique username so other CloudDesk users can find you and start conversations.</p>
           <input class="input" data-a="un" placeholder="e.g. sky_walker" maxlength="20" autocomplete="off">
           <div class="ch-avail" data-a="avail"></div>
           <button class="btn primary" data-a="save" disabled>Save username</button>
@@ -12649,17 +12837,19 @@ Apps.register({
       setTimeout(() => inp.focus(), 50);
     }
 
-    /* ---------- sidebar: search + conversations ---------- */
+    /* ---------- sidebar: header + search + conversations ---------- */
     async function drawList() {
       side.innerHTML = `
-        <div class="ch-head">
-          <div class="ch-me">${ic('user', 15)}<span>@${esc(Chat.myUsername || '')}</span></div>
-          <div class="ch-search"><input data-a="q" placeholder="Search by username or email"></div>
-          <div class="ch-results" data-a="results" style="display:none"></div>
-          <b class="ch-sec">Recent conversations</b>
+        <div class="ch-side-head">
+          <span class="ch-ava" style="background:${Chat.avatarStyle(State.user.id)}">${esc((Chat.myUsername || 'u')[0].toUpperCase())}</span>
+          <div class="ch-side-me"><b>@${esc(Chat.myUsername || '')}</b><small>CloudChat · auto-delete nightly</small></div>
+          <button class="ibtn" data-a="newgroup" title="New group">${ic('users', 16)}</button>
+          <button class="ibtn" data-a="blocklist" title="Blocked users">${ic('lock', 15)}</button>
         </div>
+        <div class="ch-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input data-a="q" placeholder="Search username or email"></div>
+        <div class="ch-results" data-a="results" style="display:none"></div>
         <div class="ch-convs" data-a="convs"></div>
-        <div class="ch-foot"><button class="btn sm" data-a="blocklist">Blocked users</button></div>`;
+        <div class="ch-foot">🕒 Messages auto-delete daily at <b>12:00 AM</b></div>`;
       const convsEl = side.querySelector('[data-a=convs]');
       const q = side.querySelector('[data-a=q]');
       const resEl = side.querySelector('[data-a=results]');
@@ -12669,44 +12859,71 @@ Apps.register({
         const r = await Chat.searchUsers(term);
         resEl.style.display = '';
         resEl.innerHTML = r.length ? r.map(u2 => `<div class="ctx-item" data-uid="${esc(u2.uid)}" data-un="${esc(u2.username)}" data-dn="${esc(u2.displayName || u2.username)}">
-            <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:26px;height:26px;border-radius:50%;font-size:11px">${esc((u2.username || 'u')[0].toUpperCase())}</span>
-            <span style="flex:1;margin-left:8px;min-width:0"><b style="font-size:12.5px">@${esc(u2.username)}</b><br><small style="color:var(--text-3)">${esc(u2.displayName || '')}</small></span>
-            <button class="btn sm primary" data-msg>Message</button></div>`).join('')
+            <span class="ch-ava sm" style="background:${Chat.avatarStyle(u2.uid)}">${esc((u2.username || 'u')[0].toUpperCase())}</span>
+            <span style="flex:1;margin-left:10px;min-width:0"><b style="font-size:12.5px">@${esc(u2.username)}</b><br><small style="color:var(--text-3)">${esc(u2.displayName || '')}</small></span>
+            <button class="btn sm primary" data-msg>Chat</button></div>`).join('')
           : '<div class="ctx-item" style="color:var(--text-3)">No CloudDesk user found for that username/email.</div>';
         resEl.querySelectorAll('[data-uid]').forEach(row => row.querySelector('[data-msg]').addEventListener('click', () => {
           resEl.style.display = 'none'; q.value = '';
           Chat.openWith({ uid: row.dataset.uid, username: row.dataset.un, displayName: row.dataset.dn });
         }));
       });
-      // conversation list — real-time
+      // unified conversation list — real-time
       if (Chat._convUnsub) { try { Chat._convUnsub(); } catch (e) { /* ignore */ } }
       Chat._convUnsub = Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
         .onSnapshot(snap => {
           const rows = [];
           snap.forEach(d => {
             const c = d.data();
-            const otherId = (c.participantIds || []).find(p => p !== State.user.id);
-            if (!otherId) return;
-            rows.push({ id: d.id, otherId, usernames: c.participantUsernames || {}, lastMessage: c.lastMessage || '', at: c.lastMessageAt && c.lastMessageAt.toMillis ? c.lastMessageAt.toMillis() : 0 });
+            const ids = c.participantIds || [];
+            if (!ids.includes(State.user.id)) return;
+            if (c.isGroup && ids.length < 2) return;
+            const otherId = c.isGroup ? null : ids.find(p => p !== State.user.id);
+            if (!c.isGroup && !otherId) return;
+            const lmAt = c.lastMessageAt && c.lastMessageAt.toMillis ? c.lastMessageAt.toMillis() : 0;
+            const lrRaw = c.lastRead && c.lastRead[State.user.id];
+            const lr = lrRaw && lrRaw.toMillis ? lrRaw.toMillis() : (typeof lrRaw === 'number' ? lrRaw : 0);
+            const unread = c.lastMessageFrom && c.lastMessageFrom !== State.user.id && lmAt > lr ? 1 : 0;
+            rows.push({
+              id: d.id, isGroup: !!c.isGroup, otherId,
+              name: c.isGroup ? (c.name || 'Group') : '@' + ((c.participantUsernames || {})[otherId] || 'user'),
+              last: c.lastMessage || '', fromMe: c.lastMessageFrom === State.user.id,
+              at: lmAt, unread, usernames: c.participantUsernames || {},
+            });
           });
-          // notification pass (v3.10): peer sent a new lastMessage while we were not looking
+          // notification pass: peer sent a new lastMessage while we were not looking
           rows.forEach(r2 => {
-            if (!r2.lastMessage) return;
+            if (!r2.last || r2.isGroup) return;
             const prev = Chat._seenLast[r2.id];
-            if (prev && prev !== r2.lastMessage) Chat2.notifyIncoming('@' + (r2.usernames[r2.otherId] || 'user'), '@' + (r2.usernames[r2.otherId] || 'user'), r2.lastMessage);
-            Chat._seenLast[r2.id] = r2.lastMessage;
+            if (prev && prev !== r2.last && !r2.fromMe) Chat2.notifyIncoming(r2.name, r2.name, r2.last);
+            Chat._seenLast[r2.id] = r2.last;
           });
           rows.sort((a, b) => b.at - a.at);
-          convsEl.innerHTML = rows.length ? rows.map(r2 => `<div class="ctx-item ch-conv ${r2.id === convId ? 'on' : ''}" data-c="${r2.id}" data-o="${esc(r2.otherId)}" data-un="${esc(r2.usernames[r2.otherId] || 'user')}">
-              <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((r2.usernames[r2.otherId] || 'u')[0].toUpperCase())}</span>
-              <span style="flex:1;margin-left:8px;min-width:0"><b style="font-size:12.5px">@${esc(r2.usernames[r2.otherId] || 'user')}</b><br><small style="color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:190px">${esc(r2.lastMessage || 'Say hello 👋')}</small></span></div>`).join('')
-            : '<div class="ch-emptylist">No conversations yet.<br>Search a username above to start one.</div>';
+          if (!rows.length) {
+            convsEl.innerHTML = `<div class="ch-emptylist">No chats yet.<br>Search a username above to start one — or create a group with the 👥 button.</div>`;
+          } else {
+            convsEl.innerHTML = rows.map(r2 => {
+              const ava = r2.isGroup
+                ? `<span class="ch-ava" style="background:linear-gradient(135deg,#7c9cf5,#2f6feb)">${ic('users', 15)}</span>`
+                : `<span class="ch-ava" style="background:${Chat.avatarStyle(r2.otherId)}">${esc((r2.name.replace('@', '') || 'u')[0].toUpperCase())}</span>`;
+              const time = r2.at ? Chat2.fmtTime(r2.at) : '';
+              return `<div class="ch-item ${r2.id === convId ? 'on' : ''}" data-c="${r2.id}" data-g="${r2.isGroup ? 1 : 0}" data-o="${esc(r2.otherId || '')}" data-n="${esc(r2.name)}">
+                ${ava}
+                <span class="ch-item-mid"><span class="ch-item-top"><b>${esc(r2.name)}</b><small class="${r2.unread ? 'hot' : ''}">${time}</small></span>
+                <span class="ch-item-bot"><small>${r2.fromMe ? '<i class="you">You:</i> ' : ''}${esc(r2.last || (r2.isGroup ? 'New group' : 'Say hello 👋'))}</small>${r2.unread ? '<span class="ch-unread">1</span>' : ''}</span></span>
+              </div>`;
+            }).join('');
+          }
           convsEl.querySelectorAll('[data-c]').forEach(row => row.addEventListener('click', () => {
-            Chat.openWith({ uid: row.dataset.o, username: row.dataset.un, displayName: row.dataset.un });
+            if (row.dataset.g === '1') Chat.openGroupConv(row.dataset.c, row.dataset.n);
+            else Chat.openWith({ uid: row.dataset.o, username: row.dataset.n, displayName: row.dataset.n });
           }));
+          // midnight sweep for every conversation I am in (cheap: one query each)
+          rows.slice(0, 10).forEach(r2 => Chat.sweepExpired(r2.id));
         }, err => {
-          convsEl.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Firestore rules needed for conversations — deploy the updated rules file (README §Chat).</div>`;
+          convsEl.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Cannot load chats (${esc(err.code || 'error')}).<br><b>Fix:</b> publish the v3.11 rules — Firebase Console → Firestore Database → Rules → paste → Publish.</div>`;
         });
+      side.querySelector('[data-a=newgroup]').addEventListener('click', () => ChatPlus.newGroupModal(() => {}));
       side.querySelector('[data-a=blocklist]').addEventListener('click', openBlocklist);
     }
 
@@ -12720,30 +12937,44 @@ Apps.register({
     /* ---------- conversation view ---------- */
     Chat._onConv = async (id, o) => {
       convId = id; other = o;
-      if (await isBlocked(o.uid)) { main.innerHTML = `<div class="ch-empty">${ic('alert', 30)}<b>You blocked this user</b><p>Unblock them in Settings → Chat to exchange messages.</p></div>`; return; }
+      if (isMobile()) body.classList.add('chat-open');
+      if (await isBlocked(o.uid)) { main.innerHTML = `<div class="ch-empty">${ic('lock', 30)}<b>You blocked this user</b><p>Unblock them to exchange messages.</p></div>`; return; }
       main.innerHTML = `
         <div class="ch-c-head">
           <button class="ibtn ch-back" data-a="back">${ic('arrow-left', 15)}</button>
-          <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((o.username || 'u')[0].toUpperCase())}</span>
-          <div style="flex:1;min-width:0"><b style="font-size:13px">@${esc(o.username)}</b><br><small class="ch-presence" data-a="presence" style="color:var(--text-3)">Offline</small></div>
+          <span class="ch-ava" style="background:${Chat.avatarStyle(o.uid || id)}">${esc((o.username || 'c')[0].toUpperCase())}</span>
+          <div style="flex:1;min-width:0"><b>@${esc(o.username)}</b><br><small class="ch-presence" data-a="presence" style="color:var(--text-3)">connecting…</small></div>
           <button class="ibtn" data-a="callaudio" title="Voice call (WebRTC + STUN; TURN may be needed on strict NATs)">${ic('phone', 14)}</button>
           <button class="ibtn" data-a="callvideo" title="Video call (WebRTC)">${ic('video', 14)}</button>
-          <button class="ibtn" data-a="block" title="Block user">${ic('alert', 14)}</button>
+          <button class="ibtn" data-a="block" title="Block user">${ic('lock', 14)}</button>
           <button class="ibtn" data-a="report" title="Report abuse">${ic('flag', 14)}</button>
         </div>
+        <div class="ch-expiry">${ic('clock', 12)} Messages auto-delete every night at <b>12:00 AM</b> — storage saver. Nothing stays past midnight.</div>
         <div class="ch-msgs" data-a="msgs"></div>
-        <div class="ch-typing" data-a="typing" style="display:none;height:16px;font-size:11px;color:var(--text-3);padding:0 14px"></div>
-        <div data-a="replychip" style="display:none;align-items:center;gap:8px;margin:0 14px 6px;padding:6px 10px;background:var(--panel);border:1px solid var(--stroke);border-radius:8px;font-size:11.5px">
-          <span data-a="replytxt" style="flex:1;min-width:0;color:var(--text-2)"></span>
+        <div class="ch-typing" data-a="typing" style="display:none"></div>
+        <div data-a="replychip" class="ch-replychip" style="display:none">
+          <span data-a="replytxt" style="flex:1;min-width:0"></span>
           <button class="ibtn" data-a="replyx" title="Cancel reply">${ic('x', 12)}</button>
         </div>
         <div class="ch-input">
-          <input class="input" data-a="text" placeholder="Message @${esc(o.username)}" maxlength="2000">
-          <button class="btn primary" data-a="send">${ic('send', 14)} Send</button>
-        </div>`;
-    main.querySelector('[data-a=back]').addEventListener('click', () => { convId = null; main.innerHTML = `<div class="ch-empty">${ic('user', 34)}<b>CloudDesk Chat</b><p>Select or start a conversation.</p></div>`; });
+          <button class="ibtn" data-a="emoji" title="Emoji">${ic('smile', 16)}</button>
+          <button class="ibtn" data-a="attach" title="Attach file">${ic('paperclip', 15)}</button>
+          <textarea class="ch-ta" data-a="text" rows="1" placeholder="Type a message" maxlength="2000"></textarea>
+          <button class="ibtn" data-a="mic" title="Voice message">${ic('mic', 15)}</button>
+          <button class="ch-sendbtn" data-a="send" title="Send">${ic('send', 15)}</button>
+        </div>
+        <div class="emoji-pick ch-emoji" data-a="emojipick"></div>`;
+    main.querySelector('[data-a=back]').addEventListener('click', () => {
+        body.classList.remove('chat-open');
+        convId = null; other = null;
+        main.innerHTML = `<div class="ch-empty">${ic('user', 34)}<b>CloudChat</b><p>Select a chat on the left, or search for someone to start talking.</p></div>`;
+        if (convUnsub) { try { convUnsub(); } catch (e) {} convUnsub = null; }
+        if (convDocUnsub) { try { convDocUnsub(); } catch (e) {} convDocUnsub = null; }
+        Chat2.stopPresence(); if (Chat2._presUnsub) { try { Chat2._presUnsub(); } catch (e) {} }
+        Chat2.Calls.stop();
+      });
       main.querySelector('[data-a=block]').addEventListener('click', async () => {
-        if (await Modal.confirm('Block @' + o.username + '?', 'They will not be able to message you and you will not see their messages. You can unblock anytime in Settings → Chat.', true)) {
+        if (await Modal.confirm('Block @' + o.username + '?', 'They will not be able to message you and you will not see their messages. You can unblock anytime.', true)) {
           await Cloud.db.collection('users').doc(State.user.id).collection('blocks').doc(o.uid).set({ username: o.username, at: Date.now() });
           Notify.toast('Blocked', '@' + o.username + ' is blocked.', 'lock');
           Chat._onConv(convId, o);
@@ -12758,25 +12989,40 @@ Apps.register({
         } catch (e) { Notify.toast('Report failed', esc(e.message), 'alert'); }
       });
       const msgs = main.querySelector('[data-a=msgs]');
-      const text = main.querySelector('[data-a=text]');
+      const ta = main.querySelector('[data-a=text]');
       const typingEl = main.querySelector('[data-a=typing]');
+      const sendBtn = main.querySelector('[data-a=send]');
+      const micBtn = main.querySelector('[data-a=mic]');
       Chat2.setReply(null);
       Chat2.ensureDesktopPermission();
       main.querySelector('[data-a=replyx]').addEventListener('click', () => Chat2.setReply(null));
-      const send = async () => {
-        const v = text.value.trim();
+      // emoji palette in the composer
+      Chat2.wireEmojiPicker(main.querySelector('[data-a=emojipick]'), main.querySelector('[data-a=emoji]'), ta);
+      const doSend = async () => {
+        const v = ta.value.trim();
         if (!v || !convId) return;
-        text.value = '';
-        try { await Chat2.sendWithReply(convId, v, other.uid); } catch (e) { Notify.toast('Send failed', esc(e.message), 'alert'); text.value = v; }
+        ta.value = ''; ta.style.height = 'auto';
+        Chat2.morphComposer(ta, sendBtn, micBtn);
+        try { await Chat2.sendWithReply(convId, v, other.uid); }
+        catch (e) {
+          Notify.toast('Send failed', e.code === 'permission-denied'
+            ? 'Firestore denied the send (permission-denied). Publish the v3.11 rules: Firebase Console → Firestore → Rules → paste → Publish.'
+            : esc(e.message || ''), 'alert');
+          ta.value = v; Chat2.morphComposer(ta, sendBtn, micBtn);
+        }
       };
-      main.querySelector('[data-a=send]').addEventListener('click', send);
-      text.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
-      // typing indicator (conversation doc field, self-clearing)
-      text.addEventListener('input', () => {
+      sendBtn.addEventListener('click', doSend);
+      ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } });
+      ta.addEventListener('input', () => {
+        Chat2.morphComposer(ta, sendBtn, micBtn);
+        ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 110) + 'px';
         clearTimeout(Chat._typingT);
         Cloud.db.collection('conversations').doc(convId).set({ typing: { [State.user.id]: true } }, { merge: true }).catch(() => {});
         Chat._typingT = setTimeout(() => { Cloud.db.collection('conversations').doc(convId).set({ typing: { [State.user.id]: false } }, { merge: true }).catch(() => {}); }, 2500);
       });
+      // attach + mic (native, no MutationObserver)
+      ChatPlus.wireAttach(main.querySelector('[data-a=attach]'), convId);
+      ChatPlus.wireMic(main.querySelector('[data-a=mic]'), convId);
       // real-time messages (recent first page of 50, ordered)
       if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } }
       convUnsub = Cloud.db.collection('conversations').doc(convId).collection('messages').orderBy('createdAt', 'desc').limit(50)
@@ -12785,48 +13031,119 @@ Apps.register({
           snap.forEach(d => { const m2 = d.data(); rows.push({ id: d.id, ...m2 }); });
           rows.reverse();
           Chat2._oldest = rows.length ? rows[0] : null;
-          msgs.innerHTML = rows.length ? rows.map(m2 => Chat2.renderBubble(m2)).join('')
-            : `<div class="ch-emptylist">This is the beginning of your conversation with @${esc(o.username)}.</div>`;
-          msgs.querySelectorAll('.ch-daysep').forEach(x => x.remove());
+          msgs.innerHTML = rows.length ? rows.map(m2 => Chat2.renderBubble(m2, other)).join('')
+            : `<div class="ch-emptylist">This is the beginning of your conversation with @${esc(o.username)}.<br><small>Messages here auto-delete at midnight — keep the chat light.</small></div>`;
           Chat2.applyDateSeparators(msgs);
-          Chat2._wireActions(msgs, convId);
+          Chat2._wireActions(msgs, convId, other);
           msgs.scrollTop = msgs.scrollHeight;
           Chat.markRead(convId);
+          Chat2.writeReceipts(convId, rows);
         }, err => {
-          msgs.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Cannot load messages — deploy the conversation Firestore rules (README §Chat).</div>`;
+          msgs.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Cannot load messages (${esc(err.code || 'error')}).<br><b>Fix:</b> publish the v3.11 rules — Firebase Console → Firestore → Rules → paste → Publish.</div>`;
         });
       Chat.unsub.push(convUnsub);
       // typing indicator listener
-      Cloud.db.collection('conversations').doc(convId).onSnapshot(d => {
+      convDocUnsub = Cloud.db.collection('conversations').doc(convId).onSnapshot(d => {
         const t2 = d.data() && d.data().typing || {};
         const they = Object.keys(t2).find(u2 => u2 !== State.user.id && t2[u2]);
         typingEl.style.display = they ? '' : 'none';
-        if (they) typingEl.textContent = '@' + (other.username) + ' is typing…';
+        if (they) typingEl.innerHTML = Chat2.typingDots('@' + (other.username));
       }, () => {});
-      // presence (v3.10) — honest: based on the peer's own meta.lastActive heartbeat
+      // presence — honest: based on the peer's own meta.lastActive heartbeat
       Chat2.startPresence(convId);
       const presEl = main.querySelector('[data-a=presence]');
       Chat2._presUnsub = Chat2.watchPeerPresence(convId, o.uid, st => {
         if (!presEl) return;
-        presEl.textContent = st.online ? 'Online' : (st.lastActive && st.lastActive.toMillis ? 'Last seen ' + new Date(st.lastActive.toMillis()).toLocaleString() : 'Offline');
+        presEl.textContent = st.online ? 'online' : (st.lastActive && st.lastActive.toMillis ? 'last seen ' + Chat2.fmtTime(st.lastActive.toMillis()) : 'offline');
         presEl.style.color = st.online ? 'var(--ok,#16a34a)' : 'var(--text-3)';
       });
-      // calls (v3.10) — WebRTC with Firestore signaling
+      // calls — WebRTC with Firestore signaling
       const startCall = kind => Chat2.Calls.start(convId, kind, o.uid, '@' + o.username).catch(e => Notify.toast('Call failed', esc(e.message || e), 'alert'));
       main.querySelector('[data-a=callaudio]').addEventListener('click', () => startCall('audio'));
       main.querySelector('[data-a=callvideo]').addEventListener('click', () => startCall('video'));
       Chat2.Calls.watchIncoming(convId);
       // load-older button (cursor pagination)
       const olderBtn = document.createElement('button');
-      olderBtn.className = 'btn'; olderBtn.style.cssText = 'margin:8px auto;display:block;font-size:11px';
-      olderBtn.textContent = 'Load earlier messages';
+      olderBtn.className = 'btn ch-older'; olderBtn.textContent = 'Load earlier messages';
       olderBtn.addEventListener('click', async () => {
         olderBtn.disabled = true; olderBtn.textContent = 'Loading…';
-        const got = await Chat2.loadOlder(convId, Chat2._oldest, msgs).catch(e => { Notify.toast('History failed', esc(e.message || e), 'alert'); return 0; });
+        const got = await Chat2.loadOlder(convId, Chat2._oldest, msgs, other).catch(e => { Notify.toast('History failed', esc(e.message || e), 'alert'); return 0; });
         olderBtn.disabled = false; olderBtn.textContent = got ? 'Load earlier messages' : 'No earlier messages';
         if (!got) setTimeout(() => olderBtn.remove(), 1500);
       });
       msgs.parentNode.insertBefore(olderBtn, msgs);
+      // sweep this conversation now + while it is open (midnight policy)
+      Chat.sweepExpired(convId);
+      if (!Chat._sweepT) Chat._sweepT = setInterval(() => { if (convId) Chat.sweepExpired(convId); }, 90000);
+    };
+
+    /* ---------- group conversations (unified view) ---------- */
+    Chat.openGroupConv = async (gid, gname) => {
+      if (isMobile()) body.classList.add('chat-open');
+      convId = gid; other = { username: gname, uid: gid, group: true };
+      main.innerHTML = `
+        <div class="ch-c-head">
+          <button class="ibtn ch-back" data-a="back">${ic('arrow-left', 15)}</button>
+          <span class="ch-ava" style="background:linear-gradient(135deg,#7c9cf5,#2f6feb)">${ic('users', 15)}</span>
+          <div style="flex:1;min-width:0"><b>${esc(gname)}</b><br><small style="color:var(--text-3)">Group conversation · everyone sees messages</small></div>
+        </div>
+        <div class="ch-expiry">${ic('clock', 12)} Messages auto-delete every night at <b>12:00 AM</b> — storage saver.</div>
+        <div class="ch-msgs" data-a="gmsgs"></div>
+        <div class="ch-typing" data-a="typing" style="display:none"></div>
+        <div data-a="replychip" class="ch-replychip" style="display:none">
+          <span data-a="replytxt" style="flex:1;min-width:0"></span>
+          <button class="ibtn" data-a="replyx" title="Cancel reply">${ic('x', 12)}</button>
+        </div>
+        <div class="ch-input">
+          <button class="ibtn" data-a="emoji" title="Emoji">${ic('smile', 16)}</button>
+          <button class="ibtn" data-a="attach" title="Attach file">${ic('paperclip', 15)}</button>
+          <textarea class="ch-ta" data-a="text" rows="1" placeholder="Type a message" maxlength="2000"></textarea>
+          <button class="ibtn" data-a="mic" title="Voice message">${ic('mic', 15)}</button>
+          <button class="ch-sendbtn" data-a="send" title="Send">${ic('send', 15)}</button>
+        </div>
+        <div class="emoji-pick ch-emoji" data-a="emojipick"></div>`;
+      const msgs = main.querySelector('[data-a=gmsgs]');
+      const ta = main.querySelector('[data-a=text]');
+      const sendBtn = main.querySelector('[data-a=send]');
+      const micBtn = main.querySelector('[data-a=mic]');
+      Chat2.setReply(null);
+      main.querySelector('[data-a=replyx]').addEventListener('click', () => Chat2.setReply(null));
+      Chat2.wireEmojiPicker(main.querySelector('[data-a=emojipick]'), main.querySelector('[data-a=emoji]'), ta);
+      main.querySelector('[data-a=back]').addEventListener('click', () => {
+        body.classList.remove('chat-open');
+        convId = null;
+        main.innerHTML = '<div class="ch-empty">Group closed.</div>';
+        if (ChatPlus._groupMsgUnsub) { try { ChatPlus._groupMsgUnsub(); } catch (e) {} ChatPlus._groupMsgUnsub = null; }
+      });
+      const doSend = async () => {
+        const v = ta.value.trim();
+        if (!v) return;
+        ta.value = ''; ta.style.height = 'auto';
+        Chat2.morphComposer(ta, sendBtn, micBtn);
+        try { await Chat2.sendWithReply(gid, v, null); }
+        catch (e) { Notify.toast('Send failed', esc(e.message || e.code || ''), 'alert'); ta.value = v; Chat2.morphComposer(ta, sendBtn, micBtn); }
+      };
+      sendBtn.addEventListener('click', doSend);
+      ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } });
+      ta.addEventListener('input', () => { Chat2.morphComposer(ta, sendBtn, micBtn); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 110) + 'px'; });
+      ChatPlus.wireAttach(main.querySelector('[data-a=attach]'), gid);
+      ChatPlus.wireMic(main.querySelector('[data-a=mic]'), gid);
+      try {
+        ChatPlus._groupMsgUnsub && ChatPlus._groupMsgUnsub();
+        ChatPlus._groupMsgUnsub = Cloud.db.collection('conversations').doc(gid).collection('messages').orderBy('createdAt', 'desc').limit(60)
+          .onSnapshot(snap => {
+            const rows = [];
+            snap.forEach(d2 => rows.push({ id: d2.id, ...d2.data() }));
+            rows.reverse();
+            msgs.innerHTML = rows.length ? rows.map(r2 => Chat2.renderBubble(r2, other)).join('')
+              : '<div class="ch-emptylist">No messages yet. Start the conversation!</div>';
+            Chat2.applyDateSeparators(msgs);
+            Chat2._wireActions(msgs, gid, other);
+            msgs.scrollTop = msgs.scrollHeight;
+            Chat2.writeReceipts(gid, rows);
+          }, err2 => { msgs.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Cannot load messages (${esc(err2.code || '')}). Publish the v3.11 rules.</div>`; });
+      } catch (e2) { /* offline */ }
+      Chat.sweepExpired(gid);
     };
 
     /* ---------- blocklist manager ---------- */
@@ -12849,7 +13166,13 @@ Apps.register({
     }
 
     boot();
-    win.beforeClose = () => { if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } convUnsub = null; } Chat2.stopPresence(); if (Chat2._presUnsub) { try { Chat2._presUnsub(); } catch (e) {} } Chat2.Calls.stop(); return true; };
+    win.beforeClose = () => {
+      if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } convUnsub = null; }
+      if (convDocUnsub) { try { convDocUnsub(); } catch (e) {} convDocUnsub = null; }
+      Chat2.stopPresence(); if (Chat2._presUnsub) { try { Chat2._presUnsub(); } catch (e) {} }
+      Chat2.Calls.stop();
+      return true;
+    };
   },
 });
 
@@ -14668,36 +14991,49 @@ function initAdminManagement() {
   else document.addEventListener('DOMContentLoaded', ready);
 })();
 /* ==================================================================
-   CloudDesk v3.6 — Chat: file sharing, voice messages, group chats
-   - sendMessage gains an `extra` payload (attachment/audio) with strict
-     size caps (700 KB base64 per message — Firestore 1 MB doc limit)
-   - Per-conversation Shared strip: image previews, file downloads,
-     voice players — rendered from its own messages query, no conflict
-     with the original bubble list
-   - Groups: create with name + members → grp_ conversation docs,
-     separate list section, group conversation view
-   - Mic-denied / oversize → honest errors, no fake sending
+   CloudDesk v3.11 — CloudChat helpers: attachments, voice notes, groups
+   Slim module: p22 owns the WhatsApp-style UI; everything here is the
+   Firestore write layer the UI calls.
+
+   Rules alignment (firestore.rules v3.11): messages may be messageType
+   'text' | 'file' | 'audio'; attachment maps are limited to the keys
+   name/mime/data/size with ≤700 KB base64 payloads (Firestore 1 MiB doc
+   limit); every send carries expiresAt = next local midnight so the
+   nightly sweep can clean up. Mic-denied / oversize → honest errors.
    ================================================================== */
 
 const ChatPlus = {
   unsubscribeAll() {
     try { this._groupListUnsub && this._groupListUnsub(); } catch (e) { /* already gone */ }
     try { this._groupMsgUnsub && this._groupMsgUnsub(); } catch (e) { /* already gone */ }
-    try { this._stripUnsub && this._stripUnsub(); } catch (e) { /* already gone */ }
-    this._groupListUnsub = this._groupMsgUnsub = this._stripUnsub = null;
+    this._groupListUnsub = this._groupMsgUnsub = null;
   },
 
   MAX_B64: 700000,
+  MAX_FILE: 500000,
 
+  /* file → inline attachment payload (data URL) */
+  fileToAttachment(file) {
+    return new Promise((res2, rej) => {
+      const r = new FileReader();
+      r.onload = () => res2({ name: file.name.slice(0, 120), mime: (file.type || 'application/octet-stream').slice(0, 100), data: r.result, size: file.size });
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  },
+
+  /* unified send: text / file / audio — every message gets expiresAt */
   async sendMessageExtra(convId, text, extra) {
     text = (text || '').trim().slice(0, 500);
     const ref = Cloud.db.collection('conversations').doc(convId).collection('messages').doc();
     const doc = {
       senderId: State.user.id,
+      senderName: (State.user.usernameLowercase || State.user.username || 'user').slice(0, 60),
       text: text || (extra && extra.attachment ? '📎 ' + extra.attachment.name : extra && extra.audio ? '🎤 Voice message' : ''),
       messageType: extra && extra.audio ? 'audio' : extra && extra.attachment ? 'file' : 'text',
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       readBy: [State.user.id],
+      expiresAt: Chat.nextMidnight(),
     };
     if (extra && extra.attachment) doc.attachment = extra.attachment;
     if (extra && extra.audio) doc.audio = extra.audio;
@@ -14708,62 +15044,11 @@ const ChatPlus = {
     }, { merge: true });
   },
 
-  /* ---------- shared strip: files/images/voice for a conversation ---------- */
-  mountStrip(main, convId) {
-    if (main.querySelector('[data-cp=strip]')) return;
-    const strip = el('div', 'cp-strip');
-    strip.dataset.cp = 'strip';
-    strip.innerHTML = `<div class="cp-strip-head"><b>${ic('paperclip', 12)} Shared files</b><small>images preview · tap to download · voice messages</small></div><div class="cp-strip-list" data-cp="list"><small style="color:var(--text-3)">No files shared yet.</small></div>`;
-    const composer = main.querySelector('.ch-input');
-    if (composer) composer.parentNode.insertBefore(strip, composer);
-    const list = strip.querySelector('[data-cp=list]');
-    const render = snap => {
-      const rows = [];
-      snap.forEach(d => {
-        const m = d.data();
-        if (m.attachment) rows.push({ ...m.attachment, id: d.id, from: m.senderId });
-        else if (m.audio) rows.push({ audio: m.audio, id: d.id, from: m.senderId });
-      });
-      rows.sort((a, b) => b.id.localeCompare(a.id));
-      list.innerHTML = rows.length ? rows.slice(0, 12).map(r2 => `
-        <div class="cp-file">
-          ${r2.audio ? `<audio controls src="${esc(r2.audio)}" style="height:32px"></audio> <small>voice message</small>` :
-          r2.mime && r2.mime.startsWith('image/') ? `<img src="${esc(r2.data)}" alt="${esc(r2.name)}" style="height:44px;border-radius:8px;border:1px solid var(--stroke)"> <small>${esc(r2.name)}</small>` :
-          `<span class="tile" style="width:26px;height:26px;border-radius:7px">${ic('file-text', 13)}</span> <small>${esc(r2.name)}</small>`}
-          ${!r2.audio ? `<a class="btn sm" download="${esc(r2.name || 'file')}" href="${esc(r2.data)}">${ic('arrow-down', 12)} Save</a>` : ''}
-        </div>`).join('') : '<small style="color:var(--text-3)">No files shared yet.</small>';
-    };
-    try {
-      this._stripUnsub && this._stripUnsub();
-      this._stripUnsub = Cloud.db.collection('conversations').doc(convId).collection('messages')
-        .orderBy('createdAt', 'desc').limit(30)
-        .onSnapshot(s2 => { const frows = []; s2.forEach(d2 => { const m = d2.data(); if (m.attachment || m.audio) frows.push(d2); }); render({ forEach: f => frows.forEach(f => f(f)) }); }, () => { /* rules for file messages not deployed yet */ });
-    } catch (e) { /* offline */ }
-    // clean up when the conversation view is replaced
-    const mo = new MutationObserver(() => {
-      if (!main.isConnected || main.querySelector('[data-cp=strip]') !== strip) { this._stripUnsub && this._stripUnsub(); this._stripUnsub = null; mo.disconnect(); }
-    });
-    mo.observe(document.body, { childList: true, subtree: true });
-  },
-
-  fileToAttachment(file) {
-    return new Promise((res2, rej) => {
-      const r = new FileReader();
-      r.onload = () => res2({ name: file.name.slice(0, 120), mime: file.type || 'application/octet-stream', data: r.result, size: file.size });
-      r.onerror = rej;
-      r.readAsDataURL(file);
-    });
-  },
-
-  attachButton(main, convId) {
-    const composer = main.querySelector('.ch-input');
-    if (!composer || composer.querySelector('[data-cp=clip]')) return;
-    const clip = el('button', 'ibtn');
-    clip.dataset.cp = 'clip';
-    clip.title = 'Attach file';
-    clip.innerHTML = ic('paperclip', 15);
-    composer.insertBefore(clip, composer.firstChild);
-    clip.addEventListener('click', () => {
+  /* ---------- composer: attach button ---------- */
+  wireAttach(btn, convId) {
+    if (!btn || btn.dataset.wired === '1') return;
+    btn.dataset.wired = '1';
+    btn.addEventListener('click', () => {
       const inp = el('input');
       inp.type = 'file';
       inp.style.display = 'none';
@@ -14772,28 +15057,28 @@ const ChatPlus = {
         const f = inp.files[0];
         inp.remove();
         if (!f) return;
-        if (f.size > 500000) return Notify.toast('File too large', 'Inline chat files are capped at 500 KB (Firestore document limit). Larger sharing needs Firebase Storage — deploy storage.rules when ready.', 'alert');
+        if (f.size > this.MAX_FILE) return Notify.toast('File too large', 'Inline chat files are capped at 500 KB (Firestore document limit).', 'alert');
         try {
           const att = await this.fileToAttachment(f);
           if (att.data.length > this.MAX_B64) return Notify.toast('File too large', 'Encoded size exceeds the message cap.', 'alert');
           await this.sendMessageExtra(convId, '📎 ' + att.name, { attachment: att });
           Notify.toast('File shared', att.name, 'check');
-        } catch (e) { Notify.toast('Send failed', esc(e.code || e.message || ''), 'alert'); }
+        } catch (e) {
+          Notify.toast('Send failed', e.code === 'permission-denied'
+            ? 'Firestore denied the send (permission-denied). Publish the v3.11 rules: Firebase Console → Firestore → Rules → paste → Publish.'
+            : esc(e.code || e.message || ''), 'alert');
+        }
       });
       inp.click();
     });
   },
 
-  micButton(main, convId) {
-    const composer = main.querySelector('.ch-input');
-    if (!composer || composer.querySelector('[data-cp=mic]')) return;
-    const mic = el('button', 'ibtn');
-    mic.dataset.cp = 'mic';
-    mic.title = 'Voice message';
-    mic.innerHTML = ic('mic', 15);
-    composer.insertBefore(mic, composer.firstChild);
+  /* ---------- composer: voice message button ---------- */
+  wireMic(btn, convId) {
+    if (!btn || btn.dataset.wired === '1') return;
+    btn.dataset.wired = '1';
     let rec = null, chunks = [];
-    mic.addEventListener('click', async () => {
+    btn.addEventListener('click', async () => {
       if (rec && rec.state === 'recording') { rec.stop(); return; }
       if (!navigator.mediaDevices || !window.MediaRecorder) return Notify.toast('Voice unavailable', 'This browser does not expose audio recording.', 'alert');
       try {
@@ -14803,17 +15088,17 @@ const ChatPlus = {
         rec.ondataavailable = e2 => chunks.push(e2.data);
         rec.onstop = async () => {
           stream.getTracks().forEach(t2 => t2.stop());
-          mic.classList.remove('recording');
-          mic.innerHTML = ic('mic', 15);
+          btn.classList.remove('recording');
+          btn.innerHTML = ic('mic', 15);
           const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-          if (blob.size > 500000) return Notify.toast('Too long', 'Voice notes are capped at ~30 seconds inline (500 KB).', 'alert');
+          if (blob.size > this.MAX_FILE) return Notify.toast('Too long', 'Voice notes are capped at ~30 seconds inline (500 KB).', 'alert');
           const b64 = await new Promise(r2 => { const fr = new FileReader(); fr.onload = () => r2(fr.result); fr.readAsDataURL(blob); });
-          try { await this.sendMessageExtra(convId, '🎤 Voice message', { audio: b64 }); Notify.toast('Voice sent', 'Tap the strip to play it.', 'check'); }
+          try { await this.sendMessageExtra(convId, '🎤 Voice message', { audio: b64 }); Notify.toast('Voice sent', 'Tap the player in the chat to listen.', 'check'); }
           catch (e2) { Notify.toast('Send failed', esc(e2.code || e2.message || ''), 'alert'); }
         };
         rec.start();
-        mic.classList.add('recording');
-        mic.innerHTML = ic('alert', 15);
+        btn.classList.add('recording');
+        btn.innerHTML = ic('alert', 15);
         Notify.toast('Recording', 'Tap the mic again to send (max ~30 s).', 'mic');
       } catch (e2) {
         Notify.toast('Microphone blocked', 'CloudDesk was not allowed to record. Check the browser microphone permission and retry.', 'alert');
@@ -14822,12 +15107,16 @@ const ChatPlus = {
   },
 
   /* ---------- groups ---------- */
-  async createGroup(name, memberUids) {
+  async createGroup(name, memberUids, memberNames) {
     const ids = [...new Set([State.user.id, ...memberUids])];
-    const usernames = Object.fromEntries(ids.map(i2 => [i2, (State.user.id === i2 ? State.user.usernameLowercase || State.user.username : i2)]));
+    const usernames = Object.assign(
+      { [State.user.id]: State.user.usernameLowercase || State.user.username || 'user' },
+      memberNames || {}
+    );
     const id2 = 'grp_' + uid();
     await Cloud.db.collection('conversations').doc(id2).set({
       isGroup: true, name: name.slice(0, 60), participantIds: ids,
+      participantUsernames: usernames,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: State.user.id,
       lastMessage: 'Group created', lastMessageFrom: State.user.id,
       lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -14835,183 +15124,44 @@ const ChatPlus = {
     return id2;
   },
 
-  groupButton(side) {
-    if (side.querySelector('[data-cp=newgroup]')) return;
-    const b = el('button', 'ibtn');
-    b.dataset.cp = 'newgroup';
-    b.title = 'New group';
-    b.innerHTML = ic('users', 15);
-    // place next to the blocklist/settings cluster in the sidebar header
-    side.appendChild(b);
-    b.addEventListener('click', () => {
-      Modal.open({
-        title: 'New group chat',
-        body: `<div class="st-row"><span class="lab">Group name</span><input class="input" id="grp-name" maxlength="60" placeholder="Project team"></div>
-          <p style="font-size:11.5px;color:var(--text-3);margin:6px 0">Enter member usernames, comma-separated (they must have CloudDesk usernames):</p>
-          <input class="input" id="grp-members" placeholder="@alice, @bob">
-          <p style="font-size:11px;color:var(--text-3);margin-top:8px">Groups need the updated Firestore rules (participant lists of 2–50 are allowed).</p>`,
-        buttons: [
-          { label: 'Cancel', onClick: c => c() },
-          { label: 'Create group', primary: true, onClick: async (c, m) => {
-            const name = m.querySelector('#grp-name').value.trim();
-            const raw = m.querySelector('#grp-members').value.trim();
-            if (!name) return Notify.toast('Name required', 'Give the group a name.', 'alert');
-            const names = raw.split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
-            if (!names.length) return Notify.toast('Members required', 'Add at least one member.', 'alert');
-            if (names.length + 1 > 50) return Notify.toast('Too many members', 'Groups are capped at 50.', 'alert');
-            try {
-              // resolve usernames → uid via the usernames collection
-              const ids = [];
-              const unames = {};
-              for (const n2 of names) {
-                const d2 = await Cloud.db.collection('usernames').doc(n2).get();
-                if (!d2.exists) return Notify.toast('Unknown member', '@' + esc(n2) + ' has no CloudDesk username.', 'alert');
-                ids.push(d2.data().uid);
-                unames[d2.data().uid] = n2;
-              }
-              const gid = await this.createGroup(name, ids);
-              c();
-              Notify.toast('Group created', name + ' — members: ' + names.length, 'users');
-              if (this._refreshGroups) this._refreshGroups();
-            } catch (e2) {
-              Notify.toast('Group failed', (e2.code === 'permission-denied' ? 'Deploy the updated Firestore rules for groups. ' : '') + esc(e2.code || e2.message || ''), 'alert');
+  newGroupModal(onCreated) {
+    Modal.open({
+      title: 'New group chat',
+      body: `<div class="st-row"><span class="lab">Group name</span><input class="input" id="grp-name" maxlength="60" placeholder="Project team"></div>
+        <p style="font-size:11.5px;color:var(--text-3);margin:6px 0">Enter member usernames, comma-separated (they must have CloudDesk usernames):</p>
+        <input class="input" id="grp-members" placeholder="@alice, @bob">
+        <p style="font-size:11px;color:var(--text-3);margin-top:8px">Groups are capped at 50 members. Everyone in the group sees every message; messages auto-delete at midnight like all chats.</p>`,
+      buttons: [
+        { label: 'Cancel', onClick: c => c() },
+        { label: 'Create group', primary: true, onClick: async (c, m) => {
+          const name = m.querySelector('#grp-name').value.trim();
+          const raw = m.querySelector('#grp-members').value.trim();
+          if (!name) return Notify.toast('Name required', 'Give the group a name.', 'alert');
+          const names = raw.split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+          if (!names.length) return Notify.toast('Members required', 'Add at least one member.', 'alert');
+          if (names.length + 1 > 50) return Notify.toast('Too many members', 'Groups are capped at 50.', 'alert');
+          try {
+            // resolve usernames → uid via the usernames collection
+            const ids = [];
+            const unames = {};
+            for (const n2 of names) {
+              const d2 = await Cloud.db.collection('usernames').doc(n2).get();
+              if (!d2.exists) return Notify.toast('Unknown member', '@' + esc(n2) + ' has no CloudDesk username.', 'alert');
+              ids.push(d2.data().uid);
+              unames[d2.data().uid] = n2;
             }
-          } },
-        ],
-      });
+            const gid = await this.createGroup(name, ids, unames);
+            c();
+            Notify.toast('Group created', name + ' — members: ' + names.length, 'users');
+            if (onCreated) onCreated(gid, name);
+          } catch (e2) {
+            Notify.toast('Group failed', (e2.code === 'permission-denied' ? 'Publish the v3.11 Firestore rules first. ' : '') + esc(e2.code || e2.message || ''), 'alert');
+          }
+        } },
+      ],
     });
   },
-
-  /* groups list section (separate listener; own container so it never fights the pair list) */
-  mountGroupList(side, convsEl, openGroup) {
-    if (side.querySelector('[data-cp=groups]')) return;
-    const sec = el('div');
-    sec.dataset.cp = 'groups';
-    sec.innerHTML = `<div style="font-size:10.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;margin:10px 0 4px;padding:0 12px">Groups</div><div class="cp-grouplist" style="padding:0 6px"></div>`;
-    convsEl.parentNode.insertBefore(sec, convsEl);
-    const listEl = sec.querySelector('.cp-grouplist');
-    try {
-      this._groupListUnsub && this._groupListUnsub();
-      this._groupListUnsub = Cloud.db.collection('conversations').where('participantIds', 'array-contains', State.user.id)
-        .onSnapshot(snap => {
-          const rows = [];
-          snap.forEach(d2 => {
-            const c = d2.data();
-            if (c.isGroup && (c.participantIds || []).includes(State.user.id)) rows.push({ id: d2.id, name: c.name, last: c.lastMessage || '' });
-          });
-          listEl.innerHTML = rows.length ? rows.map(r2 => `<div class="ctx-item ch-conv" data-g="${r2.id}" data-n="${esc(r2.name)}">
-            <span class="tile" style="--tbg:linear-gradient(135deg,#2f6feb,#59c2ff);width:30px;height:30px;border-radius:50%;font-size:12px">${ic('users', 14)}</span>
-            <span style="flex:1;margin-left:8px;min-width:0"><b style="font-size:12.5px">${esc(r2.name)}</b><br><small style="color:var(--text-3)">${esc(r2.last.slice(0, 40))}</small></span></div>`).join('')
-            : '<small style="color:var(--text-3);padding:0 6px;display:block">No groups yet — use the 👥 button.</small>';
-          listEl.querySelectorAll('[data-g]').forEach(row => row.addEventListener('click', () => openGroup(row.dataset.g, row.dataset.n)));
-          this._refreshGroups = () => {};
-        }, () => { listEl.innerHTML = '<small style="color:var(--text-3);padding:0 6px;display:block">Groups appear once the updated rules are published.</small>'; });
-    } catch (e) { /* offline */ }
-  },
-
-  async openGroup(gid, name, main) {
-    main.innerHTML = `
-      <div class="ch-c-head">
-        <button class="ibtn ch-back" data-a="back">${ic('arrow-left', 15)}</button>
-        <span class="tile" style="--tbg:linear-gradient(135deg,#2f6feb,#59c2ff);width:30px;height:30px;border-radius:50%">${ic('users', 14)}</span>
-        <div style="flex:1;min-width:0"><b style="font-size:13px">${esc(name)}</b><br><small style="color:var(--text-3)">Group conversation · everyone in the group sees messages</small></div>
-        <button class="ibtn" data-a="gfiles" title="Shared files">${ic('paperclip', 14)}</button>
-      </div>
-      <div class="ch-msgs" data-a="gmsgs"></div>
-      <div class="ch-input">
-        <input class="input" data-a="gtext" placeholder="Message ${esc(name)}" maxlength="2000">
-        <button class="btn primary" data-a="gsend">${ic('send', 14)} Send</button>
-      </div>`;
-    const msgs = main.querySelector('[data-a=gmsgs]');
-    main.querySelector('[data-a=back]').addEventListener('click', () => { location.hash = ''; main.innerHTML = '<div class="ch-empty">Group closed.</div>'; });
-    const text = main.querySelector('[data-a=gtext]');
-    const send = async () => {
-      const v = text.value.trim();
-      if (!v) return;
-      text.value = '';
-      try { await this.sendMessageExtra(gid, v); } catch (e2) { Notify.toast('Send failed', esc(e2.message || e2.code || ''), 'alert'); text.value = v; }
-    };
-    main.querySelector('[data-a=gsend]').addEventListener('click', send);
-    text.addEventListener('keydown', e2 => { if (e2.key === 'Enter') send(); });
-    try {
-      this._groupMsgUnsub && this._groupMsgUnsub();
-      const q1 = Cloud.db.collection('conversations').doc(gid).collection('messages').orderBy('createdAt', 'desc').limit(60);
-      this._groupMsgUnsub = q1.onSnapshot(snap => {
-        const rows = [];
-        snap.forEach(d2 => rows.push({ id: d2.id, ...d2.data() }));
-        rows.reverse();
-        msgs.innerHTML = rows.length ? rows.map(r2 => `<div class="ch-msg me?x" style="${r2.senderId === State.user.id ? 'align-self:flex-end;background:var(--accent,#2f6feb);color:#fff' : 'align-self:flex-start;background:var(--hover)'};max-width:75%;border-radius:12px;padding:7px 11px;font-size:12.5px;margin-bottom:5px">
-          ${r2.senderId !== State.user.id ? `<small style="display:block;font-size:9.5px;opacity:.8">member</small>` : ''}${esc(r2.text || '')}
-          <small style="display:block;font-size:9px;opacity:.65;text-align:right">${r2.createdAt && r2.createdAt.toDate ? r2.createdAt.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>`).join('')
-          : '<div class="ch-emptylist">No messages yet. Start the conversation!</div>';
-        msgs.scrollTop = msgs.scrollHeight;
-      }, err2 => { msgs.innerHTML = `<div class="ch-emptylist" style="color:var(--err,#dc2626)">Messages need the updated rules. (${esc(err2.code || '')})</div>`; });
-    } catch (e2) { /* offline */ }
-    this.mountStrip(main, gid);
-  },
 };
-
-/* ---------- boot: extend the chat window factory ---------- */
-(function () {
-  const ready = () => {
-    try {
-      // 1. sendMessage supports extras (wrap, keep signature compatible)
-      const origSend = Chat.sendMessage;
-      Chat.sendMessage = function (convId, text, otherUid, extra) {
-        if (extra && (extra.attachment || extra.audio)) return ChatPlus.sendMessageExtra(convId, text, extra);
-        return origSend.call(this, convId, text, otherUid);
-      };
-      // 2. factory wrapper: attach/mic buttons + shared strip + group UI
-      const chat = Apps.get('chat');
-      if (!chat) return;
-      const origFactory = chat.factory;
-      chat.factory = function (body, win, args) {
-        origFactory.call(this, body, win, args);
-        try {
-          // the chat renders a setup screen first — attach extras reactively as
-          // the real sidebar / composer appear (works for username setup and later)
-          const attachAll = () => {
-            const side = body.querySelector('.ch-side');
-            const main = body.querySelector('.ch-main') || body;
-            if (side && !side.querySelector('[data-cp=newgroup]')) {
-              ChatPlus.groupButton(side);
-              const convsEl = [...side.children].find(c => c.className.includes('convlist') || c.className.includes('ch-conv')) || side.lastElementChild;
-              if (convsEl) ChatPlus.mountGroupList(side, convsEl, (gid, gname) => ChatPlus.openGroup(gid, gname, main));
-            }
-            const composer = main.querySelector('.ch-input');
-            if (composer && window.__cpConv && !composer.querySelector('[data-cp=clip]')) {
-              ChatPlus.attachButton(main, window.__cpConv);
-              ChatPlus.micButton(main, window.__cpConv);
-              ChatPlus.mountStrip(main, window.__cpConv);
-            }
-          };
-          attachAll();
-          new MutationObserver(attachAll).observe(body, { childList: true, subtree: true });
-        } catch (e) { console.warn('[v3.6] chat extras:', e); }
-      };
-      // track the active conversation id for the buttons: wrap _onConv
-      const origOnConv = Chat._onConv;
-      Chat._onConv = function (id, o) {
-        window.__cpConv = id;
-        const r = origOnConv.call(this, id, o);
-        try {
-          const chatWin = WinMan.allWins.find(w2 => w2.appId === 'chat');
-          if (chatWin) {
-            const main = chatWin.el.querySelector('[data-a=main]') || chatWin.el;
-            setTimeout(() => {
-              ChatPlus.attachButton(main, id);
-              ChatPlus.micButton(main, id);
-              ChatPlus.mountStrip(main, id);
-            }, 350);
-          }
-        } catch (e) { /* best effort */ }
-        return r;
-      };
-    } catch (e) { console.warn('[v3.6] chat plus init:', e); }
-  };
-  if (document.readyState !== 'loading') setTimeout(ready, 200);
-  else document.addEventListener('DOMContentLoaded', () => setTimeout(ready, 200));
-})();
 /* ==================================================================
    CloudDesk v3.6 — Clipboard history, Backup & Restore, Share Sessions
    - Clipboard History: records copies inside CloudDesk apps (local
@@ -15795,12 +15945,13 @@ const TransferEngine = {
   }
 };
 /* ==================================================================
-   CloudDesk — WhatsApp-style chat upgrades (v3.10)
+   CloudDesk v3.11 — CloudChat rendering & actions (WhatsApp-style)
 
    Adds, without duplicating p22/p32: presence (per-user meta.lastActive),
    reactions, replies, author edits (15-minute window), author deletion,
-   load-older pagination, message notifications (in-app + desktop), date
-   separators, and WebRTC voice/video calling with Firestore signaling.
+   read-receipt write-back, load-older pagination, message notifications,
+   date separators, emoji palette, typing dots, composer morphing, and
+   WebRTC voice/video calling with Firestore signaling.
 
    Honesty rules implemented here:
      - Ticks: one tick = Firestore accepted the write (sent). Two ticks =
@@ -15808,10 +15959,52 @@ const TransferEngine = {
        claimed because the web client has no reliable delivery signal.
      - Calls use Firestore signaling + STUN. A TURN server may be required
        for networks with symmetric NAT — this is stated in the call UI.
+     - Messages auto-delete at midnight: sends carry expiresAt; the sweep
+       in Chat.sweepExpired removes lapsed messages (rules authorize it).
    ================================================================== */
 
 const Chat2 = {
   _hb: null,
+
+  /* ---------- small format helpers ---------- */
+  fmtTime(ms) {
+    const d = new Date(ms);
+    const today = new Date().toDateString() === d.toDateString();
+    if (today) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const yest = new Date(Date.now() - 86400000).toDateString() === d.toDateString();
+    if (yest) return 'Yesterday';
+    return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  },
+
+  typingDots(name) {
+    return `<span class="ch-tdots"><i></i><i></i><i></i></span> <span style="font-size:11px;color:var(--text-3)">${esc(name)} is typing…</span>`;
+  },
+
+  /* composer: mic ↔ send morph, WhatsApp behaviour */
+  morphComposer(ta, sendBtn, micBtn) {
+    const has = ta.value.trim().length > 0;
+    sendBtn.style.display = has ? 'inline-flex' : 'none';
+    micBtn.style.display = has ? 'none' : 'inline-flex';
+  },
+
+  /* ---------- emoji picker (composer) ---------- */
+  EMOJI: ['😀','😁','😂','🤣','😊','😍','😘','😎','🤩','🥳','🙃','😴','🤔','🤗','😇','🙃','😢','😭','😤','😠','🤯','🥺','😱','🤡','👍','👎','👏','🙏','🤝','💪','👀','🔥','❤️','🧡','💛','💚','💙','💜','🖤','✨','🎉','🎂','🎁','☕','🍕','⚽','🚀','⭐'],
+  wireEmojiPicker(pickEl, toggleBtn, ta) {
+    if (!pickEl) return;
+    pickEl.innerHTML = this.EMOJI.map(e => `<button type="button" data-e="${e}">${e}</button>`).join('');
+    toggleBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      pickEl.style.display = pickEl.style.display === 'flex' ? 'none' : 'flex';
+    });
+    pickEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-e]');
+      if (!b) return;
+      ta.value = (ta.value || '') + b.dataset.e;
+      ta.focus();
+      ta.dispatchEvent(new Event('input'));
+    });
+    document.addEventListener('click', ev => { if (!pickEl.contains(ev.target) && ev.target !== toggleBtn) pickEl.style.display = 'none'; });
+  },
 
   /* ---------- presence (via conversations/{id}/meta/{uid}.lastActive) ---------- */
   startPresence(convId) {
@@ -15867,20 +16060,37 @@ const Chat2 = {
     if (chip) {
       if (!t) { chip.style.display = 'none'; return; }
       chip.style.display = 'flex';
-      chip.querySelector('[data-a=replytxt]').textContent = '↩ Replying to ' + t.from + ': ' + t.text.slice(0, 80);
+      chip.querySelector('[data-a=replytxt]').innerHTML = '↩ Replying to <b>' + esc(t.from) + '</b>: ' + esc(t.text.slice(0, 80));
+      const ta = chip.closest('.ch-main') && chip.closest('.ch-main').querySelector('[data-a=text]');
+      if (ta) setTimeout(() => ta.focus(), 30);
     }
   },
   async sendWithReply(convId, text, peerUid) {
-    const base = { senderId: State.user.id, messageType: 'text', text, readBy: [State.user.id], createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+    const base = { senderId: State.user.id, messageType: 'text', text, readBy: [State.user.id], createdAt: firebase.firestore.FieldValue.serverTimestamp(), expiresAt: Chat.nextMidnight() };
     if (this.replyTarget) {
-      base.replyTo = { id: this.replyTarget.id, from: this.replyTarget.from, text: String(this.replyTarget.text).slice(0, 120) };
+      base.replyTo = { id: String(this.replyTarget.id).slice(0, 64), from: String(this.replyTarget.from).slice(0, 60), text: String(this.replyTarget.text).slice(0, 160) };
       this.setReply(null);
     }
     await Cloud.db.collection('conversations').doc(convId).collection('messages').add(base);
+    await Cloud.db.collection('conversations').doc(convId).set({
+      lastMessage: text.slice(0, 120), lastMessageFrom: State.user.id,
+      lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+  },
+
+  /* ---------- read-receipt write-back: mark visible messages read ---------- */
+  async writeReceipts(convId, rows) {
+    const todo = rows.filter(m => m.senderId !== State.user.id && !(m.readBy || []).includes(State.user.id)).slice(0, 10);
+    if (!todo.length) return;
+    try {
+      const batch = Cloud.db.batch();
+      todo.forEach(m => batch.update(Cloud.db.collection('conversations').doc(convId).collection('messages').doc(m.id), { readBy: firebase.firestore.FieldValue.arrayUnion(State.user.id) }));
+      await batch.commit();
+    } catch (e) { /* rules or connectivity — ticks stay single, honest */ }
   },
 
   /* ---------- load older messages ---------- */
-  async loadOlder(convId, oldest, msgsEl) {
+  async loadOlder(convId, oldest, msgsEl, other) {
     if (!oldest || !oldest.createdAt) return 0;
     const snap = await Cloud.db.collection('conversations').doc(convId).collection('messages')
       .orderBy('createdAt', 'desc').startAfter(oldest.createdAt).limit(50).get();
@@ -15888,29 +16098,54 @@ const Chat2 = {
     const rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
     const prevHeight = msgsEl.scrollHeight;
     const frag = document.createElement('div');
-    frag.innerHTML = rows.reverse().map(m => Chat2.renderBubble(m)).join('');
+    frag.innerHTML = rows.reverse().map(m => this.renderBubble(m, other)).join('');
     msgsEl.prepend(frag);
+    this.applyDateSeparators(msgsEl);
     msgsEl.scrollTop = msgsEl.scrollHeight - prevHeight;
     return rows.length;
   },
 
-  /* ---------- shared bubble renderer (used by p22 and by loadOlder) ---------- */
-  renderBubble(m) {
-    const mine = m.senderId === State.user.id;
+  /* ---------- shared bubble renderer (WhatsApp-style) ---------- */
+  renderBubble(m, other) {
+    const me = State.user.id;
+    const mine = m.senderId === me;
     const ts = m.createdAt && m.createdAt.toMillis ? new Date(m.createdAt.toMillis()) : null;
     const tstr = ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     const day = ts ? ts.toDateString() : '';
-    const read = mine && (m.readBy || []).length > 1;
-    const edited = m.editedAt ? ' <i style="opacity:.6">(edited)</i>' : '';
+    const read = mine && (m.readBy || []).some(u => u !== me);
+    const edited = m.editedAt ? ' <span class="ch-edited">edited</span>' : '';
+    // group conversations: sender name above the bubble, colour-hashed
+    let senderLine = '';
+    if (!mine && other && other.group) {
+      const nm = (m.senderId || '').slice(0, 6);
+      senderLine = `<div class="ch-sender" style="color:${Chat.avatarStyle(m.senderId)}">${esc(m.senderName || ('user-' + nm))}</div>`;
+    }
+    // reply quote
+    const reply = m.replyTo ? `<div class="ch-quote"><b>${esc(m.replyTo.from)}</b><span>${esc(m.replyTo.text.slice(0, 90))}</span></div>` : '';
+    // body: text / file card / audio note
+    let body = '';
+    if (m.attachment) {
+      const a = m.attachment;
+      const isImg = a.mime && a.mime.startsWith('image/');
+      body = (m.text && m.text !== '📎 ' + a.name ? `<div style="margin-bottom:4px">${esc(m.text)}</div>` : '') +
+        (isImg
+          ? `<a href="${esc(a.data)}" download="${esc(a.name || 'image')}"><img class="ch-img" src="${esc(a.data)}" alt="${esc(a.name || 'image')}"></a>`
+          : `<a class="ch-file" href="${esc(a.data)}" download="${esc(a.name || 'file')}">${ic('file-text', 15)}<span><b>${esc(a.name || 'file')}</b><small>tap to save</small></span></a>`);
+    } else if (m.audio) {
+      body = `<audio controls preload="metadata" src="${esc(m.audio)}" class="ch-audio"></audio>`;
+    } else {
+      body = esc(m.text || '');
+    }
+    // reactions chips
     const reactions = m.reactions && Object.keys(m.reactions).length
       ? '<div class="ch-react">' + Object.entries(m.reactions).filter(([, v]) => v.length).map(([e, v]) => `<button class="ch-react-b" data-react="${esc(e)}" title="${esc(v.join(', '))}">${esc(e)} ${v.length}</button>`).join('') + '</div>' : '';
-    const reply = m.replyTo ? `<div class="ch-quote" style="border-left:3px solid var(--acc,#2f6feb);padding:3px 8px;margin-bottom:4px;border-radius:4px;background:var(--hover);font-size:11px;color:var(--text-3)">↩ <b>${esc(m.replyTo.from)}</b> ${esc(m.replyTo.text.slice(0, 70))}</div>` : '';
-    const acts = `<span class="ch-acts" data-mid="${esc(m.id)}" data-text="${esc(m.text || '')}" data-mine="${mine}" data-ts="${ts ? ts.getTime() : 0}">
-        <button class="ch-ab" data-ca="react" title="React">😊</button>
-        <button class="ch-ab" data-ca="reply" title="Reply">↩</button>
-        ${mine ? `<button class="ch-ab" data-ca="edit" title="Edit (own, 15 min)">✎</button><button class="ch-ab" data-ca="del" title="Delete">🗑</button>` : ''}
-      </span>`;
-    return `<div class="ch-msg ${mine ? 'me' : 'them'}" data-day="${esc(day)}"><div class="ch-bub">${reply}${esc(m.text || '')}${edited}${acts}${reactions}</div><small>${tstr}${mine ? (read ? ' ✓✓' : ' ✓') : ''}</small></div>`;
+    // hover action trigger (always visible on coarse pointers)
+    const acts = `<button class="ch-more" data-ca="menu" title="Message options">⌄</button>
+      <span class="ch-acts" data-mid="${esc(m.id)}" data-text="${esc((m.text || '').slice(0, 400))}" data-mine="${mine}" data-ts="${ts ? ts.getTime() : 0}"></span>`;
+    return `<div class="ch-msg ${mine ? 'me' : 'them'}" data-day="${esc(day)}">
+      ${senderLine}
+      <div class="ch-bub">${reply}${body}<span class="ch-meta">${tstr}${edited}${mine ? `<span class="ch-ticks">${read ? '<i class="rd">✓✓</i>' : '✓'}</span>` : ''}</span>${acts}${reactions}
+    </div></div>`;
   },
 
   /* ---------- notifications ---------- */
@@ -15922,17 +16157,16 @@ const Chat2 = {
     Notify.toast('New message — ' + convName, esc(from + ': ' + String(text).slice(0, 70)), 'message');
     try {
       if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification('CloudDesk Chat — ' + convName, { body: from + ': ' + String(text).slice(0, 120), icon: 'icons/icon-192.png' });
+        new Notification('CloudChat — ' + convName, { body: from + ': ' + String(text).slice(0, 120), icon: 'icons/icon-192.png' });
       }
     } catch (e) {}
   },
 
   /* ---------- message action wiring (delegated) ---------- */
-  _wireActions(msgsEl, convId) {
+  _wireActions(msgsEl, convId, other) {
     if (msgsEl.dataset.wired === '1') return;
     msgsEl.dataset.wired = '1';
     msgsEl.addEventListener('click', async e => {
-      const actBtn = e.target.closest('.ch-ab');
       const reactB = e.target.closest('.ch-react-b');
       if (reactB) {
         e.stopPropagation();
@@ -15940,25 +16174,51 @@ const Chat2 = {
         try { await this.toggleReaction(convId, mid, reactB.dataset.react); } catch (err) { Notify.toast('Reaction failed', esc(err.message || err), 'alert'); }
         return;
       }
-      if (!actBtn) return;
+      if (!e.target.closest('.ch-more') && !e.target.closest('.ch-bub')) return;
+      const msgEl = e.target.closest('.ch-msg');
+      if (!msgEl) return;
+      const acts = msgEl.querySelector('.ch-acts');
+      if (!acts) return;
       e.stopPropagation();
-      const acts = actBtn.closest('.ch-acts');
       const mid = acts.dataset.mid, mine = acts.dataset.mine === 'true', text = acts.dataset.text, ts = parseInt(acts.dataset.ts, 10) || 0;
-      const kind = actBtn.dataset.ca;
-      if (kind === 'react') {
-        const emoji = prompt('React with an emoji (e.g. 👍 ❤️ 😂 😮 😢):', '👍');
-        if (!emoji) return;
-        try { await this.toggleReaction(convId, mid, emoji.trim().slice(0, 8)); } catch (err) { Notify.toast('Reaction failed', esc(err.message || err), 'alert'); }
-      } else if (kind === 'reply') {
-        this.setReply({ id: mid, from: mine ? 'you' : (typeof otherUsernameLabel !== 'undefined' ? otherUsernameLabel : '@them'), text });
+      this.openMsgMenu(e.clientX, e.clientY, convId, mid, { mine, text, ts, other });
+    });
+  },
+
+  /* ---------- WhatsApp-style message context menu + reaction bar ---------- */
+  openMsgMenu(x, y, convId, mid, info) {
+    document.querySelectorAll('.ch-ctxmenu').forEach(x2 => x2.remove());
+    const menu = el('div', 'ch-ctxmenu');
+    const canEdit = info.mine && Date.now() - info.ts <= 15 * 60 * 1000;
+    const reactBar = `<div class="ch-quickreact">${['👍', '❤️', '😂', '😮', '😢', '🙏'].map(e2 => `<button data-qr="${e2}" title="React ${e2}">${e2}</button>`).join('')}</div>`;
+    menu.innerHTML = `${reactBar}
+      <button data-m="reply">↩ Reply</button>
+      <button data-m="copy">⧉ Copy text</button>
+      ${info.mine ? `<button data-m="edit" ${canEdit ? '' : 'disabled'}>✎ Edit${canEdit ? '' : ' (15 min passed)'}</button>
+      <button data-m="del" class="danger">🗑 Delete</button>` : ''}`;
+    document.body.appendChild(menu);
+    const mw = menu.offsetWidth || 190, mh = menu.offsetHeight || 150;
+    menu.style.left = clamp(x, 8, innerWidth - mw - 8) + 'px';
+    menu.style.top = clamp(y, 8, innerHeight - mh - 8) + 'px';
+    const close = () => { menu.remove(); document.removeEventListener('click', close, true); };
+    setTimeout(() => document.addEventListener('click', close, true), 10);
+    menu.addEventListener('click', async e => {
+      const qr = e.target.closest('[data-qr]');
+      if (qr) { close(); try { await this.toggleReaction(convId, mid, qr.dataset.qr); } catch (err) { Notify.toast('Reaction failed', esc(err.message || err), 'alert'); } return; }
+      const b = e.target.closest('[data-m]');
+      if (!b) return;
+      const kind = b.dataset.m;
+      close();
+      if (kind === 'reply') {
+        this.setReply({ id: mid, from: info.mine ? 'you' : (info.other ? '@' + info.other.username : '@them'), text: info.text || 'attachment' });
+      } else if (kind === 'copy') {
+        try { await navigator.clipboard.writeText(info.text || ''); Notify.toast('Copied', 'Message text copied.', 'copy'); } catch (e2) { /* clipboard blocked */ }
       } else if (kind === 'edit') {
-        if (!mine) return;
-        if (Date.now() - ts > 15 * 60 * 1000) { Notify.toast('Edit window closed', 'Messages can be edited for 15 minutes after sending.', 'alert'); return; }
-        const nt = await Modal.prompt('Edit message', 'New text (1–2000 characters):', text);
+        if (!canEdit) { Notify.toast('Edit window closed', 'Messages can be edited for 15 minutes after sending.', 'alert'); return; }
+        const nt = await Modal.prompt('Edit message', 'New text (1–2000 characters):', info.text);
         if (nt === null) return;
         try { await this.editMessage(convId, mid, nt); } catch (err) { Notify.toast('Edit failed', esc(err.message || err), 'alert'); }
       } else if (kind === 'del') {
-        if (!mine) return;
         if (!(await Modal.confirm('Delete message?', 'The message will be removed for everyone in this conversation.', true))) return;
         try { await this.deleteMessage(convId, mid); } catch (err) { Notify.toast('Delete failed', esc(err.message || err), 'alert'); }
       }
@@ -15968,16 +16228,19 @@ const Chat2 = {
   /* ---------- date separators pass over the rendered list ---------- */
   applyDateSeparators(msgsEl) {
     if (!msgsEl) return;
+    msgsEl.querySelectorAll('.ch-daysep').forEach(x => x.remove());
     let last = null;
-    msgsEl.querySelectorAll('.ch-msg[data-day]').forEach(el => {
-      const d = el.dataset.day;
+    msgsEl.querySelectorAll('.ch-msg[data-day]').forEach(el2 => {
+      const d = el2.dataset.day;
       if (d && d !== last) {
         last = d;
+        const today = new Date().toDateString();
+        const yest = new Date(Date.now() - 86400000).toDateString();
+        const label = d === today ? 'TODAY' : d === yest ? 'YESTERDAY' : new Date(d).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
         const sep = document.createElement('div');
         sep.className = 'ch-daysep';
-        sep.style.cssText = 'text-align:center;font-size:11px;color:var(--text-3);margin:10px 0 6px';
-        sep.textContent = d === new Date().toDateString() ? 'Today' : d;
-        el.parentNode.insertBefore(sep, el);
+        sep.textContent = label;
+        el2.parentNode.insertBefore(sep, el2);
       }
     });
   },
@@ -16029,9 +16292,6 @@ const Chat2 = {
         pc.ontrack = ev => this._attachRemote(ev.streams[0]);
       }, () => {});
       this._unsubs.push(u1);
-      // caller timer → missed call marker
-      const u2 = ref.onSnapshot(() => {}, () => {});
-      this._unsubs.push(u2);
     },
 
     async accept(convId, callId, kind, peerName) {
@@ -16069,10 +16329,10 @@ const Chat2 = {
     },
     _renderUI(mode, kind, peerName, onEnd) {
       const old = document.querySelector('[data-a=callui]'); if (old) old.remove();
-      const el = document.createElement('div');
-      el.setAttribute('data-a', 'callui');
-      el.style.cssText = 'position:fixed;inset:auto 16px 16px auto;z-index:9500;background:var(--panel);border:1px solid var(--stroke);border-radius:14px;padding:16px;box-shadow:var(--shadow-win);min-width:250px';
-      el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+      const el2 = document.createElement('div');
+      el2.setAttribute('data-a', 'callui');
+      el2.style.cssText = 'position:fixed;inset:auto 16px 16px auto;z-index:9500;background:var(--panel);border:1px solid var(--stroke);border-radius:14px;padding:16px;box-shadow:var(--shadow-win);min-width:250px';
+      el2.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
           <div style="width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center">${ic(kind === 'video' ? 'video' : 'phone', 16)}</div>
           <div><b>${esc(peerName || 'Call')}</b><br><small style="color:var(--text-3)">${mode === 'outgoing' ? 'Calling…' : 'Connected'} · ${kind === 'video' ? 'Video' : 'Voice'} call</small></div>
         </div>
@@ -16082,9 +16342,9 @@ const Chat2 = {
           <button class="btn" data-a="endcall" style="background:var(--err,#dc2626);color:#fff">End</button>
         </div>
         <small style="display:block;margin-top:8px;color:var(--text-3);font-size:10.5px">Peer-to-peer via WebRTC (STUN). Some networks additionally need a TURN server — configure one before relying on calls across strict NATs.</small>`;
-      document.body.appendChild(el);
-      el.querySelector('[data-a=endcall]').addEventListener('click', onEnd);
-      el.querySelector('[data-a=mute]').addEventListener('click', e => this._mute(e.target, this._stream));
+      document.body.appendChild(el2);
+      el2.querySelector('[data-a=endcall]').addEventListener('click', onEnd);
+      el2.querySelector('[data-a=mute]').addEventListener('click', e => this._mute(e.target, this._stream));
     },
 
     /* listen for incoming calls on the currently open conversation */
@@ -16257,5 +16517,5 @@ Apps.register({
   boot();
 })();
 </script>
-<script>window.CD_BUILD="1797060121-v3.10";</script></body>
+<script>window.CD_BUILD="1797064369-v3.11";</script></body>
 </html>

@@ -260,7 +260,18 @@ Apps.register({
     const FEAT_ID = 'vscode';
     body.querySelector('[data-a=sort]').addEventListener('change', e => { sort = e.target.value; render(); });
     body.querySelector('[data-a=mine]').addEventListener('click', () => { view = view === 'library' ? 'grid' : 'library'; render(); });
+    // resilient wrapper: a catalogue/storage hiccup must show an error card,
+    // never a silently empty grid ("no apps in store")
     async function render() {
+      try { await renderUnsafe(); }
+      catch (e) {
+        console.error('store render:', e);
+        grid.innerHTML = `<div class="empty" style="width:100%;padding:30px 16px">${ic('alert', 40)}<b>The Store could not load its catalogue</b><p style="max-width:440px">${esc(String((e && e.message) || e))}. Try reopening the Store. Your installed apps and the built-in catalogue are unaffected.</p><button class="btn primary" data-rtry>Retry</button></div>`;
+        const rb = grid.querySelector('[data-rtry]');
+        if (rb) rb.addEventListener('click', () => render());
+      }
+    }
+    async function renderUnsafe() {
       const lib = await Store.library();
       const installed = await Apps.installedIds();
       const exts = EXTAPPS.catalog().map(a => ({ id: a.id, app: Apps.get(a.id) || null, ext: a }));

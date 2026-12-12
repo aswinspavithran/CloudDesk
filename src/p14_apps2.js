@@ -165,6 +165,20 @@ Apps.register({
     const START = 'clouddesk://start';
     const ENGINES = { google: q => 'https://www.google.com/search?q=' + encodeURIComponent(q), bing: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q), ddg: q => 'https://duckduckgo.com/?q=' + encodeURIComponent(q) };
     const engine = () => BR.cfg.searchEngine;
+    // Hosts that verifiably send X-Frame-Options/CSP frame-ancestors "deny":
+    // embedding is impossible from ANY web page (this is not a CloudDesk
+    // limitation — even plain HTML cannot iframe them). They go straight to
+    // the honest fallback instead of showing a silent blank frame.
+    const KNOWN_BLOCKED = /(^|\.)(google\.[a-z.]+|youtube\.com|facebook\.com|instagram\.com|x\.com|twitter\.com|whatsapp\.com|amazon\.[a-z.]+|netflix\.com|reddit\.com|chatgpt\.com|openai\.com|linkedin\.com|tiktok\.com|pinterest\.[a-z.]+|github\.com|discord\.com|slack\.com|zoom\.us|microsoft\.com|office\.com|live\.com|notion\.so|trello\.com|asana\.com|clickup\.com|miro\.com|monday\.com|figma\.com|canva\.com|replit\.com|bandlab\.com|soundtrap\.com|capcut\.com|adobe\.com|dochub\.com|todoist\.com)$/i;
+    // NOTE: wikipedia.org, openstreetmap.org, example.com, photopea.com,
+    // excalidraw.com, app.diagrams.net, vscode.dev, codepen.io, jsfiddle.net
+    // and stackblitz.com DO allow embedding — they are NOT on this list.
+    const isBlockedHost = u => { try { return KNOWN_BLOCKED.test(new URL(u).hostname); } catch (e) { return false; } };
+    // Reader mode: fetch the page's readable text through r.jina.ai (public
+    // CORS-enabled reader endpoint) and render it in-app. This works for
+    // sites that refuse embedding — it is a text extraction, not a proxy of
+    // their app UI, and it is labelled as such in the UI.
+    const readerUrl = u => 'https://r.jina.ai/' + u;
     const BR = { cfg: { searchEngine: 'google', homepage: START, startup: 'newtab', theme: 'system', fontSize: 100, recordHistory: true }, bookmarks: [], history: [], shortcuts: [] };
     body.innerHTML = `
       <div class="app" style="background:var(--win-bg)">
@@ -242,6 +256,7 @@ Apps.register({
       input = (input || '').trim();
       if (!input) return START;
       if (input.startsWith('clouddesk://')) return input;
+      if (input.startsWith('READER:') || input.startsWith('BLOCKED:')) return input;
       if (/^https?:\/\//i.test(input)) return input;
       if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input)) return 'https://' + input;
       return 'SEARCH:' + input;
@@ -281,60 +296,51 @@ Apps.register({
         const q = t.url.startsWith('SEARCH:') ? decodeURIComponent(t.url.slice(7)) : decodeURIComponent(t.url.split('?')[1] || '');
         t.title = 'Search: ' + q;
         view.innerHTML = `<div class="empty" style="width:100%">${ic('globe', 38)}<b>Search: ${esc(q)}</b>
-          <p style="max-width:420px">Search engines block embedding for security. CloudDesk opens the results in a real browser tab — honest by design, no proxy tricks.</p>
-          <div style="display:flex;gap:8px;margin-top:8px">
+          <p style="max-width:460px">Search engines refuse embedding, so results open in a real browser tab — or read them right here with Reader mode (text extraction via r.jina.ai).</p>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center">
             <button class="btn primary" data-s="cur">${ic('external', 12)} Search with ${esc(engine())}</button>
+            <button class="btn" data-s="rd">${ic('file-text', 12)} Read results here (Reader)</button>
             <button class="btn" data-s="copy">Copy search URL</button>
           </div></div>`;
         view.querySelector('[data-s=cur]').addEventListener('click', () => { window.open(ENGINES[engine()](q), '_blank', 'noopener'); say('Search results opened in a real browser tab.'); });
+        view.querySelector('[data-s=rd]').addEventListener('click', () => { t.url = 'READER:https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q); t.title = 'Reader: ' + q; renderView(); });
         view.querySelector('[data-s=copy]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(ENGINES[engine()](q)); Notify.toast('Copied', 'Search URL copied to the clipboard.', 'copy'); } catch (e) { /* ignore */ } });
+      } else if (t.url.startsWith('READER:')) {
+        renderReader(t);
       } else if (t.url.startsWith('BLOCKED:')) {
         const u = t.url.slice(8);
         t.title = 'Blocked — ' + u.replace(/^https?:\/\//, '');
         view.innerHTML = `<div class="empty" style="width:100%;padding:30px 16px">${ic('alert', 40)}<b>This website does not allow embedded browsing.</b>
-          <p style="max-width:430px">${esc(u.replace(/^https?:\/\//, ''))} sends security headers (X-Frame-Options / CSP frame-ancestors) that forbid being displayed inside another app. CloudDesk respects that — it will never bypass or proxy site security.</p>
+          <p style="max-width:440px">${esc(u.replace(/^https?:\/\//, ''))} sends security headers (X-Frame-Options / CSP frame-ancestors) that forbid being displayed inside another app. No web page can embed it — CloudDesk will not bypass site security.</p>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center">
-            <button class="btn primary" data-b="retry">${ic('refresh', 13)} Try again</button>
-            <button class="btn" data-b="ext">${ic('external', 13)} Open in external browser</button>
+            <button class="btn primary" data-b="ext">${ic('external', 13)} Open in real browser tab</button>
+            <button class="btn" data-b="rd">${ic('file-text', 13)} Reader view (text)</button>
+            <button class="btn" data-b="retry">${ic('refresh', 13)} Try embedding anyway</button>
             <button class="btn" data-b="nt">Return to new tab</button>
           </div></div>`;
-        view.querySelector('[data-b=retry]').addEventListener('click', () => { t.url = u; renderView(); });
         view.querySelector('[data-b=ext]').addEventListener('click', () => window.open(u, '_blank', 'noopener'));
+        view.querySelector('[data-b=rd]').addEventListener('click', () => { t.url = 'READER:' + u; renderView(); });
+        view.querySelector('[data-b=retry]').addEventListener('click', () => { t.url = u; renderView(); });
         view.querySelector('[data-b=nt]').addEventListener('click', () => { t.url = START; t.hist = [START]; t.idx = 0; render(); });
       } else {
+        if (isBlockedHost(t.url)) {
+          t.url = 'BLOCKED:' + t.url;
+          renderView();
+          return;
+        }
         view.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin" src="${esc(t.url)}" title="page"></iframe>
-          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Connecting…</div><button class="btn sm" data-ext>${ic('external', 12)} Open externally</button></div>`;
+          <div class="br-note" data-note>${ic('alert', 15)}<div style="flex:1" data-note-t>Connecting…</div>
+            <button class="btn sm" data-rd>${ic('file-text', 12)} Reader</button>
+            <button class="btn sm" data-ext>${ic('external', 12)} Open externally</button></div>`;
         view.querySelector('[data-ext]').addEventListener('click', () => window.open(t.url, '_blank', 'noopener'));
+        view.querySelector('[data-rd]').addEventListener('click', () => { t.url = 'READER:' + t.url; t.title = 'Reader — ' + (t.title || '').slice(0, 30); renderView(); });
         const frame = view.querySelector('iframe');
         const noteT = view.querySelector('[data-note-t]');
         frame.addEventListener('load', () => {
-          // Chromium: an X-Frame-Options/CSP refusal yields a frame whose contentDocument is null
-          let refused = false;
-          try { refused = fr.contentDocument === null; } catch (e) { refused = false; }
-          if (refused) {
-            clearTimeout(t._to);
-            if (!t.url.startsWith('BLOCKED:')) {
-              view.innerHTML = '';
-              t.url = 'BLOCKED:' + t.url;
-              renderView();
-              say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
-            }
-            return;
-          }
           t.loaded = true;
-          try { t.title = frame.contentDocument && frame.contentDocument.title ? frame.contentDocument.title : t.url.replace(/^https?:\/\//, ''); } catch (e) { t.title = t.url.replace(/^https?:\/\//, '').slice(0, 40); }
-          noteT.innerHTML = `${ic('check', 13)} Loaded inside CloudDesk. If this page looks wrong, the site may restrict embedding — use "Open externally".`;
+          t.title = t.url.replace(/^https?:\/\//, '').slice(0, 40);
+          noteT.innerHTML = `${ic('check', 13)} Loaded inside CloudDesk. Blank frame? The site refuses embedding — use Reader or Open externally.`;
           setTimeout(() => { const n2 = view.querySelector('[data-note]'); if (n2 && t.loaded) n2.style.opacity = '.0'; setTimeout(() => { const n3 = view.querySelector('[data-note]'); if (n3 && t.loaded) n3.remove(); }, 300); }, 2600);
-          // refusal state settles AFTER load in Chromium — re-probe once
-          setTimeout(() => {
-            try {
-              if (fr.contentDocument === null && tabs[active] === t && !t.url.startsWith('BLOCKED:')) {
-                t.url = 'BLOCKED:' + t.url;
-                renderView();
-                say('The site refuses embedding (X-Frame-Options / CSP frame-ancestors).');
-              }
-            } catch (e) { /* cross-origin success — embedded fine */ }
-          }, 1500);
           renderTabs();
         });
         t._to = setTimeout(() => {
@@ -347,8 +353,46 @@ Apps.register({
         }, 6500);
         recordHistory(t);
       }
-      urlEl.value = t.url === START || t.url.startsWith('clouddesk://') ? '' : t.url.replace(/^BLOCKED:/, '');
+      urlEl.value = t.url === START || t.url.startsWith('clouddesk://') ? '' : t.url.replace(/^(BLOCKED|READER):/, '');
       renderTabs();
+    }
+    /* Reader mode: fetch the page's readable text through r.jina.ai and render
+       it in-app. Works for sites that refuse embedding; a reading aid, not the
+       site's app UI, and labelled as such. */
+    async function renderReader(t) {
+      const u = t.url.slice(7);
+      t.title = 'Reader — ' + u.replace(/^https?:\/\//, '').slice(0, 34);
+      view.innerHTML = `<div style="flex:1;overflow:auto;padding:26px 20px">
+        <div style="max-width:740px;margin:0 auto">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+            <span class="badge" style="background:rgba(47,111,235,.12);color:#2f6feb;border:1px solid rgba(47,111,235,.3)">Reader mode</span>
+            <span style="font-size:12px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u)}</span>
+            <button class="btn sm" data-rd-ext>${ic('external', 12)} Open externally</button>
+            <button class="btn sm" data-rd-try>${ic('refresh', 12)} Try embedding</button>
+          </div>
+          <div data-rd-body style="font-size:14px;line-height:1.75;color:var(--text)"><p style="color:var(--text-3)">Fetching readable text…</p></div>
+          <p style="font-size:10.5px;color:var(--text-3);margin-top:18px">Reader extracts the page's text via r.jina.ai — a reading aid, not the site's real app interface; site scripts do not run here.</p>
+        </div></div>`;
+      view.querySelector('[data-rd-ext]').addEventListener('click', () => window.open(u, '_blank', 'noopener'));
+      view.querySelector('[data-rd-try]').addEventListener('click', () => { t.url = u; renderView(); });
+      const body = view.querySelector('[data-rd-body]');
+      try {
+        const res = await fetch(readerUrl(u));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.text();
+        const lines = raw.split('\n').map(l2 => {
+          const e = esc(l2);
+          if (!e.trim()) return '';
+          if (/^#{1,6}\s/.test(l2)) return `<h3 style="font-size:16px;margin:16px 0 6px">${e.replace(/^#{1,6}\s/, '')}</h3>`;
+          return `<p style="margin:0 0 9px">${e.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, (m2, txt, href) => `<a href="${href}" target="_blank" rel="noopener" style="color:#2f6feb">${txt || href}</a>`)}</p>`;
+        }).join('');
+        body.innerHTML = lines || '<p style="color:var(--text-3)">No readable text found for this page.</p>';
+        const h = body.querySelector('h3');
+        if (h) { t.title = 'Reader — ' + h.textContent.slice(0, 32); renderTabs(); }
+      } catch (e2) {
+        body.innerHTML = `<div class="empty" style="padding:24px 10px">${ic('alert', 30)}<b>Reader could not fetch this page</b>
+          <p style="max-width:420px">${esc(String(e2.message || e2))}. The reader service may be rate-limited or the site may block it. Use "Open externally" for the full experience.</p></div>`;
+      }
     }
     function wireStart() {
       const f = view.querySelector('iframe');
