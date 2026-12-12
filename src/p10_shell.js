@@ -550,8 +550,8 @@ const StartMenu = {
       // Final power menu (spec): exactly Lock / Shut Down / Restart — no Sleep, no separate sign-out
       Ctx.menu(r.left - 60, r.top - 110, [
         { icon: 'lock', label: 'Lock', onClick: () => Power.lock() },
-        { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
         { icon: 'signout', label: 'Sign out', onClick: () => Power.signOut() },
+        { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
       ]);
     });
   }

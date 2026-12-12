@@ -55,6 +55,10 @@ fi
   cat p31_admin_login.js
   cat p32_chat_plus.js
   cat p33_extras.js
+  cat p34_storage.js
+  cat p35_chat2.js
+  cat p36_runtime.js
+  cat p37_lockfix.js
   echo '</script>'
   echo '</body>'
   echo '</html>'
@@ -65,3 +69,22 @@ cat p05_core.js p06_db.js p07_fszip.js p08_auth.js p08b_cloud.js "$DRIVE_SRC" p0
     > /tmp/cd_check.js
 node --check /tmp/cd_check.js
 echo "BUILD OK -> $OUT ($(wc -c < "$OUT") bytes)"
+
+# Build identity for the freshness probe: window.CD_BUILD in the bundle and a
+# /version.json (served with Cache-Control: no-store via vercel.json) at the root.
+BUILD_ID="$(date +%s)-v3.10"
+# inject INSIDE the document, replacing ONLY the final closing </body> tag
+# (the string also appears inside JS template literals — a global sed corrupts the bundle)
+python3 - "$OUT" "$BUILD_ID" <<'PYINJ'
+import sys
+path, bid = sys.argv[1], sys.argv[2]
+s = open(path, encoding='utf-8').read()
+i = s.rfind('</body>')
+assert i > 0
+s = s[:i] + '<script>window.CD_BUILD="' + bid + '";</script>' + s[i:]
+open(path, 'w', encoding='utf-8').write(s)
+PYINJ
+cat > "$(dirname "$OUT")/version.json" <<EOF
+{ "id": "$BUILD_ID", "version": "3.10", "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)" }
+EOF
+echo "$OUT built (build id $BUILD_ID)"

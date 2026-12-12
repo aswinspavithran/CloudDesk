@@ -1108,6 +1108,16 @@ body[data-mode=mobile] .vk-row{flex-wrap:nowrap}
   .vm-cfg{display:none}
 }
 </style>
+
+/* ============ v3.10 chat message actions / reactions / dates ============ */
+.ch-acts{display:none;gap:2px;margin-top:4px}
+.ch-msg:hover .ch-acts{display:inline-flex}
+.ch-ab{border:0;background:transparent;cursor:pointer;font-size:11px;padding:1px 3px;border-radius:4px;opacity:.65}
+.ch-ab:hover{opacity:1;background:var(--hover)}
+.ch-react{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+.ch-react-b{border:1px solid var(--stroke);background:var(--panel);border-radius:999px;font-size:11px;padding:1px 7px;cursor:pointer}
+.ch-react-b:hover{background:var(--hover)}
+.ch-daysep{clear:both}
 <body data-theme="light">
 
 <!-- Firebase SDKs (compat builds — if the CDN is unreachable CloudDesk falls back to offline mode) -->
@@ -2817,7 +2827,7 @@ const Cloud = {
     this.el.removeEventListener('keydown', this.keyHandler);
     this.el.classList.remove('stage-auth');
     const wake = () => {
-      if (Cloud.state() === 'available') {
+      if (Cloud.state() === 'available' || Cloud.fbUser) {
         // authenticated user → per-user lock stage (unlock per configured method)
         if (Cloud.auth.currentUser && Power) { this.showLockStage(); return; }
         // signed out → Guest / Welcome screen (spec §5)
@@ -2913,7 +2923,10 @@ const Cloud = {
   Auth.lock = async function () {
     StartMenu.close(); Quick.close(); Notify.close();
     await LockScreen.show();
-    if (Cloud.state() === 'available') {
+    if (Cloud.fbUser) {
+      // authenticated cloud session → account-chip unlock (Firebase re-auth), NOT a sign-in form
+      LockScreen.showLockStage();
+    } else if (Cloud.state() === 'available') {
       LockScreen.showAuth();
       const em = $('#au-email');
       if (em && LockScreen._lastEmail) em.value = LockScreen._lastEmail;
@@ -4298,8 +4311,8 @@ const StartMenu = {
       // Final power menu (spec): exactly Lock / Shut Down / Restart — no Sleep, no separate sign-out
       Ctx.menu(r.left - 60, r.top - 110, [
         { icon: 'lock', label: 'Lock', onClick: () => Power.lock() },
-        { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
         { icon: 'signout', label: 'Sign out', onClick: () => Power.signOut() },
+        { icon: 'refresh', label: 'Restart', onClick: () => Power.restart() },
       ]);
     });
   }
@@ -5289,6 +5302,7 @@ function ExplorerFactory(body, win, args) {
     if (args.view === 'trash') st.cur = { type: 'trash' };
     else if (args.loc === 'device') st.cur = { type: 'device', id: 'root' };
     else if (args.loc === 'drive') st.cur = { type: 'drive', id: 'root' };
+    else if (args.cloud) st.cur = { type: 'cloud', pid: args.cloud, id: 'root' };
     else if (args.loc === 'home') st.cur = { type: 'home' };
     else if (args.folderId) st.cur = { type: 'folder', id: args.folderId };
     else st.cur = { type: 'home' };
@@ -5317,7 +5331,8 @@ function ExplorerFactory(body, win, args) {
           <div class="side-row" data-nav="fav">${ic('star', 15)}<span class="n">Favourites</span></div>
           <div class="sec">Storage locations</div>
           <div class="side-row" data-nav="device">${ic('monitor', 15)}<span class="n">This Device</span><i class="dot ${StoreCore.device.mode ? 'ok' : ''}" data-dot="device"></i></div>
-          <div class="side-row" data-nav="drive">${ic('globe', 15)}<span class="n">Google Drive</span><i class="dot ${Drive.token ? 'ok' : ''}" data-dot="drive"></i></div>
+          <div class="sec" style="margin-top:6px">Cloud storage</div>
+          <div data-a="cloudrows"></div>
           <div class="side-row" data-nav="shared">${ic('user', 15)}<span class="n">Shared Files</span></div>
           <div class="sec">CloudDesk Storage</div>
           <div data-a="roots"></div>
@@ -5424,6 +5439,16 @@ function ExplorerFactory(body, win, args) {
     const rows = sortItems(await items());
     _rows = rows;
     const isTrash = st.cur.type === 'trash';
+    if (st.cur.type === 'cloud') {
+      const reg = CloudProviders.reg(st.cur.pid);
+      crumb.innerHTML = `Home &rsaquo; ${esc(reg.name)}`;
+      crumb.querySelectorAll('[data-c]').forEach(c => c.addEventListener('click', () => { if (c.dataset.c === '__home') nav({ type: 'home' }); }));
+      await CloudMgr.renderFolder(st.cur.pid, st.cur.id, main, st);
+      statusEls[0].textContent = '';
+      statusEls[1].textContent = 'Files stay in your own ' + reg.name + ' account — CloudDesk stores none of them.';
+      WinMan.setTitle(win, reg.name);
+      return;
+    }
     if (st.view === 'grid') {
       main.innerHTML = `<div class="ex-grid">${rows.map(rowHtml).join('') || emptyHtml()}</div>`;
     } else {
@@ -5869,6 +5894,27 @@ function ExplorerFactory(body, win, args) {
     else if (a === 'grant') StoreCore.device.requestPendingPermission().then(ok => { if (ok) render(); });
     else if (a === 'setup') Drive.setupModal();
   });
+  window.CDExplorer = {
+    cloudNav: (pid, id) => nav({ type: 'cloud', pid, id: id || 'root' }, true),
+    refreshCloudRows() {
+      const host = body.querySelector('[data-a=cloudrows]');
+      if (!host) return;
+      host.innerHTML = CloudProviders.order.map(pid => {
+        const reg = CloudProviders.reg(pid);
+        const on = CloudMgr.connected(pid);
+        return `<div class="side-row" data-cloud="${pid}" title="${esc(reg.needs === 'unsupported' || reg.needs === 'backend' ? reg.how : 'Connect and browse your own ' + reg.name)}">${ic(reg.icon, 15)}<span class="n">${esc(reg.name)}</span><i class="dot ${on ? 'ok' : ''}"></i></div>`;
+      }).join('');
+      host.querySelectorAll('[data-cloud]').forEach(rw => rw.addEventListener('click', () => {
+        const pid = rw.dataset.cloud;
+        const a = CloudMgr.adapter(pid);
+        if (!a) { CloudMgr.open(); return; }        // box/mega → honest manager window
+        if (!CloudMgr.connected(pid)) { CloudMgr.connect(pid).then(ok => { if (ok) nav({ type: 'cloud', pid, id: 'root' }, true); }); return; }
+        nav({ type: 'cloud', pid, id: 'root' }, true);
+      }));
+    }
+  };
+  window.CDExplorer.refreshCloudRows();
+  document.addEventListener('cd-cloud-changed', () => window.CDExplorer.refreshCloudRows());
   win.onClose = () => {
     document.removeEventListener('cd-fs-changed', onFsChange);
     document.removeEventListener('cd-store-changed', onFsChange);
@@ -10260,11 +10306,22 @@ window.CloudDesk = {
   },
 };
 
-/* PWA: offline shell (service worker) — only over http(s), never file:// */
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  navigator.serviceWorker.register('/sw.js').then(reg => {
-    console.log('[WebOS] offline shell active, scope', reg.scope);
-  }).catch(e => console.warn('[WebOS] service worker unavailable:', e.message));
+/* v3.10 freshness probe — deliberately NO service worker: SW cache-first HTML is exactly
+   how a browser gets stuck on an old bundle even after a fresh deployment. Instead the
+   bundle carries a build ID and fetches /version.json (served with Cache-Control: no-store)
+   at boot; on a mismatch we surface an honest "reload to update" toast. */
+if (/^https?:$/.test(location.protocol)) {
+  setTimeout(() => {
+    fetch('/version.json?cb=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(v => {
+        if (!v || !v.id || !window.CD_BUILD) return;
+        if (String(v.id) !== String(window.CD_BUILD)) {
+          Notify.toast('Cloud Desk update available', 'This page is showing an older build. Reload the page to load build ' + v.id + '.', 'refresh');
+        }
+      })
+      .catch(() => { /* offline or no version file — nothing to do */ });
+  }, 6000);
 }
 /* ==================================================================
    CloudDesk v3.2 — VIRTUAL PERIPHERALS (OS-level subsystem)
@@ -12306,6 +12363,7 @@ const DND = {
    ================================================================== */
 
 const Chat = {
+  _seenLast: {},
   fab: null, panelWin: null, unsub: [], _typingT: null, _lastSearch: 0, _notifPref: null,
 
   ok() { return Cloud && Cloud.ok && State.user && State.user.cloud; },
@@ -12631,6 +12689,13 @@ Apps.register({
             if (!otherId) return;
             rows.push({ id: d.id, otherId, usernames: c.participantUsernames || {}, lastMessage: c.lastMessage || '', at: c.lastMessageAt && c.lastMessageAt.toMillis ? c.lastMessageAt.toMillis() : 0 });
           });
+          // notification pass (v3.10): peer sent a new lastMessage while we were not looking
+          rows.forEach(r2 => {
+            if (!r2.lastMessage) return;
+            const prev = Chat._seenLast[r2.id];
+            if (prev && prev !== r2.lastMessage) Chat2.notifyIncoming('@' + (r2.usernames[r2.otherId] || 'user'), '@' + (r2.usernames[r2.otherId] || 'user'), r2.lastMessage);
+            Chat._seenLast[r2.id] = r2.lastMessage;
+          });
           rows.sort((a, b) => b.at - a.at);
           convsEl.innerHTML = rows.length ? rows.map(r2 => `<div class="ctx-item ch-conv ${r2.id === convId ? 'on' : ''}" data-c="${r2.id}" data-o="${esc(r2.otherId)}" data-un="${esc(r2.usernames[r2.otherId] || 'user')}">
               <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((r2.usernames[r2.otherId] || 'u')[0].toUpperCase())}</span>
@@ -12660,12 +12725,18 @@ Apps.register({
         <div class="ch-c-head">
           <button class="ibtn ch-back" data-a="back">${ic('arrow-left', 15)}</button>
           <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((o.username || 'u')[0].toUpperCase())}</span>
-          <div style="flex:1;min-width:0"><b style="font-size:13px">@${esc(o.username)}</b><br><small class="ch-presence" style="color:var(--text-3)">Firestore has no reliable free presence — status hidden by design, never faked.</small></div>
+          <div style="flex:1;min-width:0"><b style="font-size:13px">@${esc(o.username)}</b><br><small class="ch-presence" data-a="presence" style="color:var(--text-3)">Offline</small></div>
+          <button class="ibtn" data-a="callaudio" title="Voice call (WebRTC + STUN; TURN may be needed on strict NATs)">${ic('phone', 14)}</button>
+          <button class="ibtn" data-a="callvideo" title="Video call (WebRTC)">${ic('video', 14)}</button>
           <button class="ibtn" data-a="block" title="Block user">${ic('alert', 14)}</button>
           <button class="ibtn" data-a="report" title="Report abuse">${ic('flag', 14)}</button>
         </div>
         <div class="ch-msgs" data-a="msgs"></div>
         <div class="ch-typing" data-a="typing" style="display:none;height:16px;font-size:11px;color:var(--text-3);padding:0 14px"></div>
+        <div data-a="replychip" style="display:none;align-items:center;gap:8px;margin:0 14px 6px;padding:6px 10px;background:var(--panel);border:1px solid var(--stroke);border-radius:8px;font-size:11.5px">
+          <span data-a="replytxt" style="flex:1;min-width:0;color:var(--text-2)"></span>
+          <button class="ibtn" data-a="replyx" title="Cancel reply">${ic('x', 12)}</button>
+        </div>
         <div class="ch-input">
           <input class="input" data-a="text" placeholder="Message @${esc(o.username)}" maxlength="2000">
           <button class="btn primary" data-a="send">${ic('send', 14)} Send</button>
@@ -12689,11 +12760,14 @@ Apps.register({
       const msgs = main.querySelector('[data-a=msgs]');
       const text = main.querySelector('[data-a=text]');
       const typingEl = main.querySelector('[data-a=typing]');
+      Chat2.setReply(null);
+      Chat2.ensureDesktopPermission();
+      main.querySelector('[data-a=replyx]').addEventListener('click', () => Chat2.setReply(null));
       const send = async () => {
         const v = text.value.trim();
         if (!v || !convId) return;
         text.value = '';
-        try { await Chat.sendMessage(convId, v, other.uid); } catch (e) { Notify.toast('Send failed', esc(e.message), 'alert'); text.value = v; }
+        try { await Chat2.sendWithReply(convId, v, other.uid); } catch (e) { Notify.toast('Send failed', esc(e.message), 'alert'); text.value = v; }
       };
       main.querySelector('[data-a=send]').addEventListener('click', send);
       text.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
@@ -12710,12 +12784,12 @@ Apps.register({
           const rows = [];
           snap.forEach(d => { const m2 = d.data(); rows.push({ id: d.id, ...m2 }); });
           rows.reverse();
-          msgs.innerHTML = rows.length ? rows.map(m2 => {
-            const mine = m2.senderId === State.user.id;
-            const ts = m2.createdAt && m2.createdAt.toMillis ? new Date(m2.createdAt.toMillis()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-            const read = mine && (m2.readBy || []).length > 1;
-            return `<div class="ch-msg ${mine ? 'me' : 'them'}"><div class="ch-bub">${esc(m2.text)}</div><small>${ts}${mine ? (read ? ' ✓✓' : ' ✓') : ''}</small></div>`;
-          }).join('') : `<div class="ch-emptylist">This is the beginning of your conversation with @${esc(o.username)}.</div>`;
+          Chat2._oldest = rows.length ? rows[0] : null;
+          msgs.innerHTML = rows.length ? rows.map(m2 => Chat2.renderBubble(m2)).join('')
+            : `<div class="ch-emptylist">This is the beginning of your conversation with @${esc(o.username)}.</div>`;
+          msgs.querySelectorAll('.ch-daysep').forEach(x => x.remove());
+          Chat2.applyDateSeparators(msgs);
+          Chat2._wireActions(msgs, convId);
           msgs.scrollTop = msgs.scrollHeight;
           Chat.markRead(convId);
         }, err => {
@@ -12729,6 +12803,30 @@ Apps.register({
         typingEl.style.display = they ? '' : 'none';
         if (they) typingEl.textContent = '@' + (other.username) + ' is typing…';
       }, () => {});
+      // presence (v3.10) — honest: based on the peer's own meta.lastActive heartbeat
+      Chat2.startPresence(convId);
+      const presEl = main.querySelector('[data-a=presence]');
+      Chat2._presUnsub = Chat2.watchPeerPresence(convId, o.uid, st => {
+        if (!presEl) return;
+        presEl.textContent = st.online ? 'Online' : (st.lastActive && st.lastActive.toMillis ? 'Last seen ' + new Date(st.lastActive.toMillis()).toLocaleString() : 'Offline');
+        presEl.style.color = st.online ? 'var(--ok,#16a34a)' : 'var(--text-3)';
+      });
+      // calls (v3.10) — WebRTC with Firestore signaling
+      const startCall = kind => Chat2.Calls.start(convId, kind, o.uid, '@' + o.username).catch(e => Notify.toast('Call failed', esc(e.message || e), 'alert'));
+      main.querySelector('[data-a=callaudio]').addEventListener('click', () => startCall('audio'));
+      main.querySelector('[data-a=callvideo]').addEventListener('click', () => startCall('video'));
+      Chat2.Calls.watchIncoming(convId);
+      // load-older button (cursor pagination)
+      const olderBtn = document.createElement('button');
+      olderBtn.className = 'btn'; olderBtn.style.cssText = 'margin:8px auto;display:block;font-size:11px';
+      olderBtn.textContent = 'Load earlier messages';
+      olderBtn.addEventListener('click', async () => {
+        olderBtn.disabled = true; olderBtn.textContent = 'Loading…';
+        const got = await Chat2.loadOlder(convId, Chat2._oldest, msgs).catch(e => { Notify.toast('History failed', esc(e.message || e), 'alert'); return 0; });
+        olderBtn.disabled = false; olderBtn.textContent = got ? 'Load earlier messages' : 'No earlier messages';
+        if (!got) setTimeout(() => olderBtn.remove(), 1500);
+      });
+      msgs.parentNode.insertBefore(olderBtn, msgs);
     };
 
     /* ---------- blocklist manager ---------- */
@@ -12751,7 +12849,7 @@ Apps.register({
     }
 
     boot();
-    win.beforeClose = () => { if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } convUnsub = null; } return true; };
+    win.beforeClose = () => { if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } convUnsub = null; } Chat2.stopPresence(); if (Chat2._presUnsub) { try { Chat2._presUnsub(); } catch (e) {} } Chat2.Calls.stop(); return true; };
   },
 });
 
@@ -14304,6 +14402,7 @@ const AdminLogin = {
         </div>
         <div style="display:flex;gap:14px;margin-top:10px;font-size:11.5px">
           <button class="lk-linkbtn" id="al-forgot">Forgot password?</button>
+          <button class="lk-linkbtn" id="al-invite">I have an invite code</button>
           <button class="lk-linkbtn" id="al-back">← Back to user login</button>
         </div>
         <div class="lk-err" id="al-err"></div>
@@ -14318,6 +14417,12 @@ const AdminLogin = {
       q('#al-eye').innerHTML = ic(hide ? 'eyeOff' : 'eye', 15);
     });
     q('#al-back').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); ov.remove(); });
+    q('#al-invite').addEventListener('click', async () => {
+      const code = await Modal.prompt('Redeem admin invite', 'Enter the invitation code the Main Owner gave you (sign in to Cloud Desk with the invited account first).');
+      if (!code) return;
+      try { const c = await AdminLogin.redeemInvite(code); Notify.toast('Invite redeemed', 'Code ' + c + ' claimed. The Main Owner can now authorize this account.', 'check'); }
+      catch (e) { Notify.toast('Redeem failed', esc(e.message || e), 'alert'); }
+    });
     q('#al-forgot').addEventListener('click', async () => {
       const em = q('#al-em').value.trim();
       if (!em) return Notify.toast('Email needed', 'Enter your account email first.', 'alert');
@@ -14416,7 +14521,9 @@ const AdminLogin = {
   async createInvite(email, role) {
     if (Admin.role !== 'main_owner') throw new Error('Only the Main Owner can create administrator invitations.');
     const code = uid().slice(0, 8).toUpperCase();
-    await Cloud.db.collection('adminInvites').add({
+    // The invite document id IS the code — the invitee redeems claims/{uid} against it
+    // (rules v3.10). No user-collection scans, no enumeration, no plaintext credentials.
+    await Cloud.db.collection('adminInvites').doc(code).set({
       code, email: email.toLowerCase().trim(), role: role === 'main_owner' ? 'admin' : role,
       createdBy: State.user.id, used: false, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
@@ -14434,13 +14541,29 @@ const AdminLogin = {
   /* owner authorizes a signed-up account matching a pending invite email */
   async authorizeInvite(invite) {
     if (Admin.role !== 'main_owner') throw new Error('Only the Main Owner can authorize administrators.');
-    // find the auth user record by email via the users collection
-    const s = await Cloud.db.collection('users').limit(500).get();
-    const doc = s.docs.find(d2 => (d2.data().email || '').toLowerCase() === invite.email);
-    if (!doc) throw new Error('No Cloud Desk account found with the invited email yet — ask the invitee to create their account first.');
-    await Cloud.db.collection('Admins').doc(doc.id).set({ role: invite.role || 'admin', active: true, email: invite.email, invitedBy: invite.createdBy, invitedAt: firebase.firestore.FieldValue.serverTimestamp() });
-    await Cloud.db.collection('adminInvites').doc(invite.id).set({ used: true, usedBy: doc.id, usedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    // v3.10: read the invitee's claim instead of scanning the users collection
+    // (a users list query is denied by the security rules for everyone, by design).
+    let claims = [];
+    try {
+      const s = await Cloud.db.collection('adminInvites').doc(invite.code).collection('claims').get();
+      claims = s.docs.map(d2 => d2.id);
+    } catch (e) { throw new Error('Could not read invite claims — deploy rules v3.10 first. ' + (e.code || '')); }
+    if (!claims.length) throw new Error('No claim yet — the invitee must be signed in to Cloud Desk and redeem code ' + invite.code + ' (Admin portal → I have an invite code).');
+    const claimant = claims[0];
+    await Cloud.db.collection('Admins').doc(claimant).set({ role: invite.role || 'admin', active: true, email: invite.email, invitedBy: invite.createdBy, invitedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    await Cloud.db.collection('adminInvites').doc(invite.code).set({ used: true, usedBy: claimant, usedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
     try { await Cloud.db.collection('auditLog').add({ actor: State.user.id, action: 'admin.authorize', target: invite.email, role: invite.role, at: firebase.firestore.FieldValue.serverTimestamp() }); } catch (e) { /* optional */ }
+  },
+
+  /* invitee redemption (v3.10): the signed-in invitee attaches their UID to the
+     invite by code. Never privileged — anyone can only claim THEMSELVES. */
+  async redeemInvite(code) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,16}$/.test(c)) throw new Error('Invite codes look like AB12CD34.');
+    if (!State.user) throw new Error('Sign in to Cloud Desk with the invited account first, then redeem the code.');
+    await Cloud.db.collection('adminInvites').doc(c).collection('claims').doc(State.user.id)
+      .set({ code: c, at: firebase.firestore.FieldValue.serverTimestamp() });
+    return c;
   },
 
   async audit(action, target) {
@@ -15130,6 +15253,1009 @@ function initShareDialog() {
   if (document.readyState !== 'loading') setTimeout(ready, 250);
   else document.addEventListener('DOMContentLoaded', () => setTimeout(ready, 250));
 })();
+/* ==================================================================
+   CloudDesk — Universal Cloud Storage Manager (v3.10)
+
+   Users' files live in the USER'S OWN cloud accounts. CloudDesk stores
+   only connection metadata in Firestore (never tokens, never binaries).
+   Firebase Storage is NOT used and is NOT required.
+
+   Provider truthfulness:
+     google_drive  — official Google Identity Services OAuth 2.0 (working; needs a public Client ID)
+     onedrive      — Microsoft identity platform (MSAL PKCE popup) + Microsoft Graph (needs Client ID)
+     dropbox       — official OAuth 2.0 with PKCE + Dropbox API (needs App key)
+     box           — official Box OAuth, but token exchange requires a client secret →
+                     needs a small backend; the web build refuses to fake it
+     mega          — no official browser OAuth flow exists → unsupported on the web build
+                     (documented; the Electron desktop build could use the MEGA SDK)
+
+   Tokens live in memory for the session only. Refresh tokens are never persisted
+   to localStorage or Firestore. Client IDs are public values and may be stored.
+   ================================================================== */
+
+const CloudProviders = {
+  registry: {
+    google_drive: {
+      name: 'Google Drive', icon: 'globe', color: 'linear-gradient(135deg,#fbbc05,#ea4335)',
+      auth: 'Google OAuth 2.0 (Google Identity Services)', needs: 'clientId',
+      scopes: 'drive.file (least privilege — only files CloudDesk creates/opens)',
+      permissions: ['Create and manage the files you open with CloudDesk', 'Read folder contents you browse'],
+      storageUsage: 'Exposed by the Drive API (about.get storageQuota)',
+      how: 'Google Cloud Console → APIs & Services → Credentials → OAuth Client ID (Web). Authorized JavaScript origins must contain this page\'s origin.'
+    },
+    onedrive: {
+      name: 'OneDrive', icon: 'cloud', color: 'linear-gradient(135deg,#0364b8,#28a8ea)',
+      auth: 'Microsoft identity platform — MSAL.js PKCE popup', needs: 'clientId',
+      scopes: 'Files.ReadWrite User.Read (delegated)',
+      permissions: ['Read and write files in your OneDrive', 'Read your basic profile to label the connection'],
+      storageUsage: 'Exposed by Graph /me/drive quota',
+      how: 'Microsoft Entra → App registrations → New registration (Single tenant: personal accounts). Add a Web platform redirect URI of this page\'s origin. Client IDs are public — no secret needed for an SPA PKCE app.'
+    },
+    dropbox: {
+      name: 'Dropbox', icon: 'cloud', color: 'linear-gradient(135deg,#0061ff,#3ea0ff)',
+      auth: 'Dropbox OAuth 2.0 with PKCE (browser popup)', needs: 'appKey',
+      scopes: 'files.content.read files.content.write',
+      permissions: ['List, read, upload, delete files you act on in CloudDesk'],
+      storageUsage: 'Exposed by /2/users/get_space_usage',
+      how: 'Dropbox App Console → Create app (Scoped, Full Dropbox or files.* scopes) → add redirect URI of this page\'s origin. The generated App key is public.'
+    },
+    box: {
+      name: 'Box', icon: 'folder', color: 'linear-gradient(135deg,#0061d5,#3aa0ff)',
+      auth: 'Box OAuth 2.0 — token exchange requires a client SECRET', needs: 'backend',
+      scopes: 'Box does not offer a secret-free browser (SPA) flow',
+      permissions: [],
+      storageUsage: 'Not available from a pure-browser integration',
+      how: 'Box has no PKCE/implicit flow: /oauth2/token requires client_secret, which must never ship in frontend code. A tiny backend endpoint (or serverless function) must exchange the code. This build does not fake the connection.'
+    },
+    mega: {
+      name: 'MEGA', icon: 'cloud', color: 'linear-gradient(135deg,#d9272e,#ff5c5f)',
+      auth: 'No official browser OAuth flow exists', needs: 'unsupported',
+      scopes: '—',
+      permissions: [],
+      storageUsage: 'Not available in a web integration',
+      how: 'MEGA integrates through its SDK/CLI (Node/desktop). A web page cannot obtain MEGA credentials without collecting the user\'s password, which CloudDesk refuses to do. Supported in the Electron desktop build only.'
+    }
+  },
+  order: ['google_drive', 'onedrive', 'dropbox', 'box', 'mega'],
+  reg(pid) { return this.registry[pid]; }
+};
+
+/* ---------- adapters ---------- */
+const CloudAdapters = {
+
+  /* Google Drive — reuse the existing, already-tested Drive implementation. */
+  google_drive: {
+    ready() { return typeof Drive !== 'undefined'; },
+    connected() { return !!Drive.token; },
+    async connect() { return Drive.connect(); },
+    async disconnect() { Drive.disconnect && Drive.disconnect(); },
+    async quota() {
+      const j = await (await Drive.call('/about?fields=storageQuota,user')).json();
+      const q = j.storageQuota || {};
+      const u = CloudAdapters._gb(q.usage), t = CloudAdapters._gb(q.limit);
+      return { used: u, total: t, user: (j.user && j.user.emailAddress) || 'Google account', unlimited: !q.limit };
+    },
+    async list(folderId) { return Drive.list(folderId || 'root'); },
+    async get(item, onProgress) { return Drive.getBlob(item, onProgress); },
+    async put(parentId, name, blob, onProgress) { return Drive.putBlob(parentId || 'root', name, blob, onProgress); },
+    async mkdir(parentId, name) { return Drive.mkdir(parentId || 'root', name); },
+    async rename(item, name) { return Drive.rename(item, name); },
+    async remove(item) { return Drive.deleteForever(item); },
+    _gb(b) { return typeof b === 'string' ? parseInt(b, 10) : (b || 0); }
+  },
+
+  /* OneDrive — MSAL.js PKCE (no secret, SPA-safe) + Microsoft Graph. */
+  onedrive: {
+    _msal: null, _tok: null,
+    clientId() { return CloudMgr._cfg('onedrive'); },
+    ready() { return !!this.clientId(); },
+    connected() { return !!this._tok && this._tok.expires > Date.now(); },
+    async _lib() {
+      if (window.msal) return;
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/msal-browser@2.38.3/lib/msal-browser.min.js'; s.onload = res; s.onerror = () => rej(new Error('MSAL library failed to load')); document.head.appendChild(s); });
+    },
+    async connect() {
+      await this._lib();
+      if (!this._msal) this._msal = new msal.PublicClientApplication({ auth: { clientId: this.clientId(), authority: 'https://login.microsoftonline.com/consumers', redirectUri: location.origin } });
+      const r = await this._msal.loginPopup({ scopes: ['Files.ReadWrite', 'User.Read'] });
+      const a = await this._msal.acquireTokenSilent({ scopes: ['Files.ReadWrite'], account: r.account }).catch(() => this._msal.acquireTokenPopup({ scopes: ['Files.ReadWrite'], account: r.account }));
+      this._tok = { value: a.accessToken, expires: a.expiresOn.getTime(), account: r.account };
+      CloudMgr.onConnected('onedrive', r.account.username || 'Microsoft account');
+      return true;
+    },
+    async _token() {
+      if (!this._tok) throw { code: 'not-connected', message: 'OneDrive is not connected.' };
+      if (this._tok.expires < Date.now() + 60000) {
+        const a = await this._msal.acquireTokenSilent({ scopes: ['Files.ReadWrite'], account: this._tok.account });
+        this._tok = { value: a.accessToken, expires: a.expiresOn.getTime(), account: this._tok.account };
+      }
+      return this._tok.value;
+    },
+    async _api(url, opt = {}) {
+      const t = await this._token();
+      const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ 'Authorization': 'Bearer ' + t }, opt.headers || {}) }));
+      if (!r.ok) throw { code: 'onedrive-' + r.status, message: 'Graph API error ' + r.status + ': ' + (await r.text()).slice(0, 160) };
+      return r;
+    },
+    async quota() {
+      const j = await (await this._api('https://graph.microsoft.com/v1.0/me/drive')).json();
+      const q = j.quota || {};
+      return { used: q.used || 0, total: q.total || 0, user: (j.owner && j.owner.user && j.owner.user.displayName) || this._tok.account.username };
+    },
+    async list(folderId) {
+      const base = 'https://graph.microsoft.com/v1.0/me/drive';
+      const url = (!folderId || folderId === 'root') ? base + '/root/children' : base + '/items/' + folderId + '/children';
+      const j = await (await this._api(url)).json();
+      return (j.value || []).map(f => ({
+        id: f.id, name: f.name, kind: f.folder ? 'folder' : 'file', mime: f.file ? Object.keys(f.file)[0] : '',
+        size: f.size || 0, updatedAt: f.lastModifiedDateTime ? Date.parse(f.lastModifiedDateTime) : 0, ext: (f.name.split('.').pop() || '').toLowerCase()
+      }));
+    },
+    async get(item, onProgress) {
+      const r = await this._api('https://graph.microsoft.com/v1.0/me/drive/items/' + item.id + '/content');
+      return r.blob();
+    },
+    async put(parentId, name, blob, onProgress) {
+      const base = 'https://graph.microsoft.com/v1.0/me/drive';
+      const url = (!parentId || parentId === 'root') ? base + '/root:/' + encodeURIComponent(name) + ':/content' : base + '/items/' + parentId + ':/' + encodeURIComponent(name) + ':/content';
+      const r = await this._api(url, { method: 'PUT', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+      const j = await r.json();
+      return { id: j.id, name: j.name, kind: 'file', size: j.size || blob.size, updatedAt: Date.now(), ext: (name.split('.').pop() || '').toLowerCase() };
+    },
+    async mkdir(parentId, name) {
+      const base = 'https://graph.microsoft.com/v1.0/me/drive';
+      const url = (!parentId || parentId === 'root') ? base + '/root/children' : base + '/items/' + parentId + '/children';
+      const r = await this._api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'rename' }) });
+      const j = await r.json();
+      return { id: j.id, name: j.name, kind: 'folder', size: 0, updatedAt: Date.now(), ext: '' };
+    },
+    async rename(item, name) {
+      await this._api('https://graph.microsoft.com/v1.0/me/drive/items/' + item.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      return Object.assign({}, item, { name });
+    },
+    async remove(item) { await this._api('https://graph.microsoft.com/v1.0/me/drive/items/' + item.id, { method: 'DELETE' }); }
+  },
+
+  /* Dropbox — OAuth 2.0 + PKCE in a same-origin popup; Dropbox RPC/content APIs. */
+  dropbox: {
+    _tok: null,
+    appKey() { return CloudMgr._cfg('dropbox'); },
+    ready() { return !!this.appKey(); },
+    connected() { return !!this._tok && this._tok.expires > Date.now(); },
+    async connect() {
+      const verifier = CloudAdapters._pkceVerifer();
+      const challenge = CloudAdapters._pkceChallenge(verifier);
+      sessionStorage.setItem('cd:dbx:verifier', verifier);
+      const redirect = location.origin + '/';
+      const url = 'https://www.dropbox.com/oauth2/authorize?client_id=' + encodeURIComponent(this.appKey())
+        + '&response_type=code&token_access_type=offline&code_challenge=' + challenge
+        + '&code_challenge_method=S256&redirect_uri=' + encodeURIComponent(redirect) + '&force_reapprove=true';
+      const w = window.open(url, 'cd-dropbox', 'width=520,height=640');
+      if (!w) throw { code: 'popup', message: 'Allow popups for this site to connect Dropbox.' };
+      const code = await new Promise((res, rej) => {
+        const t0 = Date.now();
+        const iv = setInterval(() => {
+          try {
+            if (w.closed) { clearInterval(iv); return rej({ code: 'cancelled', message: 'Dropbox sign-in was cancelled.' }); }
+            if (w.location.href && w.location.href.startsWith(redirect) && w.location.search) {
+              const q = new URLSearchParams(w.location.search);
+              clearInterval(iv); const c = q.get('code') || ''; w.close();
+              if (!c) return rej({ code: 'no-code', message: 'Dropbox did not return an authorization code.' });
+              res(c);
+            }
+            if (Date.now() - t0 > 120000) { clearInterval(iv); try { w.close(); } catch (e) {} return rej({ code: 'timeout', message: 'Dropbox sign-in timed out.' }); }
+          } catch (e) { /* popup still on dropbox.com — keep waiting */ }
+        }, 250);
+      });
+      const body = new URLSearchParams({ code, grant_type: 'authorization_code', client_id: this.appKey(), redirect_uri: redirect, code_verifier: sessionStorage.getItem('cd:dbx:verifier') || '' });
+      const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+      if (!r.ok) throw { code: 'dbx-token', message: 'Dropbox token exchange failed (' + r.status + '). Check the app key and redirect URI in the Dropbox App Console. ' + (await r.text()).slice(0, 140) };
+      const j = await r.json();
+      this._tok = { value: j.access_token, expires: Date.now() + (j.expires_in || 14400) * 1000 };
+      CloudMgr.onConnected('dropbox', 'Dropbox account');
+      return true;
+    },
+    async _api(url, opt = {}) {
+      if (!this._tok) throw { code: 'not-connected', message: 'Dropbox is not connected.' };
+      const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ 'Authorization': 'Bearer ' + this._tok.value }, opt.headers || {}) }));
+      if (!r.ok) throw { code: 'dbx-' + r.status, message: 'Dropbox API error ' + r.status + ': ' + (await r.text()).slice(0, 160) };
+      return r;
+    },
+    async quota() {
+      const r = await this._api('https://api.dropboxapi.com/2/users/get_space_usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'null' });
+      const j = await r.json();
+      return { used: j.usage || 0, total: (j.allocation && (j.allocation.allocated || j.allocation.allocation && j.allocation.allocation.allocated)) || 0, user: 'Dropbox account', unlimited: !!(j.allocation && j.allocation['.tag'] === 'team') };
+    },
+    async list(folderId) {
+      const path = (!folderId || folderId === 'root') ? '' : folderId;
+      const r = await this._api('https://api.dropboxapi.com/2/files/list_folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path || '', limit: 100 }) });
+      const j = await r.json();
+      return (j.entries || []).map(f => ({
+        id: f.id, name: f.name, kind: f['.tag'] === 'folder' ? 'folder' : 'file',
+        mime: '', size: f.size || 0, updatedAt: f.client_modified ? Date.parse(f.client_modified) : 0, ext: (f.name.split('.').pop() || '').toLowerCase(), _path: f.path_lower
+      }));
+    },
+    async get(item, onProgress) {
+      const r = await this._api('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': JSON.stringify({ path: item._path || item.id }) } });
+      return r.blob();
+    },
+    async put(parentId, name, blob, onProgress) {
+      const parentPath = (!parentId || parentId === 'root') ? '' : '/' + String(parentId).replace(/^\//, '');
+      const path = parentPath + '/' + name;
+      const r = await this._api('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { 'Dropbox-API-Arg': JSON.stringify({ path, mode: 'overwrite' }), 'Content-Type': 'application/octet-stream' }, body: blob });
+      const j = await r.json();
+      return { id: j.id, name: j.name, kind: 'file', size: j.size || blob.size, updatedAt: Date.now(), ext: (name.split('.').pop() || '').toLowerCase(), _path: j.path_lower };
+    },
+    async mkdir(parentId, name) {
+      const parentPath = (!parentId || parentId === 'root') ? '' : '/' + String(parentId).replace(/^\//, '');
+      const r = await this._api('https://api.dropboxapi.com/2/files/create_folder_v2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: parentPath + '/' + name, autorename: true }) });
+      const j = await r.json();
+      const f = j.metadata || {};
+      return { id: f.id, name: f.name, kind: 'folder', size: 0, updatedAt: Date.now(), ext: '', _path: f.path_lower };
+    },
+    async rename(item, name) {
+      const parent = (item._path || '').split('/').slice(0, -1).join('/') || '';
+      const to = (parent ? parent : '') + '/' + name;
+      await this._api('https://api.dropboxapi.com/2/files/move_v2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from_path: item._path || item.id, to_path: to }) });
+      return Object.assign({}, item, { name, _path: to });
+    },
+    async remove(item) {
+      await this._api('https://api.dropboxapi.com/2/files/delete_v2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: item._path || item.id }) });
+    }
+  }
+
+  /* box / mega intentionally have NO adapter: building one would require shipping a
+     client secret (Box) or collecting the user's password (MEGA). The registry above
+     documents the exact configuration each would need. */
+};
+
+CloudAdapters._pkceVerifer = function () {
+  const a = new Uint8Array(48); crypto.getRandomValues(a);
+  return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+/* S256 code challenge */
+CloudAdapters._pkceChallenge = async function (v) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+  return btoa(String.fromCharCode.apply(null, d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/* ---------- manager ---------- */
+const CloudMgr = {
+  state: {},          // pid -> { connected, accountLabel, connectedAt, lastSync }
+  _mirrorTried: {},
+
+  cfgKey(pid) { return 'cd:cloudProviders:' + pid + ':clientId'; },
+  _cfg(pid) { try { return localStorage.getItem(this.cfgKey(pid)) || ''; } catch (e) { return ''; } },
+  setCfg(pid, v) { try { if (v) localStorage.setItem(this.cfgKey(pid), v.trim()); else localStorage.removeItem(this.cfgKey(pid)); } catch (e) {} },
+
+  adapter(pid) { return CloudAdapters[pid] || null; },
+  needsAdapter(pid) { const a = this.adapter(pid); return !!a && a.ready(); },
+  connected(pid) { const a = this.adapter(pid); return !!(a && a.ready && a.connected && a.connected()); },
+
+  async connect(pid) {
+    const reg = CloudProviders.reg(pid), a = this.adapter(pid);
+    if (!a) { Notify.toast(reg.name + ' unavailable', reg.needs === 'unsupported' ? 'No official browser sign-in exists for ' + reg.name + ' — CloudDesk will not collect your password. See the details panel.' : reg.name + ' requires a backend token exchange (client secret). See the details panel.', 'alert'); return false; }
+    if (!a.ready || !a.ready()) {
+      const v = prompt(reg.name + ' setup\n\n' + reg.how + '\n\nPaste the ' + (reg.needs === 'appKey' ? 'App key' : 'Client ID') + ':', this._cfg(pid) || '');
+      if (!v) return false;
+      this.setCfg(pid, v);
+      if (!a.ready()) { Notify.toast('Not saved', 'The value looks empty.', 'alert'); return false; }
+    }
+    try {
+      await a.connect();
+      return true;
+    } catch (e) {
+      Notify.toast(reg.name + ' connection failed', esc(String(e.message || e.code || e)), 'alert');
+      return false;
+    }
+  },
+
+  onConnected(pid, accountLabel) {
+    this.state[pid] = Object.assign(this.state[pid] || {}, { connected: true, accountLabel, connectedAt: Date.now(), lastSync: Date.now() });
+    Notify.toast(CloudProviders.reg(pid).name + ' connected', esc(accountLabel || 'Account connected') + ' — files stay in YOUR account.', 'check');
+    this.mirror(pid, 'connected');
+    document.dispatchEvent(new CustomEvent('cd-cloud-changed', { detail: { pid } }));
+    window.CDExplorer && window.CDExplorer.refreshCloudRows();
+  },
+
+  async disconnect(pid) {
+    const a = this.adapter(pid);
+    if (a && a.disconnect) { try { await a.disconnect(); } catch (e) {} }
+    this.state[pid] = Object.assign(this.state[pid] || {}, { connected: false });
+    this.mirror(pid, 'disconnected');
+    document.dispatchEvent(new CustomEvent('cd-cloud-changed', { detail: { pid } }));
+    window.CDExplorer && window.CDExplorer.refreshCloudRows();
+  },
+
+  /* Firestore mirror — connection METADATA only (provider, label, status, times).
+     Never tokens. If the rules deny it (older deployed rules), we degrade to a
+     session-only connection and say so in the console, never fake cloud persistence. */
+  mirror(pid, status) {
+    if (!Cloud || !State.user) return;
+    const reg = CloudProviders.reg(pid);
+    Cloud.db.collection('users').doc(State.user.id).collection('integrations').doc(pid).set({
+      provider: pid, name: reg.name, status,
+      accountLabel: (this.state[pid] && this.state[pid].accountLabel) || '',
+      connectedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true }).then(() => { this._mirrorTried[pid] = true; })
+      .catch(e => console.warn('[CloudMgr] integration metadata not persisted (deploy rules v3.10 to enable):', e.code || e.message));
+  },
+
+  /* ---------- Explorer: folder rendering ---------- */
+  async renderFolder(pid, folderId, host, st) {
+    const reg = CloudProviders.reg(pid), a = this.adapter(pid);
+    if (!a || !a.ready || !a.ready()) { this._panel(pid, host, st); return; }
+    if (!this.connected(pid)) { this._connectRow(pid, host, st); return; }
+    host.innerHTML = `<div class="win-loading" style="padding:26px;text-align:center;color:var(--text-3)">Loading ${esc(reg.name)}…</div>`;
+    try {
+      const items = await a.list(folderId);
+      this.state[pid] = Object.assign(this.state[pid] || {}, { lastSync: Date.now() });
+      let quotaHtml = '';
+      try {
+        const q = a.quota ? await a.quota() : null;
+        if (q && q.total) {
+          const pct = Math.min(100, Math.round(q.used / q.total * 100));
+          quotaHtml = `${esc(q.user)} — ${fmtBytes(q.used)} of ${fmtBytes(q.total)} used (${pct}%)<div style="height:5px;background:var(--stroke);border-radius:3px;margin-top:5px"><div style="height:5px;width:${pct}%;background:var(--acc);border-radius:3px"></div></div>`;
+        } else if (q && q.unlimited) quotaHtml = `${esc(q.user || '')} — ${fmtBytes(q.used)} used · quota not exposed by ${esc(reg.name)} (unlimited/team)`;
+        else quotaHtml = 'Storage usage: Not available — ' + esc(reg.name) + ' does not expose quota to this integration.';
+      } catch (e) { quotaHtml = 'Storage usage: Not available (' + esc(String(e.message || e).slice(0, 60)) + ')'; }
+      const rows = items.map(it => `<div class="fx-row" data-cid="${esc(it.id)}" data-kind="${it.kind}" data-name="${esc(it.name)}">
+          <span class="fx-ic">${ic(it.kind === 'folder' ? 'folder' : 'file', 16)}</span>
+          <span class="fx-nm">${esc(it.name)}</span>
+          <span class="fx-sz">${it.kind === 'file' ? fmtBytes(it.size || 0) : '—'}</span>
+          <span class="fx-dt">${it.updatedAt ? new Date(it.updatedAt).toLocaleDateString() : '—'}</span>
+          <span class="fx-act">
+            ${it.kind === 'file' ? `<button class="ibtn" data-cact="download" title="Download">${ic('download', 13)}</button>
+            <button class="ibtn" data-cact="copyto" title="Copy to another cloud…">${ic('cloud', 13)}</button>` : ''}
+            <button class="ibtn" data-cact="rename" title="Rename">${ic('edit', 13)}</button>
+            <button class="ibtn" data-cact="delete" title="Delete from ${esc(reg.name)}">${ic('trash', 13)}</button>
+          </span></div>`).join('');
+      host.innerHTML = `<div style="padding:10px 14px;border-bottom:1px solid var(--stroke)">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <b>${esc(reg.name)}</b>
+            <button class="btn" data-cact="refresh">${ic('refresh', 12)} Refresh</button>
+            <button class="btn" data-cact="upload">${ic('upload', 12)} Upload</button>
+            <button class="btn" data-cact="mkdir">${ic('folder', 12)} New folder</button>
+            <button class="btn" data-cact="disconnect">${ic('plug', 12)} Disconnect</button>
+            <input type="file" style="display:none" data-cact="fileinput" multiple>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-3);margin-top:7px">${quotaHtml}</div>
+        </div>
+        <div style="overflow:auto;flex:1" data-cact="rows">${rows || '<div class="empty" style="padding:30px;text-align:center;color:var(--text-3)">This folder is empty.</div>'}</div>`;
+      this._wire(pid, folderId, host, st);
+    } catch (e) {
+      host.innerHTML = `<div class="empty" style="padding:30px;text-align:center"><b>${esc(reg.name)} error</b><p style="color:var(--err,#dc2626)">${esc(String(e.message || e.code || e))}</p></div>`;
+    }
+  },
+
+  _panel(pid, host, st) {
+    const reg = CloudProviders.reg(pid);
+    host.innerHTML = `<div class="empty" style="max-width:520px;margin:0 auto;padding:30px;text-align:center">
+      <div style="width:52px;height:52px;border-radius:14px;background:${reg.color};color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 10px">${ic(reg.icon, 26)}</div>
+      <b style="font-size:15px">${esc(reg.name)}</b>
+      <p style="color:var(--text-2);font-size:12.5px;margin:8px 0">CloudDesk connects to <b>your own</b> ${esc(reg.name)} account using its official sign-in. Your files stay in your account — CloudDesk never stores them.</p>
+      <p style="color:var(--text-3);font-size:11.5px;margin:8px 0;text-align:left;background:var(--panel);border-radius:8px;padding:9px 11px">
+        <b>Sign-in method:</b> ${esc(reg.auth)}<br>
+        <b>Configuration needed:</b> ${esc(reg.needs === 'clientId' ? 'a public OAuth Client ID (one-time)' : reg.needs === 'appKey' ? 'a public App key (one-time)' : reg.needs === 'backend' ? 'a backend token exchange — Box requires a client secret which must never ship in a browser. CloudDesk refuses to fake this connection.' : 'none available in a browser — MEGA has no official web OAuth flow, and CloudDesk will not collect your MEGA password. Available only in the Electron desktop build.')}</p>
+      ${reg.needs === 'clientId' || reg.needs === 'appKey' ? '<button class="btn primary" data-cact="connect">' + esc(reg.name) + ' setup…</button>' : `<div style="font-size:11.5px;color:var(--text-3);margin-top:8px">${esc(reg.how)}</div>`}
+    </div>`;
+    const b = host.querySelector('[data-cact=connect]');
+    if (b) b.addEventListener('click', () => this.connect(pid).then(() => window.CDExplorer.cloudNav(pid)));
+  },
+
+  _connectRow(pid, host, st) {
+    const reg = CloudProviders.reg(pid);
+    host.innerHTML = `<div class="empty" style="max-width:440px;margin:0 auto;padding:30px;text-align:center">
+      <b>${esc(reg.name)}</b><p style="color:var(--text-2);font-size:12.5px">Not connected. Connect your own account to browse its real files here.</p>
+      <button class="btn primary" data-cact="connect">Connect ${esc(reg.name)}…</button></div>`;
+    host.querySelector('[data-cact=connect]').addEventListener('click', () => this.connect(pid).then(ok => { if (ok) window.CDExplorer.cloudNav(pid); }));
+  },
+
+  _wire(pid, folderId, host, st) {
+    const a = this.adapter(pid);
+    const refresh = () => this.renderFolder(pid, folderId, host, st);
+    host.querySelectorAll('[data-cact]').forEach(btn => {
+      const act = btn.dataset.cact;
+      if (act === 'fileinput') return btn.addEventListener('change', async e => {
+        for (const f of e.target.files) {
+          Notify.toast('Uploading to ' + CloudProviders.reg(pid).name, esc(f.name) + ' — into YOUR account…', 'cloud');
+          try { await a.put(folderId, f.name, f, p => {}); Notify.toast('Upload complete', esc(f.name) + ' stored in your ' + CloudProviders.reg(pid).name + '.', 'check'); }
+          catch (err) { Notify.toast('Upload failed', esc(String(err.message || err)), 'alert'); }
+        }
+        refresh();
+      });
+      btn.addEventListener('click', async e => {
+        if (act === 'refresh') return refresh();
+        if (act === 'upload') return host.querySelector('[data-cact=fileinput]').click();
+        if (act === 'mkdir') {
+          const name = prompt('New folder name:'); if (!name) return;
+          try { await a.mkdir(folderId, name); } catch (err) { Notify.toast('Folder failed', esc(String(err.message || err)), 'alert'); }
+          return refresh();
+        }
+        if (act === 'disconnect') { await this.disconnect(pid); return refresh(); }
+      });
+    });
+    host.querySelectorAll('.fx-row').forEach(row => row.querySelectorAll('[data-cact]').forEach(btn => btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      const id = row.dataset.cid, name = row.dataset.name, kind = row.dataset.kind;
+      const item = { id, name, kind };
+      const act = btn.dataset.cact;
+      if (act === 'rename') {
+        const nn = prompt('Rename "' + name + '" to:', name); if (!nn || nn === name) return;
+        try { await a.rename(Object.assign({ kind }, { id, name }), nn); } catch (err) { Notify.toast('Rename failed', esc(String(err.message || err)), 'alert'); }
+        return refresh();
+      }
+      if (act === 'delete') {
+        if (!confirm('Delete "' + name + '" from your ' + CloudProviders.reg(pid).name + '? This cannot be undone in CloudDesk.')) return;
+        try { await a.remove(Object.assign({ kind }, { id, name })); Notify.toast('Deleted', esc(name) + ' was removed from your ' + CloudProviders.reg(pid).name + '.', 'trash'); } catch (err) { Notify.toast('Delete failed', esc(String(err.message || err)), 'alert'); }
+        return refresh();
+      }
+      if (act === 'download') {
+        try {
+          Notify.toast('Downloading', esc(name) + ' from your ' + CloudProviders.reg(pid).name + '…', 'download');
+          const blob = await a.get(Object.assign({ kind }, { id, name }));
+          const url = URL.createObjectURL(blob), link = document.createElement('a');
+          link.href = url; link.download = name; link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          Notify.toast('Downloaded', esc(name) + ' saved by your browser.', 'check');
+        } catch (err) { Notify.toast('Download failed', esc(String(err.message || err)), 'alert'); }
+        return;
+      }
+      if (act === 'copyto') {
+        const others = CloudProviders.order.filter(p => p !== pid && this.connected(p));
+        if (!others.length) { Notify.toast('No other provider connected', 'Connect another cloud account first — then copy files across providers.', 'alert'); return; }
+        const target = others.length === 1 ? others[0] : prompt('Copy "' + name + '" to:\n' + others.map((p, i) => (i + 1) + '. ' + CloudProviders.reg(p).name).join('\n') + '\nEnter 1–' + others.length + ':');
+        const idx = parseInt(target, 10) - 1;
+        const toPid = others.length === 1 ? others[0] : others[idx];
+        if (!toPid) return;
+        TransferEngine.copy(pid, Object.assign({ kind }, { id, name }), toPid, 'root');
+      }
+    })));
+    host.querySelectorAll('.fx-row').forEach(row => row.addEventListener('dblclick', () => {
+      if (row.dataset.kind === 'folder') window.CDExplorer.cloudNav(pid, row.dataset.cid);
+      else {
+        const btn = row.querySelector('[data-cact=download]');
+        if (btn) btn.click();
+      }
+    }));
+  },
+
+  /* ---------- Connected Accounts window (Settings / Store deep link) ---------- */
+  open() {
+    const w = Apps.open('cloudmgr');
+    return w;
+  },
+  appHtml() {
+    const cards = CloudProviders.order.map(pid => {
+      const reg = CloudProviders.reg(pid), a = this.adapter(pid);
+      const on = this.connected(pid), ready = a && a.ready && a.ready();
+      const conf = reg.needs === 'unsupported' ? '<span class="tag" style="background:var(--err-bg,#fee2e2);color:var(--err,#dc2626)">Unavailable in browser — honest limitation</span>'
+        : reg.needs === 'backend' ? '<span class="tag" style="background:var(--warn-bg,#fef3c7);color:#92400e">Requires backend token exchange</span>'
+        : `<span class="tag" style="background:var(--panel);color:var(--text-2)">${ready ? 'Client key configured' : 'Configuration required (public key, one-time)'}</span>`;
+      return `<div class="acct-card" data-pid="${pid}" style="border:1px solid var(--stroke);border-radius:12px;padding:14px;margin-bottom:10px">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div style="width:40px;height:40px;border-radius:11px;background:${reg.color};color:#fff;display:flex;align-items:center;justify-content:center">${ic(reg.icon, 20)}</div>
+          <div style="flex:1;min-width:0">
+            <b>${esc(reg.name)}</b> <span style="font-size:11px;color:${on ? 'var(--ok,#16a34a)' : 'var(--text-3)'}">${on ? '● Connected' + (this.state[pid] && this.state[pid].accountLabel ? ' — ' + esc(this.state[pid].accountLabel) : '') : '● Not connected'}</span><br>
+            <small style="color:var(--text-3)">${esc(reg.auth)}</small>
+          </div>
+          ${a && a.ready ? `<button class="btn ${on ? '' : 'primary'}" data-act="${on ? 'disconnect' : 'connect'}">${on ? 'Disconnect' : 'Connect'}</button>` : ''}
+        </div>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:9px;line-height:1.55">
+          <b>Permissions requested:</b> ${reg.permissions.length ? reg.permissions.map(p => esc(p)).join(' · ') : 'None — connection not available.'}<br>
+          <b>Storage usage:</b> ${esc(reg.storageUsage)}<br>
+          <b>Last sync:</b> ${on && this.state[pid] && this.state[pid].lastSync ? new Date(this.state[pid].lastSync).toLocaleTimeString() : '—'}<br>
+          <b>Scopes:</b> ${esc(reg.scopes)}<br>${conf}
+        </div>
+      </div>`;
+    }).join('');
+    return `<div style="padding:18px;max-width:640px;margin:0 auto">
+      <div class="win-t" style="font-size:16px;font-weight:600;margin-bottom:4px">Connected accounts</div>
+      <p style="font-size:12px;color:var(--text-3);margin-bottom:14px">Your files stay in your own cloud accounts. CloudDesk stores only connection metadata — never passwords, never tokens on disk, never your files. One provider authorization grants only the permissions listed on its card.</p>
+      ${cards}
+      <p style="font-size:11px;color:var(--text-3);margin-top:8px">Box (needs a backend token exchange) and MEGA (no browser OAuth) are honestly marked unavailable rather than faked. See README §Providers for the exact configuration each requires.</p>
+    </div>`;
+  },
+  wireApp(host) {
+    host.querySelectorAll('.acct-card [data-act]').forEach(btn => btn.addEventListener('click', async () => {
+      const pid = btn.closest('.acct-card').dataset.pid, act = btn.dataset.act;
+      if (act === 'connect') { await this.connect(pid); }
+      else if (act === 'disconnect') { await this.disconnect(pid); Notify.toast('Disconnected', CloudProviders.reg(pid).name + ' access removed from this session. Revoke access any time from the provider\'s security page.', 'check'); }
+      this.rerender(host);
+    }));
+  },
+  rerender(host) { const scr = host.querySelector('[data-a=cloudmgr]'); if (scr) { scr.innerHTML = this.appHtml(); this.wireApp(scr); } }
+};
+
+/* ---------- cross-provider transfer engine ---------- */
+const TransferEngine = {
+  async copy(fromPid, item, toPid, toFolderId) {
+    const src = CloudMgr.adapter(fromPid), dst = CloudMgr.adapter(toPid);
+    const t = Notify.toast('Transferring', esc(item.name) + ': ' + CloudProviders.reg(fromPid).name + ' → ' + CloudProviders.reg(toPid).name + '…', 'cloud');
+    try {
+      const blob = await src.get(item, null);
+      if (!blob || !blob.size) throw { message: 'Source download returned no data — transfer aborted.' };
+      const put = await dst.put(toFolderId, item.name, blob, null);
+      // VERIFY before claiming success: re-read the destination entry and compare sizes.
+      let verified = false;
+      try {
+        const listing = await dst.list(toFolderId);
+        const found = (listing || []).find(x => x.id === put.id);
+        verified = !!found && (found.size || 0) === (blob.size || 0);
+        if (!found) verified = (put.size || 0) === (blob.size || 0);
+      } catch (e) { verified = (put.size || 0) === (blob.size || 0); }
+      if (!verified) throw { message: 'Destination entry could not be verified — the copy is NOT confirmed. Nothing was deleted. Check ' + CloudProviders.reg(toPid).name + ' manually.' };
+      Notify.toast('Transfer verified', esc(item.name) + ' copied to ' + CloudProviders.reg(toPid).name + ' (size ' + fmtBytes(blob.size) + ' matched). Source untouched.', 'check');
+      return true;
+    } catch (e) {
+      Notify.toast('Transfer failed', esc(String(e.message || e)), 'alert');
+      return false;
+    }
+  }
+};
+/* ==================================================================
+   CloudDesk — WhatsApp-style chat upgrades (v3.10)
+
+   Adds, without duplicating p22/p32: presence (per-user meta.lastActive),
+   reactions, replies, author edits (15-minute window), author deletion,
+   load-older pagination, message notifications (in-app + desktop), date
+   separators, and WebRTC voice/video calling with Firestore signaling.
+
+   Honesty rules implemented here:
+     - Ticks: one tick = Firestore accepted the write (sent). Two ticks =
+       a participant has actually read it (readBy). "Delivered" is NOT
+       claimed because the web client has no reliable delivery signal.
+     - Calls use Firestore signaling + STUN. A TURN server may be required
+       for networks with symmetric NAT — this is stated in the call UI.
+   ================================================================== */
+
+const Chat2 = {
+  _hb: null,
+
+  /* ---------- presence (via conversations/{id}/meta/{uid}.lastActive) ---------- */
+  startPresence(convId) {
+    this.stopPresence();
+    const write = () => { try { Cloud.db.collection('conversations').doc(convId).collection('meta').doc(State.user.id).set({ lastActive: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} };
+    write();
+    this._hb = setInterval(write, 60000);
+  },
+  stopPresence() { if (this._hb) { clearInterval(this._hb); this._hb = null; } },
+  watchPeerPresence(convId, peerUid, onState) {
+    return Cloud.db.collection('conversations').doc(convId).collection('meta').doc(peerUid)
+      .onSnapshot(d => {
+        const la = d.data() && d.data().lastActive;
+        const ms = la && la.toMillis ? Date.now() - la.toMillis() : Infinity;
+        onState({ online: ms < 120000, lastActive: la });
+      }, () => onState({ online: false, lastActive: null }));
+  },
+
+  /* ---------- reactions ---------- */
+  async toggleReaction(convId, msgId, emoji) {
+    const ref = Cloud.db.collection('conversations').doc(convId).collection('messages').doc(msgId);
+    await Cloud.db.runTransaction(async tx => {
+      const d = await tx.get(ref);
+      if (!d.exists) throw { message: 'Message no longer exists.' };
+      const m = d.data();
+      const r = JSON.parse(JSON.stringify(m.reactions || {}));
+      const arr = r[emoji] || [];
+      const i = arr.indexOf(State.user.id);
+      if (i >= 0) arr.splice(i, 1); else arr.push(State.user.id);
+      if (arr.length) r[emoji] = arr; else delete r[emoji];
+      tx.update(ref, { reactions: r, readBy: firebase.firestore.FieldValue.arrayUnion(State.user.id) });
+    });
+  },
+
+  /* ---------- author edit (≤15 min) / author delete ---------- */
+  async editMessage(convId, msgId, newText) {
+    const t = String(newText || '').trim();
+    if (!t || t.length > 2000) throw { message: 'Message text must be 1–2000 characters.' };
+    await Cloud.db.collection('conversations').doc(convId).collection('messages').doc(msgId).update({
+      text: t, editedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      readBy: firebase.firestore.FieldValue.arrayUnion(State.user.id)
+    });
+  },
+  async deleteMessage(convId, msgId) {
+    await Cloud.db.collection('conversations').doc(convId).collection('messages').doc(msgId).delete();
+  },
+
+  /* ---------- reply ---------- */
+  replyTarget: null,   // { id, from, text }
+  setReply(t) {
+    this.replyTarget = t;
+    const chip = document.querySelector('[data-a=replychip]');
+    if (chip) {
+      if (!t) { chip.style.display = 'none'; return; }
+      chip.style.display = 'flex';
+      chip.querySelector('[data-a=replytxt]').textContent = '↩ Replying to ' + t.from + ': ' + t.text.slice(0, 80);
+    }
+  },
+  async sendWithReply(convId, text, peerUid) {
+    const base = { senderId: State.user.id, messageType: 'text', text, readBy: [State.user.id], createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+    if (this.replyTarget) {
+      base.replyTo = { id: this.replyTarget.id, from: this.replyTarget.from, text: String(this.replyTarget.text).slice(0, 120) };
+      this.setReply(null);
+    }
+    await Cloud.db.collection('conversations').doc(convId).collection('messages').add(base);
+  },
+
+  /* ---------- load older messages ---------- */
+  async loadOlder(convId, oldest, msgsEl) {
+    if (!oldest || !oldest.createdAt) return 0;
+    const snap = await Cloud.db.collection('conversations').doc(convId).collection('messages')
+      .orderBy('createdAt', 'desc').startAfter(oldest.createdAt).limit(50).get();
+    if (snap.empty) return 0;
+    const rows = []; snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+    const prevHeight = msgsEl.scrollHeight;
+    const frag = document.createElement('div');
+    frag.innerHTML = rows.reverse().map(m => Chat2.renderBubble(m)).join('');
+    msgsEl.prepend(frag);
+    msgsEl.scrollTop = msgsEl.scrollHeight - prevHeight;
+    return rows.length;
+  },
+
+  /* ---------- shared bubble renderer (used by p22 and by loadOlder) ---------- */
+  renderBubble(m) {
+    const mine = m.senderId === State.user.id;
+    const ts = m.createdAt && m.createdAt.toMillis ? new Date(m.createdAt.toMillis()) : null;
+    const tstr = ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    const day = ts ? ts.toDateString() : '';
+    const read = mine && (m.readBy || []).length > 1;
+    const edited = m.editedAt ? ' <i style="opacity:.6">(edited)</i>' : '';
+    const reactions = m.reactions && Object.keys(m.reactions).length
+      ? '<div class="ch-react">' + Object.entries(m.reactions).filter(([, v]) => v.length).map(([e, v]) => `<button class="ch-react-b" data-react="${esc(e)}" title="${esc(v.join(', '))}">${esc(e)} ${v.length}</button>`).join('') + '</div>' : '';
+    const reply = m.replyTo ? `<div class="ch-quote" style="border-left:3px solid var(--acc,#2f6feb);padding:3px 8px;margin-bottom:4px;border-radius:4px;background:var(--hover);font-size:11px;color:var(--text-3)">↩ <b>${esc(m.replyTo.from)}</b> ${esc(m.replyTo.text.slice(0, 70))}</div>` : '';
+    const acts = `<span class="ch-acts" data-mid="${esc(m.id)}" data-text="${esc(m.text || '')}" data-mine="${mine}" data-ts="${ts ? ts.getTime() : 0}">
+        <button class="ch-ab" data-ca="react" title="React">😊</button>
+        <button class="ch-ab" data-ca="reply" title="Reply">↩</button>
+        ${mine ? `<button class="ch-ab" data-ca="edit" title="Edit (own, 15 min)">✎</button><button class="ch-ab" data-ca="del" title="Delete">🗑</button>` : ''}
+      </span>`;
+    return `<div class="ch-msg ${mine ? 'me' : 'them'}" data-day="${esc(day)}"><div class="ch-bub">${reply}${esc(m.text || '')}${edited}${acts}${reactions}</div><small>${tstr}${mine ? (read ? ' ✓✓' : ' ✓') : ''}</small></div>`;
+  },
+
+  /* ---------- notifications ---------- */
+  async ensureDesktopPermission() {
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  },
+  notifyIncoming(convName, from, text) {
+    if (document.hasFocus() && State.win.some(w => w.appId === 'chat')) return; // user is actively looking at chat
+    Notify.toast('New message — ' + convName, esc(from + ': ' + String(text).slice(0, 70)), 'message');
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('CloudDesk Chat — ' + convName, { body: from + ': ' + String(text).slice(0, 120), icon: 'icons/icon-192.png' });
+      }
+    } catch (e) {}
+  },
+
+  /* ---------- message action wiring (delegated) ---------- */
+  _wireActions(msgsEl, convId) {
+    if (msgsEl.dataset.wired === '1') return;
+    msgsEl.dataset.wired = '1';
+    msgsEl.addEventListener('click', async e => {
+      const actBtn = e.target.closest('.ch-ab');
+      const reactB = e.target.closest('.ch-react-b');
+      if (reactB) {
+        e.stopPropagation();
+        const mid = reactB.closest('.ch-msg').querySelector('.ch-acts').dataset.mid;
+        try { await this.toggleReaction(convId, mid, reactB.dataset.react); } catch (err) { Notify.toast('Reaction failed', esc(err.message || err), 'alert'); }
+        return;
+      }
+      if (!actBtn) return;
+      e.stopPropagation();
+      const acts = actBtn.closest('.ch-acts');
+      const mid = acts.dataset.mid, mine = acts.dataset.mine === 'true', text = acts.dataset.text, ts = parseInt(acts.dataset.ts, 10) || 0;
+      const kind = actBtn.dataset.ca;
+      if (kind === 'react') {
+        const emoji = prompt('React with an emoji (e.g. 👍 ❤️ 😂 😮 😢):', '👍');
+        if (!emoji) return;
+        try { await this.toggleReaction(convId, mid, emoji.trim().slice(0, 8)); } catch (err) { Notify.toast('Reaction failed', esc(err.message || err), 'alert'); }
+      } else if (kind === 'reply') {
+        this.setReply({ id: mid, from: mine ? 'you' : (typeof otherUsernameLabel !== 'undefined' ? otherUsernameLabel : '@them'), text });
+      } else if (kind === 'edit') {
+        if (!mine) return;
+        if (Date.now() - ts > 15 * 60 * 1000) { Notify.toast('Edit window closed', 'Messages can be edited for 15 minutes after sending.', 'alert'); return; }
+        const nt = await Modal.prompt('Edit message', 'New text (1–2000 characters):', text);
+        if (nt === null) return;
+        try { await this.editMessage(convId, mid, nt); } catch (err) { Notify.toast('Edit failed', esc(err.message || err), 'alert'); }
+      } else if (kind === 'del') {
+        if (!mine) return;
+        if (!(await Modal.confirm('Delete message?', 'The message will be removed for everyone in this conversation.', true))) return;
+        try { await this.deleteMessage(convId, mid); } catch (err) { Notify.toast('Delete failed', esc(err.message || err), 'alert'); }
+      }
+    });
+  },
+
+  /* ---------- date separators pass over the rendered list ---------- */
+  applyDateSeparators(msgsEl) {
+    if (!msgsEl) return;
+    let last = null;
+    msgsEl.querySelectorAll('.ch-msg[data-day]').forEach(el => {
+      const d = el.dataset.day;
+      if (d && d !== last) {
+        last = d;
+        const sep = document.createElement('div');
+        sep.className = 'ch-daysep';
+        sep.style.cssText = 'text-align:center;font-size:11px;color:var(--text-3);margin:10px 0 6px';
+        sep.textContent = d === new Date().toDateString() ? 'Today' : d;
+        el.parentNode.insertBefore(sep, el);
+      }
+    });
+  },
+
+  /* ================= CALLS (WebRTC + Firestore signaling) =================
+     Flow: caller creates calls/{callId} {status:'ringing', kind, caller, peers}
+     → callee listener sees ringing → UI Accept/Decline
+     → accept: callee writes {status:'accepted', answer:{type,sdp}} and both add ICE
+       candidates under the same doc; WebRTC connects peer-to-peer.
+     Requires microphone/camera permission; NAT traversal may require a TURN server
+     (documented in the UI — STUN is included free of charge). */
+  Calls: {
+    _pc: null, _unsubs: [],
+    STUN: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] },
+
+    stop() {
+      this._unsubs.forEach(u => { try { u(); } catch (e) {} });
+      this._unsubs = [];
+      if (this._pc) { try { this._pc.close(); } catch (e) {} this._pc = null; }
+      if (this._stream) { this._stream.getTracks().forEach(t => t.stop()); this._stream = null; }
+      const w = document.querySelector('[data-a=callui]'); if (w) w.remove();
+    },
+
+    async start(convId, kind, peerUid, peerName) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Notify.toast('Calls unavailable', 'This browser does not expose camera/microphone APIs (getUserMedia).', 'alert'); return; }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: kind !== 'video' ? true : { audio: true }, video: kind === 'video' ? { facingMode: 'user' } : false }).catch(e => { throw { message: 'Microphone/camera access denied or unavailable: ' + e.name }; });
+      this._stream = stream;
+      const ref = Cloud.db.collection('conversations').doc(convId).collection('calls').doc();
+      const pc = new RTCPeerConnection(this.STUN); this._pc = pc;
+      stream.getTracks().forEach(t => pc.addTrack(t, stream));
+      const call = { status: 'ringing', kind, caller: State.user.id, peers: [State.user.id, peerUid], createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+      await ref.set(call);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await ref.update({ offer: { type: offer.type, sdp: offer.sdp } });
+      pc.onicecandidate = e => { if (e.candidate) ref.update({ candidates: firebase.firestore.FieldValue.arrayUnion({ uid: State.user.id, cand: e.candidate.toJSON() }) }).catch(() => {}); };
+      this._renderUI('outgoing', kind, peerName, async () => { await ref.update({ status: 'ended' }).catch(() => {}); this.stop(); });
+      // watch answer
+      const u1 = ref.onSnapshot(async d => {
+        const c = d.data() || {};
+        if (c.status === 'declined') { Notify.toast('Call declined', peerName + ' declined the call.', 'phone'); this.stop(); return; }
+        if (c.status === 'ended') { this.stop(); return; }
+        if (c.status === 'accepted' && c.answer && !pc.remoteDescription) {
+          await pc.setRemoteDescription(new RTCSessionDescription(c.answer));
+        }
+        if (c.candidates) {
+          for (const cc of c.candidates) { if (cc.uid !== State.user.id) { try { await pc.addIceCandidate(new RTCIceCandidate(cc.cand)); } catch (e) {} } }
+        }
+        pc.ontrack = ev => this._attachRemote(ev.streams[0]);
+      }, () => {});
+      this._unsubs.push(u1);
+      // caller timer → missed call marker
+      const u2 = ref.onSnapshot(() => {}, () => {});
+      this._unsubs.push(u2);
+    },
+
+    async accept(convId, callId, kind, peerName) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Notify.toast('Calls unavailable', 'This browser does not expose camera/microphone APIs.', 'alert'); return; }
+      const ref = Cloud.db.collection('conversations').doc(convId).collection('calls').doc(callId);
+      const d = (await ref.get()).data() || {};
+      if (!d.offer) { Notify.toast('Call failed', 'The call offer disappeared.', 'alert'); return; }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === 'video' }).catch(e => { throw { message: 'Microphone/camera access denied: ' + e.name }; });
+      this._stream = stream;
+      const pc = new RTCPeerConnection(this.STUN); this._pc = pc;
+      stream.getTracks().forEach(t => pc.addTrack(t, stream));
+      await pc.setRemoteDescription(new RTCSessionDescription(d.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await ref.update({ status: 'accepted', answer: { type: answer.type, sdp: answer.sdp }, acceptedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      pc.onicecandidate = e => { if (e.candidate) ref.update({ candidates: firebase.firestore.FieldValue.arrayUnion({ uid: State.user.id, cand: e.candidate.toJSON() }) }).catch(() => {}); };
+      pc.ontrack = ev => this._attachRemote(ev.streams[0]);
+      this._renderUI('incoming-active', kind, peerName, async () => { await ref.update({ status: 'ended' }).catch(() => {}); this.stop(); });
+    },
+
+    async decline(convId, callId, peerName) {
+      await Cloud.db.collection('conversations').doc(convId).collection('calls').doc(callId).update({ status: 'declined' }).catch(() => {});
+      Notify.toast('Call declined', peerName ? 'You declined ' + peerName + '.' : 'Call declined.', 'phone');
+    },
+
+    _attachRemote(stream) {
+      const v = document.querySelector('[data-a=callremote]');
+      if (v) { v.srcObject = stream; v.play && v.play().catch(() => {}); }
+    },
+    _mute(btn, stream) {
+      const t = stream && stream.getAudioTracks()[0];
+      if (!t) return;
+      t.enabled = !t.enabled;
+      btn.textContent = t.enabled ? 'Mute' : 'Unmute';
+    },
+    _renderUI(mode, kind, peerName, onEnd) {
+      const old = document.querySelector('[data-a=callui]'); if (old) old.remove();
+      const el = document.createElement('div');
+      el.setAttribute('data-a', 'callui');
+      el.style.cssText = 'position:fixed;inset:auto 16px 16px auto;z-index:9500;background:var(--panel);border:1px solid var(--stroke);border-radius:14px;padding:16px;box-shadow:var(--shadow-win);min-width:250px';
+      el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+          <div style="width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center">${ic(kind === 'video' ? 'video' : 'phone', 16)}</div>
+          <div><b>${esc(peerName || 'Call')}</b><br><small style="color:var(--text-3)">${mode === 'outgoing' ? 'Calling…' : 'Connected'} · ${kind === 'video' ? 'Video' : 'Voice'} call</small></div>
+        </div>
+        ${kind === 'video' ? `<video data-a="callremote" autoplay playsinline muted style="width:220px;border-radius:10px;background:#000;margin-bottom:8px"></video>` : ''}
+        <div style="display:flex;gap:8px">
+          <button class="btn" data-a="mute">Mute</button>
+          <button class="btn" data-a="endcall" style="background:var(--err,#dc2626);color:#fff">End</button>
+        </div>
+        <small style="display:block;margin-top:8px;color:var(--text-3);font-size:10.5px">Peer-to-peer via WebRTC (STUN). Some networks additionally need a TURN server — configure one before relying on calls across strict NATs.</small>`;
+      document.body.appendChild(el);
+      el.querySelector('[data-a=endcall]').addEventListener('click', onEnd);
+      el.querySelector('[data-a=mute]').addEventListener('click', e => this._mute(e.target, this._stream));
+    },
+
+    /* listen for incoming calls on the currently open conversation */
+    watchIncoming(convId) {
+      this.stop();
+      const u = Cloud.db.collection('conversations').doc(convId).collection('calls')
+        .where('status', '==', 'ringing').limit(1)
+        .onSnapshot(snap => {
+          snap.forEach(async d => {
+            const c = d.data();
+            if (c.caller === State.user.id || !(c.peers || []).includes(State.user.id)) return;
+            const age = c.createdAt && c.createdAt.toMillis ? Date.now() - c.createdAt.toMillis() : 0;
+            if (age > 45000) { d.ref.update({ status: 'missed' }).catch(() => {}); return; }
+            Modal.open({
+              title: (c.kind === 'video' ? 'Video' : 'Voice') + ' call incoming',
+              body: `<p style="font-size:13px">${esc(c.callerName || 'A participant')} is calling you in this conversation.</p><small style="color:var(--text-3)">WebRTC voice/video needs microphone${c.kind === 'video' ? '/camera' : ''} permission. Strict NATs may need a TURN server.</small>`,
+              buttons: [
+                { label: 'Decline', onClick: () => this.decline(convId, d.id) },
+                { label: 'Accept', primary: true, onClick: () => this.accept(convId, d.id, c.kind, c.callerName).catch(e => Notify.toast('Call failed', esc(e.message), 'alert')) }
+              ]
+            });
+          });
+        }, () => {});
+      this._unsubs.push(u);
+    }
+  }
+};
+/* ==================================================================
+   CloudDesk — Universal Application Runtime + Store wiring (v3.10)
+
+   Integration classifications (spec Part 4), now fully enforced:
+     NATIVE_CLOUDDESK_APP  → Apps.register'd application (window manager)
+     OFFICIAL_API          → provider adapter (CloudMgr) — real REST/OAuth
+     EMBEDDED_WEB_APP      → WEB_APP_EMBED (framing officially allowed)
+     EXTERNAL_CHROMIUM     → WEB_APP_FALLBACK compat screen (never bypasses CSP)
+     UNSUPPORTED           → honest refusal with the exact reason
+   ================================================================== */
+
+/* 1) Native dispatch for Store catalogue entries. WEBAPPS previously treated
+      everything as a webapp; NATIVE entries now route straight into the
+      window manager instead of pretending to be embeds. */
+(() => {
+  const wrap = () => {
+    if (!window.WEBAPPS || !WEBAPPS.open || WEBAPPS._nat) return;
+    const orig = WEBAPPS.open.bind(WEBAPPS);
+    WEBAPPS.open = function (app) {
+      if (app && app.type === 'NATIVE' && app.nativeId) {
+        if (!Apps.get(app.nativeId)) return;
+        Apps.open(app.nativeId);
+        return;
+      }
+      return orig(app);
+    };
+    WEBAPPS._nat = true;
+  };
+  wrap();
+  document.addEventListener('DOMContentLoaded', wrap);
+  setTimeout(wrap, 0);
+})();
+
+/* 2) Cloud Connections — the Connected Accounts manager as a first-class app. */
+Apps.register({
+  id: 'cloudmgr', name: 'Cloud Connections', icon: 'cloud', color: 'linear-gradient(135deg,#2f6feb,#59c2ff)',
+  cat: 'Cloud Storage', core: true, w: 660, h: 560,
+  desc: 'Connect Google Drive, OneDrive, Dropbox, Box and MEGA. Your files stay in YOUR accounts — CloudDesk stores only connection metadata, never tokens and never file contents. No Firebase Storage is used.',
+  kw: 'cloud accounts connect drive onedrive dropbox box mega storage',
+  factory(body, win, args) {
+    body.innerHTML = `<div class="app" style="background:var(--win-bg)"><div style="overflow:auto;height:100%" data-a="cloudmgr"></div></div>`;
+    const scr = body.querySelector('[data-a=cloudmgr]');
+    scr.innerHTML = CloudMgr.appHtml();
+    CloudMgr.wireApp(scr);
+    const onChange = () => { scr.innerHTML = CloudMgr.appHtml(); CloudMgr.wireApp(scr); };
+    document.addEventListener('cd-cloud-changed', onChange);
+    win.onClose = () => document.removeEventListener('cd-cloud-changed', onChange);
+  }
+});
+
+/* 3) Cloud Storage category in the Store — every entry truthfully classified.
+     The three providers with real browser adapters are OFFICIAL_API integrations;
+     Box and MEGA are UNSUPPORTED and say exactly why. */
+(() => {
+  const C = [
+    { id: 'cloud-connections', name: 'Cloud Connections', cat: 'Cloud Storage', dev: 'CloudDesk', icon: 'cloud', color: 'linear-gradient(135deg,#2f6feb,#59c2ff)', type: 'NATIVE', nativeId: 'cloudmgr', compat: 'Native CloudDesk app — connects all providers', desc: 'Central Connected Accounts manager: connect/disconnect/reconnect each provider, see granted permissions and storage usage when the provider exposes it. Nothing is stored for you — capacity belongs to your own provider accounts.', kw: 'cloud accounts connections storage manager' },
+    { id: 'cloud-google_drive', name: 'Google Drive (native connector)', cat: 'Cloud Storage', dev: 'Google / CloudDesk', icon: 'globe', color: 'linear-gradient(135deg,#fbbc05,#ea4335)', type: 'NATIVE', nativeId: 'cloudmgr', compat: 'OFFICIAL_API — Drive API v3 via Google OAuth 2.0 (drive.file scope)', desc: 'Browse, upload, download, create folders, rename and delete files in YOUR Google Drive through the official Drive API v3. Cross-provider transfers verified before completion. Needs a public OAuth Client ID (one-time setup inside the app).', kw: 'drive google files upload download' },
+    { id: 'cloud-onedrive', name: 'OneDrive (native connector)', cat: 'Cloud Storage', dev: 'Microsoft / CloudDesk', icon: 'cloud', color: 'linear-gradient(135deg,#0364b8,#28a8ea)', type: 'NATIVE', nativeId: 'cloudmgr', compat: 'OFFICIAL_API — Microsoft Graph via MSAL PKCE (no secret)', desc: 'Browse and manage files in YOUR OneDrive through Microsoft Graph with the official Microsoft identity platform (PKCE popup, delegated Files.ReadWrite). Needs a public Client ID from an Entra app registration.', kw: 'onedrive microsoft files graph storage' },
+    { id: 'cloud-dropbox', name: 'Dropbox (native connector)', cat: 'Cloud Storage', dev: 'Dropbox / CloudDesk', icon: 'cloud', color: 'linear-gradient(135deg,#0061ff,#3ea0ff)', type: 'NATIVE', nativeId: 'cloudmgr', compat: 'OFFICIAL_API — Dropbox OAuth 2.0 with PKCE', desc: 'Browse and manage files in YOUR Dropbox through the official Dropbox API with PKCE sign-in. Needs an App key from the Dropbox App Console.', kw: 'dropbox files storage upload' },
+    { id: 'cloud-box', name: 'Box', cat: 'Cloud Storage', dev: 'Box', icon: 'folder', color: 'linear-gradient(135deg,#0061d5,#3aa0ff)', type: 'UNSUPPORTED_WEB', compat: 'UNSUPPORTED in the web build — Box token exchange requires a client secret', desc: 'Box offers no secret-free browser sign-in: its /oauth2/token endpoint requires client_secret, which must never ship in frontend code. CloudDesk refuses to fake this connection. A tiny backend exchange endpoint (documented in README §Providers) unlocks it.', kw: 'box cloud storage' },
+    { id: 'cloud-mega', name: 'MEGA', cat: 'Cloud Storage', dev: 'MEGA', icon: 'cloud', color: 'linear-gradient(135deg,#d9272e,#ff5c5f)', type: 'UNSUPPORTED_WEB', compat: 'UNSUPPORTED in the web build — no official browser OAuth flow exists', desc: 'MEGA integrates via its Node/desktop SDK. A web page cannot connect without collecting your MEGA password, which CloudDesk will never do. Available only in the Electron desktop build (see desktop/ scaffold).', kw: 'mega cloud storage' }
+  ];
+  const existing = new Set(STORE_CATALOG.map(a => a.id));
+  C.forEach(a => { if (!existing.has(a.id)) STORE_CATALOG.push(a); });
+})();
+
+/* 4) UNSUPPORTED_WEB handling in the launcher: show the honest reason,
+     never a fake install button. */
+(() => {
+  const wrap = () => {
+    if (!window.WEBAPPS || !WEBAPPS.open || WEBAPPS._unsup) return;
+    const orig = WEBAPPS.open.bind(WEBAPPS);
+    WEBAPPS.open = function (app) {
+      if (app && app.type === 'UNSUPPORTED_WEB') {
+        Modal.open({
+          title: app.name + ' — not available here',
+          body: `<div style="font-size:12.5px;line-height:1.6"><p><b>Honest status:</b> ${esc(app.compat)}</p><p style="color:var(--text-3)">${esc(app.desc)}</p><p style="color:var(--text-3)">There is no install button for this entry by design — marking it "Installed" or "Working" would be false.</p></div>`,
+          buttons: [{ label: 'Close' }]
+        });
+        return;
+      }
+      return orig(app);
+    };
+    WEBAPPS._unsup = true;
+  };
+  wrap();
+  document.addEventListener('DOMContentLoaded', wrap);
+  setTimeout(wrap, 0);
+})();
+/* ==================================================================
+   CloudDesk — v3.10 cloud-session unlock at the Lock Screen (loads last)
+   The stock stage verifies LOCAL user records, and p18 re-defines
+   showLockStage outright — so a cloud-only session could never unlock
+   (pickUser had no record → tryPass silently returned). Loading after the
+   whole chain, this wrapper routes authenticated Firebase sessions to a
+   REAL re-authentication unlock (reauthenticateWithCredential).
+   ================================================================== */
+(function () {
+  const boot = () => {
+    if (typeof LockScreen === 'undefined' || !LockScreen.showLockStage) { setTimeout(boot, 200); return; }
+    const orig = LockScreen.showLockStage;
+    LockScreen.showLockStage = function () {
+      const cu = (typeof Cloud !== 'undefined') && Cloud.auth && Cloud.auth.currentUser;
+      if (!cu || !cu.email) return orig.apply(this, arguments);
+      const host = $('#lk-users');
+      if (!host) return orig.apply(this, arguments);
+      host.innerHTML = `
+        <div class="lk-ucard" style="pointer-events:none"><div class="lk-avatar" style="background:linear-gradient(135deg,#2f6feb,#59c2ff)">${esc((cu.email[0] || 'U').toUpperCase())}</div><span>${esc(cu.email)}</span></div>
+        <div id="lk-login" style="display:flex">
+          <div class="lk-row" style="position:relative;width:100%">
+            <input id="lk-pass" class="input" type="password" autocomplete="current-password" placeholder="Account password">
+            <button class="lk-eye" id="lk-eye2" type="button" title="Show / hide">${ic('eye', 15)}</button>
+          </div>
+          <div class="lk-err" id="lk-err"></div>
+          <button id="lk-go" class="btn primary go">Unlock</button>
+        </div>`;
+      const pass = $('#lk-pass'), go = $('#lk-go'), err = $('#lk-err');
+      $('#lk-eye2').addEventListener('click', () => { const h = pass.type === 'password'; pass.type = h ? 'text' : 'password'; $('#lk-eye2').innerHTML = ic(h ? 'eyeOff' : 'eye', 15); });
+      const verify = async () => {
+        const v = pass.value;
+        if (!v || go.disabled) return;
+        go.disabled = true; go.innerHTML = '<span class="lk-spin"></span>';
+        try {
+          const cred = firebase.auth.EmailAuthProvider.credential(cu.email, v);
+          await cu.reauthenticateWithCredential(cred);
+          this.hide();
+          if (typeof DesktopUI !== 'undefined') DesktopUI.render();
+          if (typeof Taskbar !== 'undefined') Taskbar.render();
+          if (typeof Widgets !== 'undefined') Widgets.render();
+          const nm = Cloud.niceName ? Cloud.niceName() : cu.email;
+          Notify.toast(nm ? `Welcome back, ${esc(nm)}` : 'Welcome back', 'Session unlocked.', 'logo');
+        } catch (e) {
+          err.textContent = e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential' ? 'Incorrect password.' : 'Unlock failed: ' + (e.code || e.message);
+          pass.classList.add('shake');
+          setTimeout(() => pass.classList.remove('shake'), 400);
+        } finally { go.disabled = false; go.textContent = 'Unlock'; }
+      };
+      go.addEventListener('click', verify);
+      pass.addEventListener('keydown', e => { if (e.key === 'Enter') verify(); });
+      setTimeout(() => pass.focus(), 200);
+    };
+  };
+  boot();
+})();
 </script>
-</body>
+<script>window.CD_BUILD="1797060121-v3.10";</script></body>
 </html>

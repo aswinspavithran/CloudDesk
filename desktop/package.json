@@ -1,0 +1,8 @@
+{
+  "name": "clouddesk-desktop",
+  "version": "3.10.0",
+  "description": "CloudDesk desktop runtime — real Chromium via Electron for the apps that refuse iframe embedding. The web build (Vercel) is unaffected; this is optional and separate.",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "^33.0.0" }
+}

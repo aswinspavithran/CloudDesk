@@ -98,6 +98,7 @@ const AdminLogin = {
         </div>
         <div style="display:flex;gap:14px;margin-top:10px;font-size:11.5px">
           <button class="lk-linkbtn" id="al-forgot">Forgot password?</button>
+          <button class="lk-linkbtn" id="al-invite">I have an invite code</button>
           <button class="lk-linkbtn" id="al-back">← Back to user login</button>
         </div>
         <div class="lk-err" id="al-err"></div>
@@ -112,6 +113,12 @@ const AdminLogin = {
       q('#al-eye').innerHTML = ic(hide ? 'eyeOff' : 'eye', 15);
     });
     q('#al-back').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); ov.remove(); });
+    q('#al-invite').addEventListener('click', async () => {
+      const code = await Modal.prompt('Redeem admin invite', 'Enter the invitation code the Main Owner gave you (sign in to Cloud Desk with the invited account first).');
+      if (!code) return;
+      try { const c = await AdminLogin.redeemInvite(code); Notify.toast('Invite redeemed', 'Code ' + c + ' claimed. The Main Owner can now authorize this account.', 'check'); }
+      catch (e) { Notify.toast('Redeem failed', esc(e.message || e), 'alert'); }
+    });
     q('#al-forgot').addEventListener('click', async () => {
       const em = q('#al-em').value.trim();
       if (!em) return Notify.toast('Email needed', 'Enter your account email first.', 'alert');
@@ -210,7 +217,9 @@ const AdminLogin = {
   async createInvite(email, role) {
     if (Admin.role !== 'main_owner') throw new Error('Only the Main Owner can create administrator invitations.');
     const code = uid().slice(0, 8).toUpperCase();
-    await Cloud.db.collection('adminInvites').add({
+    // The invite document id IS the code — the invitee redeems claims/{uid} against it
+    // (rules v3.10). No user-collection scans, no enumeration, no plaintext credentials.
+    await Cloud.db.collection('adminInvites').doc(code).set({
       code, email: email.toLowerCase().trim(), role: role === 'main_owner' ? 'admin' : role,
       createdBy: State.user.id, used: false, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
@@ -228,13 +237,29 @@ const AdminLogin = {
   /* owner authorizes a signed-up account matching a pending invite email */
   async authorizeInvite(invite) {
     if (Admin.role !== 'main_owner') throw new Error('Only the Main Owner can authorize administrators.');
-    // find the auth user record by email via the users collection
-    const s = await Cloud.db.collection('users').limit(500).get();
-    const doc = s.docs.find(d2 => (d2.data().email || '').toLowerCase() === invite.email);
-    if (!doc) throw new Error('No Cloud Desk account found with the invited email yet — ask the invitee to create their account first.');
-    await Cloud.db.collection('Admins').doc(doc.id).set({ role: invite.role || 'admin', active: true, email: invite.email, invitedBy: invite.createdBy, invitedAt: firebase.firestore.FieldValue.serverTimestamp() });
-    await Cloud.db.collection('adminInvites').doc(invite.id).set({ used: true, usedBy: doc.id, usedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    // v3.10: read the invitee's claim instead of scanning the users collection
+    // (a users list query is denied by the security rules for everyone, by design).
+    let claims = [];
+    try {
+      const s = await Cloud.db.collection('adminInvites').doc(invite.code).collection('claims').get();
+      claims = s.docs.map(d2 => d2.id);
+    } catch (e) { throw new Error('Could not read invite claims — deploy rules v3.10 first. ' + (e.code || '')); }
+    if (!claims.length) throw new Error('No claim yet — the invitee must be signed in to Cloud Desk and redeem code ' + invite.code + ' (Admin portal → I have an invite code).');
+    const claimant = claims[0];
+    await Cloud.db.collection('Admins').doc(claimant).set({ role: invite.role || 'admin', active: true, email: invite.email, invitedBy: invite.createdBy, invitedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    await Cloud.db.collection('adminInvites').doc(invite.code).set({ used: true, usedBy: claimant, usedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
     try { await Cloud.db.collection('auditLog').add({ actor: State.user.id, action: 'admin.authorize', target: invite.email, role: invite.role, at: firebase.firestore.FieldValue.serverTimestamp() }); } catch (e) { /* optional */ }
+  },
+
+  /* invitee redemption (v3.10): the signed-in invitee attaches their UID to the
+     invite by code. Never privileged — anyone can only claim THEMSELVES. */
+  async redeemInvite(code) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,16}$/.test(c)) throw new Error('Invite codes look like AB12CD34.');
+    if (!State.user) throw new Error('Sign in to Cloud Desk with the invited account first, then redeem the code.');
+    await Cloud.db.collection('adminInvites').doc(c).collection('claims').doc(State.user.id)
+      .set({ code: c, at: firebase.firestore.FieldValue.serverTimestamp() });
+    return c;
   },
 
   async audit(action, target) {

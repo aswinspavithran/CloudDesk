@@ -9,6 +9,7 @@
    ================================================================== */
 
 const Chat = {
+  _seenLast: {},
   fab: null, panelWin: null, unsub: [], _typingT: null, _lastSearch: 0, _notifPref: null,
 
   ok() { return Cloud && Cloud.ok && State.user && State.user.cloud; },
@@ -334,6 +335,13 @@ Apps.register({
             if (!otherId) return;
             rows.push({ id: d.id, otherId, usernames: c.participantUsernames || {}, lastMessage: c.lastMessage || '', at: c.lastMessageAt && c.lastMessageAt.toMillis ? c.lastMessageAt.toMillis() : 0 });
           });
+          // notification pass (v3.10): peer sent a new lastMessage while we were not looking
+          rows.forEach(r2 => {
+            if (!r2.lastMessage) return;
+            const prev = Chat._seenLast[r2.id];
+            if (prev && prev !== r2.lastMessage) Chat2.notifyIncoming('@' + (r2.usernames[r2.otherId] || 'user'), '@' + (r2.usernames[r2.otherId] || 'user'), r2.lastMessage);
+            Chat._seenLast[r2.id] = r2.lastMessage;
+          });
           rows.sort((a, b) => b.at - a.at);
           convsEl.innerHTML = rows.length ? rows.map(r2 => `<div class="ctx-item ch-conv ${r2.id === convId ? 'on' : ''}" data-c="${r2.id}" data-o="${esc(r2.otherId)}" data-un="${esc(r2.usernames[r2.otherId] || 'user')}">
               <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((r2.usernames[r2.otherId] || 'u')[0].toUpperCase())}</span>
@@ -363,12 +371,18 @@ Apps.register({
         <div class="ch-c-head">
           <button class="ibtn ch-back" data-a="back">${ic('arrow-left', 15)}</button>
           <span class="tile" style="--tbg:linear-gradient(135deg,#22c55e,#15803d);width:30px;height:30px;border-radius:50%;font-size:12px">${esc((o.username || 'u')[0].toUpperCase())}</span>
-          <div style="flex:1;min-width:0"><b style="font-size:13px">@${esc(o.username)}</b><br><small class="ch-presence" style="color:var(--text-3)">Firestore has no reliable free presence — status hidden by design, never faked.</small></div>
+          <div style="flex:1;min-width:0"><b style="font-size:13px">@${esc(o.username)}</b><br><small class="ch-presence" data-a="presence" style="color:var(--text-3)">Offline</small></div>
+          <button class="ibtn" data-a="callaudio" title="Voice call (WebRTC + STUN; TURN may be needed on strict NATs)">${ic('phone', 14)}</button>
+          <button class="ibtn" data-a="callvideo" title="Video call (WebRTC)">${ic('video', 14)}</button>
           <button class="ibtn" data-a="block" title="Block user">${ic('alert', 14)}</button>
           <button class="ibtn" data-a="report" title="Report abuse">${ic('flag', 14)}</button>
         </div>
         <div class="ch-msgs" data-a="msgs"></div>
         <div class="ch-typing" data-a="typing" style="display:none;height:16px;font-size:11px;color:var(--text-3);padding:0 14px"></div>
+        <div data-a="replychip" style="display:none;align-items:center;gap:8px;margin:0 14px 6px;padding:6px 10px;background:var(--panel);border:1px solid var(--stroke);border-radius:8px;font-size:11.5px">
+          <span data-a="replytxt" style="flex:1;min-width:0;color:var(--text-2)"></span>
+          <button class="ibtn" data-a="replyx" title="Cancel reply">${ic('x', 12)}</button>
+        </div>
         <div class="ch-input">
           <input class="input" data-a="text" placeholder="Message @${esc(o.username)}" maxlength="2000">
           <button class="btn primary" data-a="send">${ic('send', 14)} Send</button>
@@ -392,11 +406,14 @@ Apps.register({
       const msgs = main.querySelector('[data-a=msgs]');
       const text = main.querySelector('[data-a=text]');
       const typingEl = main.querySelector('[data-a=typing]');
+      Chat2.setReply(null);
+      Chat2.ensureDesktopPermission();
+      main.querySelector('[data-a=replyx]').addEventListener('click', () => Chat2.setReply(null));
       const send = async () => {
         const v = text.value.trim();
         if (!v || !convId) return;
         text.value = '';
-        try { await Chat.sendMessage(convId, v, other.uid); } catch (e) { Notify.toast('Send failed', esc(e.message), 'alert'); text.value = v; }
+        try { await Chat2.sendWithReply(convId, v, other.uid); } catch (e) { Notify.toast('Send failed', esc(e.message), 'alert'); text.value = v; }
       };
       main.querySelector('[data-a=send]').addEventListener('click', send);
       text.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
@@ -413,12 +430,12 @@ Apps.register({
           const rows = [];
           snap.forEach(d => { const m2 = d.data(); rows.push({ id: d.id, ...m2 }); });
           rows.reverse();
-          msgs.innerHTML = rows.length ? rows.map(m2 => {
-            const mine = m2.senderId === State.user.id;
-            const ts = m2.createdAt && m2.createdAt.toMillis ? new Date(m2.createdAt.toMillis()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-            const read = mine && (m2.readBy || []).length > 1;
-            return `<div class="ch-msg ${mine ? 'me' : 'them'}"><div class="ch-bub">${esc(m2.text)}</div><small>${ts}${mine ? (read ? ' ✓✓' : ' ✓') : ''}</small></div>`;
-          }).join('') : `<div class="ch-emptylist">This is the beginning of your conversation with @${esc(o.username)}.</div>`;
+          Chat2._oldest = rows.length ? rows[0] : null;
+          msgs.innerHTML = rows.length ? rows.map(m2 => Chat2.renderBubble(m2)).join('')
+            : `<div class="ch-emptylist">This is the beginning of your conversation with @${esc(o.username)}.</div>`;
+          msgs.querySelectorAll('.ch-daysep').forEach(x => x.remove());
+          Chat2.applyDateSeparators(msgs);
+          Chat2._wireActions(msgs, convId);
           msgs.scrollTop = msgs.scrollHeight;
           Chat.markRead(convId);
         }, err => {
@@ -432,6 +449,30 @@ Apps.register({
         typingEl.style.display = they ? '' : 'none';
         if (they) typingEl.textContent = '@' + (other.username) + ' is typing…';
       }, () => {});
+      // presence (v3.10) — honest: based on the peer's own meta.lastActive heartbeat
+      Chat2.startPresence(convId);
+      const presEl = main.querySelector('[data-a=presence]');
+      Chat2._presUnsub = Chat2.watchPeerPresence(convId, o.uid, st => {
+        if (!presEl) return;
+        presEl.textContent = st.online ? 'Online' : (st.lastActive && st.lastActive.toMillis ? 'Last seen ' + new Date(st.lastActive.toMillis()).toLocaleString() : 'Offline');
+        presEl.style.color = st.online ? 'var(--ok,#16a34a)' : 'var(--text-3)';
+      });
+      // calls (v3.10) — WebRTC with Firestore signaling
+      const startCall = kind => Chat2.Calls.start(convId, kind, o.uid, '@' + o.username).catch(e => Notify.toast('Call failed', esc(e.message || e), 'alert'));
+      main.querySelector('[data-a=callaudio]').addEventListener('click', () => startCall('audio'));
+      main.querySelector('[data-a=callvideo]').addEventListener('click', () => startCall('video'));
+      Chat2.Calls.watchIncoming(convId);
+      // load-older button (cursor pagination)
+      const olderBtn = document.createElement('button');
+      olderBtn.className = 'btn'; olderBtn.style.cssText = 'margin:8px auto;display:block;font-size:11px';
+      olderBtn.textContent = 'Load earlier messages';
+      olderBtn.addEventListener('click', async () => {
+        olderBtn.disabled = true; olderBtn.textContent = 'Loading…';
+        const got = await Chat2.loadOlder(convId, Chat2._oldest, msgs).catch(e => { Notify.toast('History failed', esc(e.message || e), 'alert'); return 0; });
+        olderBtn.disabled = false; olderBtn.textContent = got ? 'Load earlier messages' : 'No earlier messages';
+        if (!got) setTimeout(() => olderBtn.remove(), 1500);
+      });
+      msgs.parentNode.insertBefore(olderBtn, msgs);
     };
 
     /* ---------- blocklist manager ---------- */
@@ -454,7 +495,7 @@ Apps.register({
     }
 
     boot();
-    win.beforeClose = () => { if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } convUnsub = null; } return true; };
+    win.beforeClose = () => { if (convUnsub) { try { convUnsub(); } catch (e) { /* ignore */ } convUnsub = null; } Chat2.stopPresence(); if (Chat2._presUnsub) { try { Chat2._presUnsub(); } catch (e) {} } Chat2.Calls.stop(); return true; };
   },
 });
 

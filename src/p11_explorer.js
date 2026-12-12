@@ -278,6 +278,7 @@ function ExplorerFactory(body, win, args) {
     if (args.view === 'trash') st.cur = { type: 'trash' };
     else if (args.loc === 'device') st.cur = { type: 'device', id: 'root' };
     else if (args.loc === 'drive') st.cur = { type: 'drive', id: 'root' };
+    else if (args.cloud) st.cur = { type: 'cloud', pid: args.cloud, id: 'root' };
     else if (args.loc === 'home') st.cur = { type: 'home' };
     else if (args.folderId) st.cur = { type: 'folder', id: args.folderId };
     else st.cur = { type: 'home' };
@@ -306,7 +307,8 @@ function ExplorerFactory(body, win, args) {
           <div class="side-row" data-nav="fav">${ic('star', 15)}<span class="n">Favourites</span></div>
           <div class="sec">Storage locations</div>
           <div class="side-row" data-nav="device">${ic('monitor', 15)}<span class="n">This Device</span><i class="dot ${StoreCore.device.mode ? 'ok' : ''}" data-dot="device"></i></div>
-          <div class="side-row" data-nav="drive">${ic('globe', 15)}<span class="n">Google Drive</span><i class="dot ${Drive.token ? 'ok' : ''}" data-dot="drive"></i></div>
+          <div class="sec" style="margin-top:6px">Cloud storage</div>
+          <div data-a="cloudrows"></div>
           <div class="side-row" data-nav="shared">${ic('user', 15)}<span class="n">Shared Files</span></div>
           <div class="sec">CloudDesk Storage</div>
           <div data-a="roots"></div>
@@ -413,6 +415,16 @@ function ExplorerFactory(body, win, args) {
     const rows = sortItems(await items());
     _rows = rows;
     const isTrash = st.cur.type === 'trash';
+    if (st.cur.type === 'cloud') {
+      const reg = CloudProviders.reg(st.cur.pid);
+      crumb.innerHTML = `Home &rsaquo; ${esc(reg.name)}`;
+      crumb.querySelectorAll('[data-c]').forEach(c => c.addEventListener('click', () => { if (c.dataset.c === '__home') nav({ type: 'home' }); }));
+      await CloudMgr.renderFolder(st.cur.pid, st.cur.id, main, st);
+      statusEls[0].textContent = '';
+      statusEls[1].textContent = 'Files stay in your own ' + reg.name + ' account — CloudDesk stores none of them.';
+      WinMan.setTitle(win, reg.name);
+      return;
+    }
     if (st.view === 'grid') {
       main.innerHTML = `<div class="ex-grid">${rows.map(rowHtml).join('') || emptyHtml()}</div>`;
     } else {
@@ -858,6 +870,27 @@ function ExplorerFactory(body, win, args) {
     else if (a === 'grant') StoreCore.device.requestPendingPermission().then(ok => { if (ok) render(); });
     else if (a === 'setup') Drive.setupModal();
   });
+  window.CDExplorer = {
+    cloudNav: (pid, id) => nav({ type: 'cloud', pid, id: id || 'root' }, true),
+    refreshCloudRows() {
+      const host = body.querySelector('[data-a=cloudrows]');
+      if (!host) return;
+      host.innerHTML = CloudProviders.order.map(pid => {
+        const reg = CloudProviders.reg(pid);
+        const on = CloudMgr.connected(pid);
+        return `<div class="side-row" data-cloud="${pid}" title="${esc(reg.needs === 'unsupported' || reg.needs === 'backend' ? reg.how : 'Connect and browse your own ' + reg.name)}">${ic(reg.icon, 15)}<span class="n">${esc(reg.name)}</span><i class="dot ${on ? 'ok' : ''}"></i></div>`;
+      }).join('');
+      host.querySelectorAll('[data-cloud]').forEach(rw => rw.addEventListener('click', () => {
+        const pid = rw.dataset.cloud;
+        const a = CloudMgr.adapter(pid);
+        if (!a) { CloudMgr.open(); return; }        // box/mega → honest manager window
+        if (!CloudMgr.connected(pid)) { CloudMgr.connect(pid).then(ok => { if (ok) nav({ type: 'cloud', pid, id: 'root' }, true); }); return; }
+        nav({ type: 'cloud', pid, id: 'root' }, true);
+      }));
+    }
+  };
+  window.CDExplorer.refreshCloudRows();
+  document.addEventListener('cd-cloud-changed', () => window.CDExplorer.refreshCloudRows());
   win.onClose = () => {
     document.removeEventListener('cd-fs-changed', onFsChange);
     document.removeEventListener('cd-store-changed', onFsChange);

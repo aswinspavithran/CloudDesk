@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// CloudDesk — Firestore security rules (v3.9.2)
+// CloudDesk — Firestore security rules (v3.10)
 // Base: owner-reviewed rewrite · v3.9 additions (shareSessions / storeApps / auditLog /
 // adminInvites) + group-chat meta fix + emails hash check · v3.9.2: conversations read
 // moved to the query-constraint form (list queries cannot be authorized by self-get()).
@@ -182,10 +182,52 @@ service cloud.firestore {
           && request.resource.data.readBy.size() == 1
           && request.resource.data.readBy[0] == request.auth.uid;
 
+        // UPDATE branches:
+        //  a) read receipts + reactions by any participant — sender and text immutable,
+        //     reactions capped to a 20-key map;
+        //  b) author edits — same author, text still validated, only within 15 minutes
+        //     of creation (server-time arithmetic; no client-supplied timestamps).
         allow update: if isParticipant(convId)
           && request.resource.data.senderId == resource.data.senderId
           && request.resource.data.text == resource.data.text
+          && (
+            (request.resource.data.reactions is map
+              && request.resource.data.reactions.size() <= 20)
+            || (
+              request.resource.data.senderId == request.auth.uid
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.text.size() <= 2000
+              && request.time - resource.data.createdAt < duration.value(minutes: 15)
+            )
+          )
           && request.auth.uid in request.resource.data.readBy;
+
+        // DELETE: the author may remove their own message (hard delete for everyone).
+        allow delete: if isParticipant(convId)
+          && resource.data.senderId == request.auth.uid;
+      }
+
+      // ---------------- CALL SIGNALING (v3.10) ----------------
+      // WebRTC signaling documents: caller creates (status 'ringing'), any
+      // participant may move status through accepted/declined/ended/missed.
+      // SDP blobs and ICE candidates ride along in the same document; nothing
+      // here is media — the media itself is peer-to-peer, never relayed by us.
+
+      match /calls/{callId} {
+
+        allow read: if isParticipant(convId);
+
+        allow create: if isParticipant(convId)
+          && request.resource.data.caller == request.auth.uid
+          && request.resource.data.kind in ['audio', 'video']
+          && request.resource.data.status == 'ringing'
+          && request.resource.data.peers is list
+          && request.auth.uid in request.resource.data.peers;
+
+        allow update: if isParticipant(convId)
+          && request.resource.data.caller == resource.data.caller
+          && request.resource.data.status in ['ringing', 'accepted', 'declined', 'ended', 'missed'];
 
         allow delete: if false;
       }
@@ -194,10 +236,12 @@ service cloud.firestore {
 
       match /meta/{uid} {
 
-        // Participant check against the conversation document — works for BOTH
-        // 1:1 pair ids (uidA__uidB) and group ids (grp_…). The previous
-        // "uid in convId.split('__')" form denied group-chat read-state writes.
-        allow read, write: if signedIn()
+        // READ: any participant — read receipts (lastReadAt), typing timestamps and
+        // presence heartbeats (lastActive) are per-user meta docs the peer needs to see.
+        // WRITE: strictly your own doc (one get() of the parent, valid for single-doc ops).
+        allow read: if isParticipant(convId);
+
+        allow write: if signedIn()
           && uid == request.auth.uid
           && request.auth.uid in
             get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
@@ -404,6 +448,8 @@ service cloud.firestore {
 
     match /adminInvites/{inviteId} {
 
+      // inviteId IS the invite code (the owner hands the code to the invitee).
+      // Listing stays admin-only; there is no enumeration path for outsiders.
       allow read: if platformAdmin();
 
       allow create: if isMainOwner()
@@ -419,6 +465,28 @@ service cloud.firestore {
 
       allow delete: if isMainOwner()
         && resource.data.used == false;
+
+      // Invite CLAIMS (v3.10): an invited user redeems the code themselves by
+      // creating claims/{theirUid} whose code matches the parent invite while it
+      // is still unused. The Main Owner then authorizes from the claim — no
+      // enumeration of the users collection ever happens (the old
+      // users.limit(500).get() scan was denied by rules by design).
+      match /claims/{uid} {
+
+        allow read: if platformAdmin()
+          || (signedIn() && uid == request.auth.uid);
+
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.code is string
+          && request.resource.data.code.size() >= 4
+          && request.resource.data.code.size() <= 16
+          && exists(/databases/$(database)/documents/adminInvites/$(inviteId))
+          && get(/databases/$(database)/documents/adminInvites/$(inviteId)).data.used == false
+          && get(/databases/$(database)/documents/adminInvites/$(inviteId)).data.code == request.resource.data.code;
+
+        allow update, delete: if false;
+      }
     }
 
     // ---------------- DEFAULT DENY ----------------

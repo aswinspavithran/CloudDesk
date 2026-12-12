@@ -105,9 +105,20 @@ window.CloudDesk = {
   },
 };
 
-/* PWA: offline shell (service worker) — only over http(s), never file:// */
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  navigator.serviceWorker.register('/sw.js').then(reg => {
-    console.log('[WebOS] offline shell active, scope', reg.scope);
-  }).catch(e => console.warn('[WebOS] service worker unavailable:', e.message));
+/* v3.10 freshness probe — deliberately NO service worker: SW cache-first HTML is exactly
+   how a browser gets stuck on an old bundle even after a fresh deployment. Instead the
+   bundle carries a build ID and fetches /version.json (served with Cache-Control: no-store)
+   at boot; on a mismatch we surface an honest "reload to update" toast. */
+if (/^https?:$/.test(location.protocol)) {
+  setTimeout(() => {
+    fetch('/version.json?cb=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(v => {
+        if (!v || !v.id || !window.CD_BUILD) return;
+        if (String(v.id) !== String(window.CD_BUILD)) {
+          Notify.toast('Cloud Desk update available', 'This page is showing an older build. Reload the page to load build ' + v.id + '.', 'refresh');
+        }
+      })
+      .catch(() => { /* offline or no version file — nothing to do */ });
+  }, 6000);
 }

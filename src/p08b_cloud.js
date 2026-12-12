@@ -547,7 +547,7 @@ const Cloud = {
     this.el.removeEventListener('keydown', this.keyHandler);
     this.el.classList.remove('stage-auth');
     const wake = () => {
-      if (Cloud.state() === 'available') {
+      if (Cloud.state() === 'available' || Cloud.fbUser) {
         // authenticated user → per-user lock stage (unlock per configured method)
         if (Cloud.auth.currentUser && Power) { this.showLockStage(); return; }
         // signed out → Guest / Welcome screen (spec §5)
@@ -643,7 +643,10 @@ const Cloud = {
   Auth.lock = async function () {
     StartMenu.close(); Quick.close(); Notify.close();
     await LockScreen.show();
-    if (Cloud.state() === 'available') {
+    if (Cloud.fbUser) {
+      // authenticated cloud session → account-chip unlock (Firebase re-auth), NOT a sign-in form
+      LockScreen.showLockStage();
+    } else if (Cloud.state() === 'available') {
       LockScreen.showAuth();
       const em = $('#au-email');
       if (em && LockScreen._lastEmail) em.value = LockScreen._lastEmail;
